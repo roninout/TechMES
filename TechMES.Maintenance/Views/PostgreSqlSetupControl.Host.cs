@@ -23,19 +23,28 @@ public partial class PostgreSqlSetupControl
         public PostgreSqlSetupProfile Profile { get; } = profile;
         public string Address => Profile.ComputerName;
 
-        public string Summary => Live is null && Report is { Ready: false }
-            ? "Готовность не подтверждена"
-            : DescribeStatus(DisplayStatus);
+        public string Role
+        {
+            get
+            {
+                if (DisplayStatus is not { } status || Live is null && Report is { Ready: false })
+                    return "role and status are unknown";
+
+                var controller = status.HostKind == "Standalone" ? "Agent" : status.HostKind;
+                return $"{status.PostgreSqlRole ?? "unknown"} · {controller} · {status.ControllerState}";
+            }
+        }
 
         public string Source => Live is { } live
-            ? $"По сети · {FormatTime(live.CheckedAtUtc)}"
+            ? $"Online · {FormatTime(live.CheckedAtUtc, "unknown time")}"
             : Report is { } report
-                ? $"Отчёт от {FormatTime(report.CheckedAtUtc)}"
-                : NetworkError.Length > 0 ? "Снимок недоступен" : "Ожидает проверки";
+                ? $"Report · {FormatTime(report.CheckedAtUtc, "unknown time")}"
+                : NetworkError.Length > 0 ? "Snapshot unavailable" : "Awaiting check";
 
-        public string DatabaseService => $"Служба БД: {DisplayStatus?.Service?.ServiceState ?? "неизвестно"}";
-        public string ControllerOwnership => $"Владение контроллером: {DisplayStatus?.OwnsController.ToString() ?? "неизвестно"}";
-        public string ServiceMessage => (DisplayStatus?.Message ?? Report?.Message) is { Length: > 0 } message ? message : "—";
+        public string DatabaseService => DisplayStatus?.Service?.ServiceState is { Length: > 0 } service ? service : "unknown";
+        public string ControllerOwnership => DisplayStatus?.OwnsController switch { true => "Yes", false => "No", null => "unknown" };
+        public string ServiceMessage => DisplayStatus?.Message is { Length: > 0 } message ? message
+            : Report is { Ready: false } ? "Controller readiness not confirmed." : "—";
         public string ServiceMessageLine => ServiceMessage.ReplaceLineEndings(" ");
 
         internal PostgreSqlRemoteStatus? LiveNode { get; private set; }
@@ -454,7 +463,8 @@ public partial class PostgreSqlSetupControl
         _ => "Runtime или Agent (по результату проверки на сервере)"
     };
 
-    private static string FormatTime(DateTimeOffset? time) => time?.ToLocalTime().ToString("dd.MM HH:mm:ss") ?? "время неизвестно";
+    private static string FormatTime(DateTimeOffset? time, string unknown = "время неизвестно") =>
+        time?.ToLocalTime().ToString("dd.MM HH:mm:ss") ?? unknown;
 
     private static string DescribeStatus(PostgreSqlLocalHealthResponse? status) => status is null
         ? "Роль и состояние неизвестны"
@@ -472,7 +482,7 @@ public partial class PostgreSqlSetupControl
             lines.Add(card.NetworkError);
 
         if (card.Live is { } live)
-            lines.Add($"{card.Source}\n{card.Summary}\n{card.DatabaseService}\n{card.ControllerOwnership}\n{live.Message}");
+            lines.Add($"По сети · {FormatTime(live.CheckedAtUtc)}\n{DescribeStatus(live)}\nСлужба БД: {live.Service?.ServiceState ?? "неизвестно"}\nВладение контроллером: {live.OwnsController}\n{live.Message}");
 
         if (card.Report is { } report)
             lines.Add($"Отчёт от {FormatTime(report.CheckedAtUtc)}\n{ReportOutcome(report)}\nКомпьютер: {report.Computer}\nКонтроллер: {DescribeStatus(report.Local)}\nСлужба: {report.HostService} · {report.HostServiceState} · PID {report.HostProcessId}\nНастройки: {report.SettingsPath}\n{report.Message}\nЖурнал: {report.LogPath}");
