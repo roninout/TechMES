@@ -21,6 +21,7 @@ public partial class MainWindow
     public HostSetupViewModel HostSetup { get; } = new();
 
     private string? _hostSetupOperationPath;
+    private (string Path, string Form)? _loadedHostProfile;
     private string HostSetupPath => _hostSetupOperationPath ?? Path.Combine(HostServiceInstallRoot, "Host", "appsettings.json");
 
     /// <summary>Общий JSON Host: читаемый Unicode в отчётах Maintenance.</summary>
@@ -54,31 +55,58 @@ public partial class MainWindow
     private HttpClient LocalHostSetupClient() => new(new HttpClientHandler { AllowAutoRedirect = false, UseProxy = false, UseCookies = false }) { BaseAddress = new Uri($"http://127.0.0.1:{HostSetup.HealthPort}/"), Timeout = TimeSpan.FromSeconds(5) };
 
     /// <summary>Загружает профиль и свежий список интерфейсов установленного Host.</summary>
-    private async void OnLoadHostSetupClick(object sender, RoutedEventArgs e) => await RunHostSetupAsync(async () =>
+    internal Task LoadHostSetupAsync()
     {
-        var root = ReadHostSetup();
+        if (_loadedHostProfile is { } loaded && string.Equals(loaded.Path, HostSetupPath, StringComparison.OrdinalIgnoreCase)
+            && loaded.Form != CaptureHostForm())
+            return Task.CompletedTask;
 
-        HostSetup.HealthPort = root["HostService"]?["Port"]?.GetValue<int>() ?? 5116;
+        return RunHostSetupAsync(async () =>
+        {
+            HostSetup.Report = "Загрузка профиля Host…";
+            var root = ReadHostSetup();
 
-        var shared = root["HostSharedAddress"]?.Deserialize<HostSharedAddressSettings>(HostJson) ?? new();
+            HostSetup.HealthPort = root["HostService"]?["Port"]?.GetValue<int>() ?? 5116;
 
-        HostSetup.Control = root["HostControl"]?.Deserialize<HostControlSettings>(HostJson) ?? new();
-        HostSetup.WebFailover = root["HostWebFailover"]?.Deserialize<HostWebFailoverSettings>(HostJson) ?? new();
-        var serviceFailover = root["HostServiceFailover"];
-        HostSetup.ServiceFailover = serviceFailover?.Deserialize<HostServiceFailoverOptions>(HostJson) ?? new();
-        HostSetup.PeerComputerAccount = serviceFailover?["PeerComputerAccount"]?.GetValue<string>() ?? "";
+            var shared = root["HostSharedAddress"]?.Deserialize<HostSharedAddressSettings>(HostJson) ?? new();
 
-        using var client = LocalHostSetupClient();
+            HostSetup.Control = root["HostControl"]?.Deserialize<HostControlSettings>(HostJson) ?? new();
+            HostSetup.WebFailover = root["HostWebFailover"]?.Deserialize<HostWebFailoverSettings>(HostJson) ?? new();
+            var serviceFailover = root["HostServiceFailover"];
+            HostSetup.ServiceFailover = serviceFailover?.Deserialize<HostServiceFailoverOptions>(HostJson) ?? new();
+            HostSetup.PeerComputerAccount = serviceFailover?["PeerComputerAccount"]?.GetValue<string>() ?? "";
 
-        var network = await client.GetFromJsonAsync<HostNetworkSnapshot>("api/host/network", HostJson) ?? throw new InvalidDataException("Пустой ответ Host.");
+            try
+            {
+                using var client = LocalHostSetupClient();
+                var network = await client.GetFromJsonAsync<HostNetworkSnapshot>("api/host/network", HostJson)
+                    ?? throw new InvalidDataException("Пустой ответ Host.");
 
-        HostSetup.Adapters.Clear();
+                HostSetup.Adapters.Clear();
+                foreach (var adapter in network.Adapters)
+                    HostSetup.Adapters.Add(adapter);
 
-        foreach (var adapter in network.Adapters)
-            HostSetup.Adapters.Add(adapter);
+                HostSetup.Report = JsonSerializer.Serialize(network, HostJson);
+            }
+            finally
+            {
+                HostSetup.Shared = shared;
+                _loadedHostProfile = (HostSetupPath, CaptureHostForm());
+            }
+        });
+    }
 
-        HostSetup.Shared = shared;
-        HostSetup.Report = JsonSerializer.Serialize(network, HostJson);
+    private string CaptureHostForm() => JsonSerializer.Serialize(new
+    {
+        HostSetup.Shared,
+        HostSetup.Control,
+        HostSetup.WebFailover,
+        HostSetup.ServiceFailover,
+        HostSetup.PeerComputerAccount,
+        HostSetup.PrefixLengthText,
+        HostSetup.ControlPortText,
+        HostSetup.FailureThresholdText,
+        HostSetup.RecoveryThresholdText
     });
 
     /// <summary>Проверяет редактируемый профиль в работающем Host без записи файлов и изменения IP.</summary>
@@ -183,6 +211,7 @@ public partial class MainWindow
             throw new InvalidOperationException("Host не запустился с новым профилем; прежняя конфигурация восстановлена. " + failure.Message, failure);
         }
 
+        _loadedHostProfile = (HostSetupPath, CaptureHostForm());
         HostSetup.Report = "Профиль сохранён, новый процесс Host подтверждён. Проверьте состояние IP. Резервная копия: " + backup;
     });
 

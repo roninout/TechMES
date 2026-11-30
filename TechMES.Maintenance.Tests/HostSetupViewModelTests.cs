@@ -38,7 +38,7 @@ public sealed class HostSetupViewModelTests
 
         Assert.Equal(false, view.IsCoordinator);
         Assert.Contains(nameof(view.NodeTitle), changes);
-        Assert.Contains(nameof(view.AddressSummary), changes);
-        Assert.Contains("VIP 192.168.3.100", view.AddressSummary);
+        Assert.Contains(nameof(view.VirtualAddress), changes);
+        Assert.Equal("192.168.3.100", view.VirtualAddress);
     }
 }

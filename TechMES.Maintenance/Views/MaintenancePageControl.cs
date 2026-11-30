@@ -101,7 +101,6 @@ public class MaintenancePageControl : UserControl
     public void OnConfigureServiceStartupClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     /// <summary>Передаёт установку Host общему обработчику окна.</summary>
     public void OnInstallHostServiceClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
-    public void OnLoadHostSetupClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnCheckHostSetupClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnCreateHostCertificateClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnSaveHostSetupClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);

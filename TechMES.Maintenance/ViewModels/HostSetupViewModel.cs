@@ -12,7 +12,7 @@ public sealed class HostSetupViewModel : ObservableObject
     private HostWebFailoverSettings _webFailover = new();
     private HostServiceFailoverOptions _serviceFailover = new();
     private string _peerComputerAccount = "";
-    private string _report = "Загрузите настройки установленного Host.";
+    private string _report = "Ожидание профиля Host.";
     private bool _busy;
     private string _prefixLengthText = "24";
     private string _controlPortText = "5117";
@@ -73,7 +73,6 @@ public sealed class HostSetupViewModel : ObservableObject
 
             Shared.VirtualAddress = value;
             OnPropertyChanged();
-            OnPropertyChanged(nameof(AddressSummary));
         }
     }
 
@@ -96,15 +95,12 @@ public sealed class HostSetupViewModel : ObservableObject
         _ => "Host"
     };
 
-    public string AddressSummary => IsCoordinator.HasValue
-        ? $"{Environment.MachineName} · Локальный IPv4 {NodeAddress} · Второй узел {PeerAddress} · VIP {(string.IsNullOrWhiteSpace(VirtualAddress) ? "—" : VirtualAddress)}"
-        : "Загрузите профиль Host или укажите адреса обоих узлов в разделе «Сеть и сертификаты».";
+    public string ComputerName => Environment.MachineName;
 
     private void NotifyRoleChanged()
     {
         OnPropertyChanged(nameof(IsCoordinator));
         OnPropertyChanged(nameof(NodeTitle));
-        OnPropertyChanged(nameof(AddressSummary));
     }
 
     public HostControlSettings Control { get => _control; set { SetProperty(ref _control, value); ControlPortText = value.Port.ToString(CultureInfo.InvariantCulture); } }
