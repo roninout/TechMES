@@ -37,6 +37,12 @@ public partial class PostgreSqlSetupControl : UserControl
         DataContext = this;
     }
 
+    private void OnPostgreSqlHelpClick(object sender, RoutedEventArgs e)
+    {
+        var help = new PostgreSqlSetupHelpWindow { Owner = Window.GetWindow(this) };
+        help.ShowDialog();
+    }
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         if (_loaded)

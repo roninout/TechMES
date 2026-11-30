@@ -39,19 +39,7 @@
         </Style>
 
         <Geometry x:Key="HostComputerIcon">M 1,2 H 15 V 11 H 1 Z M 8,11 V 14 M 5,14 H 11</Geometry>
-        <GeometryGroup x:Key="HostNetworkIcon">
-            <LineGeometry StartPoint="8,6" EndPoint="8,3.8" />
-            <LineGeometry StartPoint="6.1,7.4" EndPoint="3.7,6.6" />
-            <LineGeometry StartPoint="9.9,7.4" EndPoint="12.3,6.6" />
-            <LineGeometry StartPoint="6.9,9.7" EndPoint="5.2,12" />
-            <LineGeometry StartPoint="9.1,9.7" EndPoint="10.8,12" />
-            <EllipseGeometry Center="8,8" RadiusX="2" RadiusY="2" />
-            <EllipseGeometry Center="8,2.5" RadiusX="1.3" RadiusY="1.3" />
-            <EllipseGeometry Center="2.5,6.2" RadiusX="1.3" RadiusY="1.3" />
-            <EllipseGeometry Center="13.5,6.2" RadiusX="1.3" RadiusY="1.3" />
-            <EllipseGeometry Center="4.4,13" RadiusX="1.3" RadiusY="1.3" />
-            <EllipseGeometry Center="11.6,13" RadiusX="1.3" RadiusY="1.3" />
-        </GeometryGroup>
+        <Geometry x:Key="HostIpIcon">M 1,2 H 11 V 11 H 1 Z M 6,11 V 14 M 3.5,14 H 8.5 M 13,2 H 17 V 14 H 13 Z M 14,4 H 16 M 14,6 H 16</Geometry>
 
         <Style x:Key="HostSummaryIcon" TargetType="Path">
             <Setter Property="Width" Value="16" />
@@ -116,19 +104,19 @@
                     <TextBlock Grid.Column="1" Text="{Binding ComputerName}" Style="{StaticResource HostSummaryValue}" />
 
                     <StackPanel Grid.Row="1" Style="{StaticResource HostSummaryLabel}">
-                        <Path Data="{StaticResource HostNetworkIcon}" Style="{StaticResource HostSummaryIcon}" />
+                        <Path Data="{StaticResource HostIpIcon}" Style="{StaticResource HostSummaryIcon}" />
                         <TextBlock Text="Local IP" Style="{StaticResource HostHint}" VerticalAlignment="Center" />
                     </StackPanel>
                     <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding NodeAddress}" Style="{StaticResource HostSummaryValue}" />
 
                     <StackPanel Grid.Row="2" Style="{StaticResource HostSummaryLabel}">
-                        <Path Data="{StaticResource HostNetworkIcon}" Style="{StaticResource HostSummaryIcon}" />
+                        <Path Data="{StaticResource HostIpIcon}" Style="{StaticResource HostSummaryIcon}" />
                         <TextBlock Text="Secondary IP" Style="{StaticResource HostHint}" VerticalAlignment="Center" />
                     </StackPanel>
                     <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding PeerAddress}" Style="{StaticResource HostSummaryValue}" />
 
                     <StackPanel Grid.Row="3" Style="{StaticResource HostSummaryLabel}">
-                        <Path Data="{StaticResource HostNetworkIcon}" Style="{StaticResource HostSummaryIcon}" />
+                        <Path Data="{StaticResource HostIpIcon}" Style="{StaticResource HostSummaryIcon}" />
                         <TextBlock Text="General IP (VIP)" Style="{StaticResource HostHint}" VerticalAlignment="Center" />
                     </StackPanel>
                     <TextBlock Grid.Row="3" Grid.Column="1" Text="{Binding VirtualAddress}" Style="{StaticResource HostSummaryValue}" />
@@ -291,7 +279,7 @@
                 <TabItem>
                     <TabItem.Header>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Path Data="{StaticResource HostNetworkIcon}" Style="{StaticResource HostSummaryIcon}" />
+                            <Path Data="{StaticResource HostIpIcon}" Style="{StaticResource HostSummaryIcon}" />
                             <TextBlock Text="Shared IP" />
                         </StackPanel>
                     </TabItem.Header>

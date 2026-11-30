@@ -32,6 +32,10 @@
     </UserControl.Resources>
 
     <Grid Margin="12">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
@@ -85,7 +89,12 @@
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <TabControl x:Name="ActionsPanel" Grid.Row="1" SelectionChanged="OnActionTabSelected"
+        <ui:Button Grid.Column="1" Icon="{ui:SymbolIcon Symbol=Info24}" Appearance="Secondary"
+                   Width="36" Height="36" Padding="0" Margin="8,0,0,0" VerticalAlignment="Top"
+                   ToolTip="Настройка PostgreSQL" AutomationProperties.Name="Справка по настройке PostgreSQL"
+                   Click="OnPostgreSqlHelpClick" />
+
+        <TabControl x:Name="ActionsPanel" Grid.Row="1" Grid.ColumnSpan="2" SelectionChanged="OnActionTabSelected"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
             <TabItem>
                 <TabItem.Header>
@@ -434,6 +443,6 @@
             </TabItem>
         </TabControl>
 
-        <TextBlock x:Name="ActionStatus" Grid.Row="2" Margin="2,8,2,0" Style="{StaticResource MutedText}" />
+        <TextBlock x:Name="ActionStatus" Grid.Row="2" Grid.ColumnSpan="2" Margin="2,8,2,0" Style="{StaticResource MutedText}" />
     </Grid>
 </UserControl>
