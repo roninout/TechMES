@@ -22,13 +22,19 @@
         <Style x:Key="WizardStepButton" TargetType="{x:Type ui:Button}" BasedOn="{StaticResource {x:Type ui:Button}}">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
-            <Setter Property="VerticalAlignment" Value="Top" />
-            <Setter Property="Margin" Value="0,0,14,12" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,6,14,6" />
         </Style>
 
-        <Style x:Key="WizardStepDescription" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+        <Style x:Key="WizardInstruction" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Setter Property="FontWeight" Value="Normal" />
+        </Style>
+
+        <Style x:Key="WizardStepDescription" TargetType="TextBlock" BasedOn="{StaticResource WizardInstruction}">
             <Setter Property="Grid.Column" Value="1" />
-            <Setter Property="Margin" Value="0,3,0,12" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,6,0,6" />
         </Style>
 
         <Style x:Key="CertificateFile" TargetType="{x:Type ui:TextBox}" BasedOn="{StaticResource {x:Type ui:TextBox}}">
@@ -75,7 +81,7 @@
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
 
-        <Style x:Key="AgentCard" TargetType="Border">
+        <Style x:Key="SetupCard" TargetType="Border">
             <Setter Property="Padding" Value="12" />
             <Setter Property="Margin" Value="0,0,0,10" />
             <Setter Property="CornerRadius" Value="8" />
@@ -310,59 +316,59 @@
                                 <TextBlock Text="0. Create First Standby" VerticalAlignment="Center" />
                             </StackPanel>
                         </TabItem.Header>
-                        <Grid Loaded="OnInitialStandbyLoaded">
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="*" />
-                            </Grid.RowDefinitions>
-                            <DockPanel Margin="0,0,0,8">
-                                <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Symbol=Info24}" Appearance="Secondary"
-                                           Width="36" Height="36" Padding="0" Margin="8,0,0,0"
-                                           ToolTip="Create First Standby Help" AutomationProperties.Name="Create First Standby Help"
-                                           Click="OnInitialStandbyHelpClick" />
-                                <TextBlock Text="Создать первый Standby" Style="{StaticResource SectionTitleText}" VerticalAlignment="Center" />
-                            </DockPanel>
-                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                                <StackPanel>
-                                    <TextBlock Text="Для нового сервера БД с установленным PostgreSQL 18. Исходный Primary продолжает работать. Старый каталог данных нового сервера сохраняется рядом с установленной копией." />
-                                    <Grid Margin="0,14,0,4">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="*" MaxWidth="350" />
-                                            <ColumnDefinition Width="*" MaxWidth="350" />
-                                            <ColumnDefinition Width="*" MaxWidth="350" />
-                                        </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                        </Grid.RowDefinitions>
-                                        <StackPanel Margin="0,0,12,0">
-                                            <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="IPv4 Primary" />
-                                            <ui:TextBox x:Name="InitialStandbySource" Style="{StaticResource SetupField}" />
-                                        </StackPanel>
-                                        <StackPanel Margin="0,0,12,0" Grid.Column="1">
-                                            <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="IPv4 Secondary" />
-                                            <ui:TextBox x:Name="InitialStandbyTarget" Style="{StaticResource SetupField}" />
-                                        </StackPanel>
-                                        <StackPanel Margin="0,0,12,0" Grid.Column="2">
-                                            <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="ID кластера Primary" />
-                                            <ui:TextBox x:Name="InitialStandbySystemIdentifier" Style="{StaticResource SetupField}" />
-                                        </StackPanel>
-                                        <StackPanel Margin="0,0,12,0" Grid.Row="1">
-                                            <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="Администратор БД" />
-                                            <ui:TextBox x:Name="ReplicaAdminUser" Text="postgres" Style="{StaticResource SetupField}" />
-                                        </StackPanel>
-                                        <StackPanel Margin="0,0,12,0" Grid.Row="1" Grid.Column="1">
-                                            <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="Пароль администратора" ToolTip="Пароль администратора" />
-                                            <PasswordBox x:Name="ReplicaAdminPassword" Margin="0,4,0,10" />
-                                        </StackPanel>
-                                        <StackPanel Margin="0,0,12,0" Grid.Row="1" Grid.Column="2">
-                                            <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="Пароль techmes_repl" />
-                                            <PasswordBox x:Name="ReplicaPassword" Margin="0,4,0,10" />
-                                        </StackPanel>
-                                    </Grid>
-                                    <TabControl HorizontalContentAlignment="Stretch">
-                                        <TabItem Header="Primary">
-                                            <StackPanel Margin="10">
+                        <ScrollViewer Loaded="OnInitialStandbyLoaded" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel>
+                                <Border Style="{StaticResource SetupCard}">
+                                    <StackPanel>
+                                        <DockPanel Margin="0,0,0,8">
+                                            <ui:Button DockPanel.Dock="Right" Icon="{ui:SymbolIcon Symbol=Info24}" Appearance="Secondary"
+                                                       Width="36" Height="36" Padding="0" Margin="8,0,0,0"
+                                                       ToolTip="Create First Standby Help" AutomationProperties.Name="Create First Standby Help"
+                                                       Click="OnInitialStandbyHelpClick" />
+                                            <TextBlock Text="Создать первый Standby" Style="{StaticResource SectionTitleText}" VerticalAlignment="Center" Margin="0" />
+                                        </DockPanel>
+                                        <TextBlock Text="Для нового сервера БД с установленным PostgreSQL 18. Исходный Primary продолжает работать. Старый каталог данных нового сервера сохраняется рядом с установленной копией." />
+                                        <Grid Margin="0,14,0,0">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" MaxWidth="350" />
+                                                <ColumnDefinition Width="*" MaxWidth="350" />
+                                                <ColumnDefinition Width="*" MaxWidth="350" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <StackPanel Margin="0,0,12,0">
+                                                <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="IPv4 Primary" />
+                                                <ui:TextBox x:Name="InitialStandbySource" Style="{StaticResource SetupField}" />
+                                            </StackPanel>
+                                            <StackPanel Margin="0,0,12,0" Grid.Column="1">
+                                                <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="IPv4 Secondary" />
+                                                <ui:TextBox x:Name="InitialStandbyTarget" Style="{StaticResource SetupField}" />
+                                            </StackPanel>
+                                            <StackPanel Margin="0,0,12,0" Grid.Column="2">
+                                                <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="ID кластера Primary" />
+                                                <ui:TextBox x:Name="InitialStandbySystemIdentifier" Style="{StaticResource SetupField}" />
+                                            </StackPanel>
+                                            <StackPanel Margin="0,0,12,0" Grid.Row="1">
+                                                <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="Администратор БД" />
+                                                <ui:TextBox x:Name="ReplicaAdminUser" Text="postgres" Style="{StaticResource SetupField}" />
+                                            </StackPanel>
+                                            <StackPanel Margin="0,0,12,0" Grid.Row="1" Grid.Column="1">
+                                                <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="Пароль администратора" ToolTip="Пароль администратора" />
+                                                <PasswordBox x:Name="ReplicaAdminPassword" Margin="0,4,0,10" />
+                                            </StackPanel>
+                                            <StackPanel Margin="0,0,12,0" Grid.Row="1" Grid.Column="2">
+                                                <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="Пароль techmes_repl" />
+                                                <PasswordBox x:Name="ReplicaPassword" Margin="0,4,0,10" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+                                <TabControl HorizontalContentAlignment="Stretch">
+                                    <TabItem Header="Primary">
+                                        <Border Style="{StaticResource SetupCard}" Margin="0,8,0,10">
+                                            <StackPanel>
                                                 <TextBlock Text="Выполните эти шаги в Maintenance на сервере Primary." Margin="0,0,0,12" />
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
@@ -390,11 +396,13 @@
                                                                Text="Сверьте IPv4 Secondary. Кнопка разрешает физическую репликацию для techmes_repl с этого адреса в pg_hba.conf на Primary и сохраняет копию файла при изменении. Обычный SQL-вход администратора с Secondary проверяется отдельно на вкладке Secondary." />
                                                 </Grid>
                                                 <ui:TextBox x:Name="ReplicaPrimaryResult" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
-                                                            VerticalScrollBarVisibility="Auto" MaxHeight="230" />
+                                                            VerticalScrollBarVisibility="Auto" MaxHeight="230" Margin="0,4,0,0" />
                                             </StackPanel>
-                                        </TabItem>
-                                        <TabItem Header="Secondary">
-                                            <StackPanel Margin="10">
+                                        </Border>
+                                    </TabItem>
+                                    <TabItem Header="Secondary">
+                                        <Border Style="{StaticResource SetupCard}" Margin="0,8,0,10">
+                                            <StackPanel>
                                                 <TextBlock Text="Выполните шаги A–C на новом Secondary. Если Maintenance установлен только на Primary, используйте экспорт комплекта (D)." Margin="0,0,0,12" />
                                                 <Grid>
                                                     <Grid.ColumnDefinitions>
@@ -434,13 +442,13 @@
                                                                Text="Открывает последнюю папку экспорта или локального запуска Check. Здесь можно найти скрипт и отчёты PowerShell после выполнения." />
                                                 </Grid>
                                                 <ui:TextBox x:Name="InitialStandbyResult" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
-                                                            VerticalScrollBarVisibility="Auto" MaxHeight="230" />
+                                                            VerticalScrollBarVisibility="Auto" MaxHeight="230" Margin="0,4,0,0" />
                                             </StackPanel>
-                                        </TabItem>
-                                    </TabControl>
-                                </StackPanel>
-                            </ScrollViewer>
-                        </Grid>
+                                        </Border>
+                                    </TabItem>
+                                </TabControl>
+                            </StackPanel>
+                        </ScrollViewer>
                     </TabItem>
 
                     <TabItem>
@@ -452,38 +460,42 @@
                         </TabItem.Header>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel>
-                                <TextBlock Text="Проверить контроллеры" Style="{StaticResource SectionTitleText}" />
-                                <TextBlock Text="Контроллер PostgreSQL — компонент TechMES на каждом сервере базы данных. Он сообщает Maintenance состояние Windows-службы PostgreSQL, роль Primary или Standby и состояние репликации. Контроллеры выполняют локальную часть переключения и восстановления пары: останавливают прежний Primary, повышают Standby и возвращают прежний узел в пару как реплику." Margin="0,0,0,6" />
-                                <TextBlock Text="На сервере с TechMES Runtime контроллер может работать в составе Runtime. Для отдельного сервера БД используется TechMES PostgreSQL Agent. Тип и параметры обоих узлов задаются во вкладке Profile. Выберите нужный узел в карточках сверху и повторите проверку для второго сервера." Margin="0,0,0,10" />
-                                <TextBlock x:Name="WizardTarget" FontWeight="SemiBold" Margin="0,0,0,8" />
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-                                    <ui:Button x:Name="WizardCheckHostButton" Style="{StaticResource WizardStepButton}" Click="OnCheckHostClick" />
-                                    <TextBlock Style="{StaticResource WizardStepDescription}"
-                                               Text="На этом компьютере проверяет контроллер, его доступ к PostgreSQL и свежесть локальных данных о состоянии. Для удалённого узла выберите папку экспорта, перенесите весь комплект на сервер и выполните команду из инструкции ниже в PowerShell от администратора." />
+                                <Border Style="{StaticResource SetupCard}">
+                                    <StackPanel>
+                                        <TextBlock Text="Проверить контроллеры" Style="{StaticResource SectionTitleText}" />
+                                        <TextBlock Text="Контроллер PostgreSQL — компонент TechMES на каждом сервере базы данных. Он сообщает Maintenance состояние Windows-службы PostgreSQL, роль Primary или Standby и состояние репликации. Контроллеры выполняют локальную часть переключения и восстановления пары: останавливают прежний Primary, повышают Standby и возвращают прежний узел в пару как реплику." Margin="0,0,0,6" />
+                                        <TextBlock Text="На сервере с TechMES Runtime контроллер может работать в составе Runtime. Для отдельного сервера БД используется TechMES PostgreSQL Agent. Тип и параметры обоих узлов задаются во вкладке Profile. Выберите нужный узел в карточках сверху и повторите проверку для второго сервера." Margin="0,0,0,10" />
+                                        <TextBlock x:Name="WizardTarget" FontWeight="SemiBold" Margin="0,0,0,8" />
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Grid.RowDefinitions>
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                                <RowDefinition Height="Auto" />
+                                            </Grid.RowDefinitions>
+                                            <ui:Button x:Name="WizardCheckHostButton" Style="{StaticResource WizardStepButton}" Click="OnCheckHostClick" />
+                                            <TextBlock Style="{StaticResource WizardStepDescription}"
+                                                       Text="На этом компьютере проверяет контроллер, его доступ к PostgreSQL и свежесть локальных данных о состоянии. Для удалённого узла выберите папку экспорта, перенесите весь комплект на сервер и выполните команду из инструкции ниже в PowerShell от администратора." />
 
-                                    <ui:Button Content="Открыть подготовку контроллера" Grid.Row="1" Style="{StaticResource WizardStepButton}" Click="OnWizardPreparationClick" />
-                                    <TextBlock Grid.Row="1" Style="{StaticResource WizardStepDescription}"
-                                               Text="Открывает Preparing the controller для выбранного узла. Используйте эту вкладку, если проверка показала, что контроллер ещё не настроен. Там можно применить настройки Runtime или установить и настроить отдельный Agent." />
+                                            <ui:Button Content="Открыть подготовку контроллера" Grid.Row="1" Style="{StaticResource WizardStepButton}" Click="OnWizardPreparationClick" />
+                                            <TextBlock Grid.Row="1" Style="{StaticResource WizardStepDescription}"
+                                                       Text="Открывает Preparing the controller для выбранного узла. Используйте эту вкладку, если проверка показала, что контроллер ещё не настроен. Там можно применить настройки Runtime или установить и настроить отдельный Agent." />
 
-                                    <ui:Button Content="Загрузить отчёт контроллера…" Grid.Row="2" Style="{StaticResource WizardStepButton}" Click="OnImportHostClick" />
-                                    <TextBlock Grid.Row="2" Style="{StaticResource WizardStepDescription}"
-                                               Text="Выберите карточку того узла, на котором выполнили проверку или подготовку, и загрузите result.json по пути из строки Result в PowerShell. Maintenance сверит отчёт с выбранным профилем и покажет результат." />
-                                </Grid>
-                                <ui:TextBox Text="{Binding Text, ElementName=TransferInstructions, Mode=OneWay}"
-                                            Visibility="{Binding Visibility, ElementName=TransferPanel}"
-                                            IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
-                                            VerticalScrollBarVisibility="Auto" MaxHeight="140" Margin="0,0,0,12" />
+                                            <ui:Button Content="Загрузить отчёт контроллера…" Grid.Row="2" Style="{StaticResource WizardStepButton}" Click="OnImportHostClick" />
+                                            <TextBlock Grid.Row="2" Style="{StaticResource WizardStepDescription}"
+                                                       Text="Выберите карточку того узла, на котором выполнили проверку или подготовку, и загрузите result.json по пути из строки Result в PowerShell. Maintenance сверит отчёт с выбранным профилем и покажет результат." />
+                                        </Grid>
+                                        <ui:TextBox Text="{Binding Text, ElementName=TransferInstructions, Mode=OneWay}"
+                                                    Visibility="{Binding Visibility, ElementName=TransferPanel}"
+                                                    IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                                    VerticalScrollBarVisibility="Auto" MaxHeight="140" Margin="0,6,0,0" />
+                                    </StackPanel>
+                                </Border>
 
-                                <Border Style="{StaticResource AgentCard}" Loaded="OnNetworkWizardLoaded">
+                                <Border Style="{StaticResource SetupCard}" Loaded="OnNetworkWizardLoaded">
                                     <StackPanel Grid.IsSharedSizeScope="True">
                                         <TextBlock Text="Сетевая связь и сертификаты" Style="{StaticResource SectionTitleText}" />
                                         <TextBlock Text="mTLS — соединение с проверкой сертификатов обеих сторон. Оно позволяет контроллерам проверять друг друга и принимать запросы от компьютера Maintenance. Для новой пары выполните A–D после проверки обоих контроллеров. Если проверка пары на этапе 2 уже проходит, повторная настройка связи не требуется." Margin="0,0,0,10" />
@@ -539,7 +551,7 @@
                                                 <RowDefinition Height="Auto" />
                                                 <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
-                                            <TextBlock Grid.Row="0" Grid.ColumnSpan="3" Margin="0,0,0,5"
+                                            <TextBlock Grid.Row="0" Grid.ColumnSpan="3" Margin="0,0,0,5" Style="{StaticResource WizardInstruction}"
                                                        Text="Выберите public.cer с Primary DB. В поле SHA-256 введите отпечаток, показанный PowerShell на Primary." />
                                             <ui:TextBox Grid.Row="1" x:Name="NetworkFirstCertificate" Style="{StaticResource CertificateFile}"
                                                         PlaceholderText="Файл Primary DB" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
@@ -547,7 +559,7 @@
                                                         PlaceholderText="SHA-256 Primary DB" AutomationProperties.Name="SHA-256 Primary DB" />
                                             <ui:Button Grid.Row="1" Content="CER Primary DB…" Style="{StaticResource CertificatePicker}"
                                                        Tag="First" Click="OnSelectNetworkCertificateClick" />
-                                            <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Margin="0,8,0,5"
+                                            <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Margin="0,8,0,5" Style="{StaticResource WizardInstruction}"
                                                        Text="Выберите public.cer с Secondary DB. В поле SHA-256 введите отпечаток, показанный PowerShell на Secondary." />
                                             <ui:TextBox Grid.Row="3" x:Name="NetworkSecondCertificate" Style="{StaticResource CertificateFile}"
                                                         PlaceholderText="Файл Secondary DB" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
@@ -583,7 +595,7 @@
                                                 <RowDefinition Height="Auto" />
                                                 <RowDefinition Height="Auto" />
                                             </Grid.RowDefinitions>
-                                            <TextBlock Grid.Row="0" Grid.ColumnSpan="3" Margin="0,0,0,5"
+                                            <TextBlock Grid.Row="0" Grid.ColumnSpan="3" Margin="0,0,0,5" Style="{StaticResource WizardInstruction}"
                                                        Text="Если сертификат Maintenance уже подготовлен, кнопка позволяет выбрать его public.cer вручную. Введите соответствующий SHA-256 из отчёта подготовки." />
                                             <ui:TextBox Grid.Row="1" x:Name="NetworkMaintenanceCertificate" Style="{StaticResource CertificateFile}"
                                                         PlaceholderText="Файл Maintenance" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
@@ -744,7 +756,7 @@
                         <TextBlock Text="Состояние контроллера" Style="{StaticResource SectionTitleText}" />
                         <TextBlock x:Name="HostDetails" Margin="0,0,0,12" />
 
-                        <Border x:Name="AgentSection" Style="{StaticResource AgentCard}">
+                        <Border x:Name="AgentSection" Style="{StaticResource SetupCard}">
                             <StackPanel x:Name="AgentFields" DataContext="{Binding SelectedItem.Profile, ElementName=ServerCards}">
                                 <TextBlock Text="Установка или обновление Agent" Style="{StaticResource SectionTitleText}" />
 
