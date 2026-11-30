@@ -25,7 +25,7 @@ public partial class PostgreSqlSetupControl
 
         public string Summary => Live is null && Report is { Ready: false }
             ? "Готовность не подтверждена"
-            : DescribeStatus(Live ?? Report?.Local);
+            : DescribeStatus(DisplayStatus);
 
         public string Source => Live is { } live
             ? $"По сети · {FormatTime(live.CheckedAtUtc)}"
@@ -33,8 +33,14 @@ public partial class PostgreSqlSetupControl
                 ? $"Отчёт от {FormatTime(report.CheckedAtUtc)}"
                 : NetworkError.Length > 0 ? "Снимок недоступен" : "Ожидает проверки";
 
+        public string DatabaseService => $"Служба БД: {DisplayStatus?.Service?.ServiceState ?? "неизвестно"}";
+        public string ControllerOwnership => $"Владение контроллером: {DisplayStatus?.OwnsController.ToString() ?? "неизвестно"}";
+        public string ServiceMessage => (DisplayStatus?.Message ?? Report?.Message) is { Length: > 0 } message ? message : "—";
+        public string ServiceMessageLine => ServiceMessage.ReplaceLineEndings(" ");
+
         internal PostgreSqlRemoteStatus? LiveNode { get; private set; }
         internal PostgreSqlLocalHealthResponse? Live => LiveNode?.Local;
+        private PostgreSqlLocalHealthResponse? DisplayStatus => Live ?? Report?.Local;
         internal PostgreSqlHostSetupReport? Report { get; private set; }
         internal string NetworkError { get; private set; } = "";
         internal string BundleDirectory { get; set; } = "";
@@ -143,7 +149,7 @@ public partial class PostgreSqlSetupControl
         {
             foreach (var card in Cards)
                 card.SetNetworkStatus(null, "Клиент mTLS для PostgreSQL ещё не настроен на этом компьютере. "
-                    + "В мастере HA пройдите шаги A–D блока «Сетевая связь и сертификаты». Шаг C создаёт файл client.json.");
+                    + "На вкладке HA Wizard пройдите шаги A–D блока «Сетевая связь и сертификаты». Шаг C создаёт файл client.json.");
         }
         catch (Exception ex)
         {
@@ -153,7 +159,7 @@ public partial class PostgreSqlSetupControl
         finally
         {
             ActionStatus.Text = Cards.Any(card => card.NetworkError.Length > 0)
-                ? "Есть недоступные данные. Причина в подробностях выбранного сервера."
+                ? "Есть недоступные данные. Подробности на вкладке Preparing the controller."
                 : "";
 
             UpdateSelectedCard();
@@ -236,7 +242,7 @@ public partial class PostgreSqlSetupControl
                 var directory = await window.ExportPostgreSqlHostSetupAsync(profile, outputDirectory!, includePackage: install, failback: failback, failover: failover);
 
                 card.BundleDirectory = directory;
-                card.BundleInstructions = $"{directory}\nСкопируйте всю папку на {profile.ComputerName}. Запустите команду из неё в PowerShell от администратора.\n\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File '.\\Prepare-Controller.ps1' -Mode {mode} -NoPause\n\nВерните файл result.json по пути из строки Result: и нажмите «Загрузить результат…».";
+                card.BundleInstructions = $"{directory}\nСкопируйте всю папку на {profile.ComputerName}. Запустите команду из неё в PowerShell от администратора.\n\npowershell.exe -NoProfile -ExecutionPolicy Bypass -File '.\\Prepare-Controller.ps1' -Mode {mode} -NoPause\n\nВозьмите result.json по пути из строки Result: и загрузите отчёт контроллера для выбранного узла.";
 
                 ActionStatus.Text = mode switch
                 {
@@ -352,6 +358,7 @@ public partial class PostgreSqlSetupControl
     {
         ServerCards.IsEnabled = enabled;
         ActionsPanel.IsEnabled = enabled;
+        RefreshCardsButton.IsEnabled = enabled;
     }
 
     private void UpdateSelectedCard()
@@ -465,7 +472,7 @@ public partial class PostgreSqlSetupControl
             lines.Add(card.NetworkError);
 
         if (card.Live is { } live)
-            lines.Add($"По сети · {FormatTime(live.CheckedAtUtc)}\n{DescribeStatus(live)}\nСлужба БД: {live.Service?.ServiceState ?? "неизвестно"}\nВладение контроллером: {live.OwnsController}\n{live.Message}");
+            lines.Add($"{card.Source}\n{card.Summary}\n{card.DatabaseService}\n{card.ControllerOwnership}\n{live.Message}");
 
         if (card.Report is { } report)
             lines.Add($"Отчёт от {FormatTime(report.CheckedAtUtc)}\n{ReportOutcome(report)}\nКомпьютер: {report.Computer}\nКонтроллер: {DescribeStatus(report.Local)}\nСлужба: {report.HostService} · {report.HostServiceState} · PID {report.HostProcessId}\nНастройки: {report.SettingsPath}\n{report.Message}\nЖурнал: {report.LogPath}");

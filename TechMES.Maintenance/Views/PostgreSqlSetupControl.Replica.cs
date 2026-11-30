@@ -104,7 +104,7 @@ public partial class PostgreSqlSetupControl
             if (local.Standby)
             {
                 await CheckReplicaSourceFromTargetAsync(pair, checkReplicationLogin: false);
-                return VerifyRunningReplica(local, pair) + "\nДалее проверьте контроллеры и Main DB в мастере HA.";
+                return VerifyRunningReplica(local, pair) + "\nДалее проверьте контроллеры и Main DB на вкладке HA Wizard.";
             }
 
             var primary = await CheckReplicaSourceFromTargetAsync(pair);

@@ -84,38 +84,82 @@
                         <TextBlock Text="{Binding Address}" Margin="0,2,0,5" />
                         <TextBlock Text="{Binding Summary}" />
                         <TextBlock Text="{Binding Source}" Style="{StaticResource MutedText}" Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding DatabaseService}" Margin="0,6,0,0" />
+                        <TextBlock Text="{Binding ControllerOwnership}" />
+                        <TextBlock Text="{Binding ServiceMessageLine}" ToolTip="{Binding ServiceMessage}"
+                                   TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
 
-        <ui:Button Grid.Column="1" Icon="{ui:SymbolIcon Symbol=Info24}" Appearance="Secondary"
-                   Width="36" Height="36" Padding="0" Margin="8,0,0,0" VerticalAlignment="Top"
-                   ToolTip="Настройка PostgreSQL" AutomationProperties.Name="Справка по настройке PostgreSQL"
-                   Click="OnPostgreSqlHelpClick" />
+        <StackPanel Grid.Column="1" Margin="8,2,0,0" VerticalAlignment="Top">
+            <ui:Button Icon="{ui:SymbolIcon Symbol=Info24}" Appearance="Secondary"
+                       Width="36" Height="36" Padding="0"
+                       ToolTip="Настройка PostgreSQL" AutomationProperties.Name="Справка по настройке PostgreSQL"
+                       Click="OnPostgreSqlHelpClick" />
+            <ui:Button x:Name="RefreshCardsButton" Icon="{ui:SymbolIcon Symbol=ArrowSync24}" Appearance="Secondary"
+                       Width="36" Height="36" Padding="0" Margin="0,6,0,0"
+                       ToolTip="Обновить состояние" AutomationProperties.Name="Обновить состояние PostgreSQL"
+                       Click="OnRefreshCardsClick" />
+        </StackPanel>
 
-        <TabControl x:Name="ActionsPanel" Grid.Row="1" Grid.ColumnSpan="2" SelectionChanged="OnActionTabSelected"
+        <TabControl x:Name="ActionsPanel" Grid.Row="1" Grid.ColumnSpan="2" SelectedIndex="0" SelectionChanged="OnActionTabSelected"
                     HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
-            <TabItem>
+            <TabItem x:Name="ProfileTab">
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <ui:SymbolIcon Symbol="Info24" Style="{StaticResource TabIcon}" />
-                        <TextBlock Text="Info" />
+                        <ui:SymbolIcon Symbol="Person24" Style="{StaticResource TabIcon}" />
+                        <TextBlock Text="Profile" />
                     </StackPanel>
                 </TabItem.Header>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="12">
-                        <WrapPanel Margin="0,0,0,8">
-                            <ui:Button Content="Обновить состояние" Click="OnRefreshCardsClick" Margin="0,0,8,8" />
-                            <ui:Button Content="Загрузить отчёт контроллера…" Click="OnImportHostClick" Margin="0,0,8,8" />
-                        </WrapPanel>
+                    <StackPanel x:Name="ProfileEditor" DataContext="{Binding SelectedItem.Profile, ElementName=ServerCards}" Margin="12">
+                        <TextBlock Text="Компьютер БД (имя или IPv4)" />
+                        <ui:TextBox Text="{Binding ComputerName, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}"
+                                    Style="{StaticResource SetupField}" SourceUpdated="OnProfileEdited" />
 
-                        <TextBlock x:Name="HostDetails" />
+                        <TextBlock Text="Имя Windows-службы PostgreSQL" />
+                        <ui:TextBox Text="{Binding ServiceName, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}"
+                                    Style="{StaticResource SetupField}" SourceUpdated="OnProfileEdited" />
+
+                        <TextBlock Text="Каталог bin" />
+                        <ui:TextBox Text="{Binding BinDirectory, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}"
+                                    Style="{StaticResource SetupField}" SourceUpdated="OnProfileEdited" />
+
+                        <TextBlock Text="Каталог data" />
+                        <ui:TextBox Text="{Binding DataDirectory, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}"
+                                    Style="{StaticResource SetupField}" SourceUpdated="OnProfileEdited" />
+
+                        <TextBlock Text="Порт PostgreSQL" />
+                        <ui:TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True, NotifyOnSourceUpdated=True}"
+                                    Style="{StaticResource SetupField}" SourceUpdated="OnProfileEdited" />
+
+                        <TextBlock Text="Тип контроллера (Auto выбирает на сервере)" />
+                        <ComboBox x:Name="HostModeField"
+                                  SelectedValue="{Binding HostMode, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay, NotifyOnSourceUpdated=True}"
+                                  SelectedValuePath="Content" SourceUpdated="OnProfileEdited" Margin="0,4,0,10">
+                            <ComboBoxItem Content="Auto" />
+                            <ComboBoxItem Content="Runtime" />
+                            <ComboBoxItem Content="Standalone" />
+                        </ComboBox>
+
+                        <TextBlock Text="Интервал проверки Agent, секунд" />
+                        <ui:TextBox Text="{Binding HostHealthPeriodSeconds, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True, NotifyOnSourceUpdated=True}"
+                                    Style="{StaticResource SetupField}" SourceUpdated="OnProfileEdited" />
+
+                        <ui:Button Content="Сохранить профили" Click="OnSaveClick" Margin="0,0,0,10" />
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem x:Name="WizardTab" Header="Мастер HA">
+            <TabItem x:Name="WizardTab">
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:SymbolIcon Symbol="TaskListSquareLtr24" Style="{StaticResource TabIcon}" />
+                        <TextBlock Text="HA Wizard" />
+                    </StackPanel>
+                </TabItem.Header>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="12">
                         <Expander x:Name="WizardInitialStandby" Header="Создать первый Standby" Expanded="OnInitialStandbyExpanded" Margin="0,0,0,10">
@@ -302,53 +346,6 @@
                 </ScrollViewer>
             </TabItem>
 
-            <TabItem x:Name="ProfileTab">
-                <TabItem.Header>
-                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <ui:SymbolIcon Symbol="Person24" Style="{StaticResource TabIcon}" />
-                        <TextBlock Text="Profile" />
-                    </StackPanel>
-                </TabItem.Header>
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel x:Name="ProfileEditor" DataContext="{Binding SelectedItem.Profile, ElementName=ServerCards}" Margin="12">
-                        <TextBlock Text="Компьютер БД (имя или IPv4)" />
-                        <ui:TextBox Text="{Binding ComputerName, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}"
-                                    Style="{StaticResource SetupField}" SourceUpdated="OnProfileEdited" />
-
-                        <TextBlock Text="Имя Windows-службы PostgreSQL" />
-                        <ui:TextBox Text="{Binding ServiceName, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}"
-                                    Style="{StaticResource SetupField}" SourceUpdated="OnProfileEdited" />
-
-                        <TextBlock Text="Каталог bin" />
-                        <ui:TextBox Text="{Binding BinDirectory, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}"
-                                    Style="{StaticResource SetupField}" SourceUpdated="OnProfileEdited" />
-
-                        <TextBlock Text="Каталог data" />
-                        <ui:TextBox Text="{Binding DataDirectory, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}"
-                                    Style="{StaticResource SetupField}" SourceUpdated="OnProfileEdited" />
-
-                        <TextBlock Text="Порт PostgreSQL" />
-                        <ui:TextBox Text="{Binding Port, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True, NotifyOnSourceUpdated=True}"
-                                    Style="{StaticResource SetupField}" SourceUpdated="OnProfileEdited" />
-
-                        <TextBlock Text="Тип контроллера (Auto выбирает на сервере)" />
-                        <ComboBox x:Name="HostModeField"
-                                  SelectedValue="{Binding HostMode, UpdateSourceTrigger=PropertyChanged, Mode=TwoWay, NotifyOnSourceUpdated=True}"
-                                  SelectedValuePath="Content" SourceUpdated="OnProfileEdited" Margin="0,4,0,10">
-                            <ComboBoxItem Content="Auto" />
-                            <ComboBoxItem Content="Runtime" />
-                            <ComboBoxItem Content="Standalone" />
-                        </ComboBox>
-
-                        <TextBlock Text="Интервал проверки Agent, секунд" />
-                        <ui:TextBox Text="{Binding HostHealthPeriodSeconds, UpdateSourceTrigger=PropertyChanged, ValidatesOnExceptions=True, NotifyOnSourceUpdated=True}"
-                                    Style="{StaticResource SetupField}" SourceUpdated="OnProfileEdited" />
-
-                        <ui:Button Content="Сохранить профили" Click="OnSaveClick" Margin="0,0,0,10" />
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -388,7 +385,11 @@
                         <WrapPanel Margin="0,0,0,4">
                             <ui:Button x:Name="CheckHostButton" Click="OnCheckHostClick" Margin="0,0,8,8" />
                             <ui:Button x:Name="PrepareHostButton" Click="OnPrepareHostClick" Margin="0,0,8,8" />
+                            <ui:Button Content="Загрузить отчёт контроллера…" Click="OnImportHostClick" Margin="0,0,8,8" />
                         </WrapPanel>
+
+                        <TextBlock Text="Состояние контроллера" Style="{StaticResource SectionTitleText}" />
+                        <TextBlock x:Name="HostDetails" Margin="0,0,0,12" />
 
                         <Border x:Name="AgentSection" Style="{StaticResource AgentCard}">
                             <StackPanel x:Name="AgentFields" DataContext="{Binding SelectedItem.Profile, ElementName=ServerCards}">
@@ -415,7 +416,6 @@
 
                             <WrapPanel>
                                 <ui:Button Content="Открыть папку" Click="OnOpenHostFolderClick" Margin="0,0,8,8" />
-                                <ui:Button Content="Загрузить результат…" Click="OnImportHostClick" Margin="0,0,8,8" />
                             </WrapPanel>
                         </StackPanel>
                     </StackPanel>

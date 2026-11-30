@@ -35,7 +35,7 @@
                 <TextBlock Style="{StaticResource HelpHeading}" Text="1. Profile · задайте профили двух узлов" />
                 <TextBlock Style="{StaticResource HelpStep}" Text="В примере .11 — предпочтительный Primary, .12 — резерв. Подставьте адреса своей пары. Откройте Maintenance от администратора. В Profile на обеих карточках укажите имя компьютера и IPv4, службу PostgreSQL, порт, каталоги bin и данных. Для узлов, где контроллером служит TechMES.Runtime.Service, выберите Runtime или Auto. Нажмите «Сохранить профили»." />
 
-                <TextBlock Style="{StaticResource HelpHeading}" Text="2. Мастер HA · подготовьте реплику и контроллеры" />
+                <TextBlock Style="{StaticResource HelpHeading}" Text="2. HA Wizard · подготовьте реплику и контроллеры" />
                 <TextBlock Style="{StaticResource HelpStep}" Text="Для новой пары откройте «Создать первый Standby». На Primary проверьте кластер, подготовьте роль techmes_repl и разрешите доступ с IPv4 резерва. На Secondary проверьте локальные базы и связь с Primary, выполните Check и проверьте результат перед «Создать Standby (Apply)». Apply заменяет рабочий каталог данных на выбранном Secondary. Сделайте резервную копию нужных данных перед применением." />
                 <TextBlock Style="{StaticResource HelpStep}" Text="В пункте 1 мастера проверьте контроллеры обоих узлов. Используйте «Подготовка выбранного узла…» там, где владение службой или разрешение команд ещё не подтверждено. Для удалённого узла перенесите весь комплект на целевой компьютер, выполните показанную команду в Windows PowerShell от администратора и загрузите result.json в Maintenance с выбранной карточкой этого узла." />
 
