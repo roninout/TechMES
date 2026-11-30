@@ -37,7 +37,7 @@
                     <TextBlock Style="{StaticResource HelpStep}" Text="В примере .11 — предпочтительный Primary, .12 — резерв. Подставьте адреса своей пары. Откройте Maintenance от администратора. В Profile на обеих карточках укажите имя компьютера и IPv4, службу PostgreSQL, порт, каталоги bin и данных. Для узлов, где контроллером служит TechMES.Runtime.Service, выберите Runtime или Auto. Нажмите «Сохранить профили»." />
 
                     <TextBlock Style="{StaticResource HelpHeading}" Text="2. HA Wizard · подготовьте реплику и контроллеры" />
-                    <TextBlock Style="{StaticResource HelpStep}" Text="Для новой пары откройте «0. Create First Standby». На Primary проверьте кластер, подготовьте роль techmes_repl и разрешите доступ с IPv4 резерва. На Secondary проверьте локальные базы и связь с Primary, выполните Check и проверьте результат перед «Создать Standby (Apply)». Apply заменяет рабочий каталог данных на выбранном Secondary. Сделайте резервную копию нужных данных перед применением." />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Для новой пары откройте «0. Create First Standby». На Primary проверьте кластер, введите пароль в поле «Пароль techmes_repl» для новой роли и разрешите репликацию с IPv4 резерва. На Secondary проверьте локальные базы и связь с Primary, выполните Check и проверьте результат перед «Создать Standby (Apply)». Apply заменяет рабочий каталог данных на выбранном Secondary. Сделайте резервную копию нужных данных перед применением." />
                     <TextBlock Style="{StaticResource HelpStep}" Text="На этапе «1. Check Controllers» проверьте контроллеры обоих узлов. Используйте «Подготовка выбранного узла…» там, где владение службой или разрешение команд ещё не подтверждено. Для удалённого узла перенесите весь комплект на целевой компьютер, выполните показанную команду в Windows PowerShell от администратора и загрузите result.json в Maintenance с выбранной карточкой этого узла." />
 
                     <TextBlock Style="{StaticResource HelpHeading}" Text="3. Сетевая связь и сертификаты · выполните A–D" />
@@ -59,9 +59,9 @@
 
                 <StackPanel x:Name="InitialStandbyHelp" Visibility="Collapsed">
                     <TextBlock Text="1. Подготовить Primary" Style="{StaticResource HelpHeading}" />
-                    <TextBlock Text="На сервере-источнике проверьте роль, ID кластера и ресурсы WAL. Создайте techmes_repl при необходимости и разрешите репликацию с IPv4 Secondary. Сохраните пароль роли для второго узла." Style="{StaticResource HelpStep}" />
+                    <TextBlock Text="На Primary выполните A. Если роли techmes_repl ещё нет, введите свой пароль в поле «Пароль techmes_repl» и нажмите B. Для нового пароля используйте латинские буквы, цифры и знаки ASCII. Затем разрешите репликацию с IPv4 Secondary кнопкой C." Style="{StaticResource HelpStep}" />
                     <TextBlock Text="2. Создать Standby на Secondary" Style="{StaticResource HelpHeading}" />
-                    <TextBlock Text="Проверьте локальные базы и оба подключения к Primary. Сохраните нужные данные старого кластера. Выполните Check и Apply. Подтвердите общий ID кластера и streaming от Primary." Style="{StaticResource HelpStep}" />
+                    <TextBlock Text="На Secondary укажите тот же пароль techmes_repl и выполните шаги A–C. Сохраните нужные данные старого кластера перед Apply и подтвердите общий ID кластера и streaming от Primary. Если Maintenance установлен только на Primary, воспользуйтесь шагом D и запустите комплект на Secondary по инструкции из отчёта." Style="{StaticResource HelpStep}" />
                     <TextBlock Text="3. Подключить резервную Main DB в TechMES" Style="{StaticResource HelpHeading}" />
                     <TextBlock Text="После streaming добавьте резервную строку сначала в Runtime на Secondary, затем на Primary. В строке оставьте ту же базу и измените Host на IPv4 реплики. Перезапускайте Runtime по одному и после каждого запуска проверяйте обе БД и доступность записи на Primary." Style="{StaticResource HelpStep}" />
                 </StackPanel>

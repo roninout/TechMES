@@ -59,32 +59,16 @@ public partial class PostgreSqlSetupControl
             return DescribeReplicaNode(node) + $"\n{readiness}\nРоль techmes_repl: {node.ReplicationRole}\npg_hba.conf: {node.HbaFile}";
         });
 
-    /// <summary>Создаёт роль на локальном Primary и помещает новый пароль в поле ввода с маскировкой.</summary>
+    /// <summary>Создаёт роль на локальном Primary с паролем из поля мастера.</summary>
     private async void OnCreateReplicaRoleClick(object sender, RoutedEventArgs e) =>
         await RunReplicaActionAsync(ReplicaPrimaryResult, async (_, pair) =>
         {
-            var password = await PostgreSqlReplicaPreparation.CreateRoleAsync(Cards[0].Profile, pair.Source, ExpectedPrimaryId, ReplicaAdmin, ReplicaAdminPassword.Password);
-            if (password is null)
-                return "Роль techmes_repl уже настроена. Используйте её действующий пароль.";
-            ReplicaPassword.Password = password;
-            return "Роль techmes_repl создана. Новый пароль находится в поле выше. Сохраните его для Secondary.";
+            var created = await PostgreSqlReplicaPreparation.CreateRoleAsync(Cards[0].Profile, pair.Source, ExpectedPrimaryId,
+                ReplicaAdmin, ReplicaAdminPassword.Password, ReplicaPassword.Password);
+            return created
+                ? "Роль techmes_repl создана. Введите тот же пароль на Secondary."
+                : "Роль techmes_repl уже настроена. Используйте её действующий пароль.";
         });
-
-    /// <summary>Копирует пароль по явному действию оператора для переноса на Secondary.</summary>
-    private void OnCopyReplicaPasswordClick(object sender, RoutedEventArgs e)
-    {
-        try
-        {
-            if (ReplicaPassword.Password.Length == 0)
-                throw new InvalidOperationException("Поле пароля роли пустое.");
-            Clipboard.SetText(ReplicaPassword.Password);
-            ReplicaPrimaryResult.Text = "Пароль скопирован в буфер обмена.";
-        }
-        catch (Exception ex)
-        {
-            ReplicaPrimaryResult.Text = ex.Message;
-        }
-    }
 
     /// <summary>Обновляет pg_hba.conf на Primary и показывает путь к резервной копии файла.</summary>
     private async void OnAllowReplicaClick(object sender, RoutedEventArgs e) =>

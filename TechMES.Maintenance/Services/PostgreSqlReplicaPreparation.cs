@@ -98,8 +98,9 @@ internal sealed class PostgreSqlReplicaPreparation
         return (await connection.IdentifySystem(timeout.Token)).SystemId;
     }
 
-    /// <summary>Создаёт роль репликации один раз. Возвращает новый пароль только после успешной фиксации транзакции.</summary>
-    internal static async Task<string?> CreateRoleAsync(PostgreSqlSetupProfile profile, string source, string expectedId, string adminUser, string adminPassword)
+    /// <summary>Создаёт роль репликации с заданным паролем. Возвращает false, если роль уже настроена.</summary>
+    internal static async Task<bool> CreateRoleAsync(PostgreSqlSetupProfile profile, string source, string expectedId,
+        string adminUser, string adminPassword, string replicationPassword)
     {
         RequireLocal(profile, source);
         await using var connection = new NpgsqlConnection(Settings("127.0.0.1", profile.Port, adminUser, adminPassword).ConnectionString);
@@ -110,19 +111,23 @@ internal sealed class PostgreSqlReplicaPreparation
         var node = await ReadNodeAsync(connection, profile);
         RequireWritablePrimary(node, expectedId);
         if (node.ReplicationRole == "LOGIN, REPLICATION")
-            return null;
+            return false;
         if (node.ReplicationRole != "отсутствует")
             throw new InvalidOperationException("Роль techmes_repl уже существует с другими атрибутами. Проверьте её с администратором PostgreSQL.");
 
-        // ASCII-пароль генерируется локально. В DDL передаётся только SCRAM verifier.
-        var password = Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
-        command.CommandText = $"CREATE ROLE techmes_repl WITH LOGIN REPLICATION PASSWORD '{CreateVerifier(password)}'";
+        if (string.IsNullOrWhiteSpace(replicationPassword))
+            throw new InvalidOperationException("Введите пароль techmes_repl для новой роли.");
+        if (replicationPassword.Any(character => character is < ' ' or > '~'))
+            throw new InvalidOperationException("Для нового пароля techmes_repl используйте латинские буквы, цифры и знаки ASCII.");
+
+        // В DDL передаётся только SCRAM verifier.
+        command.CommandText = $"CREATE ROLE techmes_repl WITH LOGIN REPLICATION PASSWORD '{CreateVerifier(replicationPassword)}'";
         await command.ExecuteNonQueryAsync();
         await transaction.CommitAsync();
-        return password;
+        return true;
     }
 
-    /// <summary>Строит SCRAM-SHA-256 verifier для локально сгенерированного ASCII-пароля.</summary>
+    /// <summary>Строит SCRAM-SHA-256 verifier для ASCII-пароля.</summary>
     private static string CreateVerifier(string password)
     {
         const int iterations = 4096;

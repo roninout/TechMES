@@ -14,6 +14,23 @@
             <Setter Property="Margin" Value="0,4,0,10" />
         </Style>
 
+        <Style x:Key="StandbyFieldLabel" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="TextWrapping" Value="NoWrap" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+
+        <Style x:Key="StandbyStepButton" TargetType="{x:Type ui:Button}" BasedOn="{StaticResource {x:Type ui:Button}}">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Margin" Value="0,0,14,12" />
+        </Style>
+
+        <Style x:Key="StandbyStepDescription" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+            <Setter Property="Grid.Column" Value="1" />
+            <Setter Property="Margin" Value="0,3,0,12" />
+        </Style>
+
         <Style x:Key="TabIcon" TargetType="{x:Type ui:SymbolIcon}">
             <Setter Property="Width" Value="20" />
             <Setter Property="Height" Value="20" />
@@ -290,61 +307,115 @@
                             </DockPanel>
                             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel>
-                                    <TextBlock Text="Для нового сервера БД с установленным PostgreSQL 18. Исходный Primary продолжает работать. Старый каталог данных нового сервера сохраняется рядом с установленной копией." Margin="0,0,0,8" />
-                                    <WrapPanel>
-                                        <StackPanel Width="215" Margin="0,0,8,0">
-                                            <TextBlock Text="IPv4 источника из Primary DB" />
+                                    <TextBlock Text="Для нового сервера БД с установленным PostgreSQL 18. Исходный Primary продолжает работать. Старый каталог данных нового сервера сохраняется рядом с установленной копией." />
+                                    <Grid Margin="0,14,0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" MaxWidth="350" />
+                                            <ColumnDefinition Width="*" MaxWidth="350" />
+                                            <ColumnDefinition Width="*" MaxWidth="350" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <StackPanel Margin="0,0,12,0">
+                                            <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="IPv4 Primary" />
                                             <ui:TextBox x:Name="InitialStandbySource" Style="{StaticResource SetupField}" />
                                         </StackPanel>
-                                        <StackPanel Width="215" Margin="0,0,8,0">
-                                            <TextBlock Text="IPv4 назначения из Secondary DB" />
+                                        <StackPanel Margin="0,0,12,0" Grid.Column="1">
+                                            <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="IPv4 Secondary" />
                                             <ui:TextBox x:Name="InitialStandbyTarget" Style="{StaticResource SetupField}" />
                                         </StackPanel>
-                                        <StackPanel Width="215" Margin="0,0,8,0">
-                                            <TextBlock Text="Идентификатор кластера Primary" />
+                                        <StackPanel Margin="0,0,12,0" Grid.Column="2">
+                                            <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="ID кластера Primary" />
                                             <ui:TextBox x:Name="InitialStandbySystemIdentifier" Style="{StaticResource SetupField}" />
                                         </StackPanel>
-                                    </WrapPanel>
-                                    <WrapPanel>
-                                        <StackPanel Width="210" Margin="0,0,8,0">
-                                            <TextBlock Text="Администратор PostgreSQL" />
+                                        <StackPanel Margin="0,0,12,0" Grid.Row="1">
+                                            <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="Администратор БД" />
                                             <ui:TextBox x:Name="ReplicaAdminUser" Text="postgres" Style="{StaticResource SetupField}" />
                                         </StackPanel>
-                                        <StackPanel Width="210" Margin="0,0,8,0">
-                                            <TextBlock Text="Пароль администратора" />
+                                        <StackPanel Margin="0,0,12,0" Grid.Row="1" Grid.Column="1">
+                                            <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="Пароль администратора" ToolTip="Пароль администратора" />
                                             <PasswordBox x:Name="ReplicaAdminPassword" Margin="0,4,0,10" />
                                         </StackPanel>
-                                        <StackPanel Width="210" Margin="0,0,8,0">
-                                            <TextBlock Text="Пароль роли techmes_repl" />
+                                        <StackPanel Margin="0,0,12,0" Grid.Row="1" Grid.Column="2">
+                                            <TextBlock Style="{StaticResource StandbyFieldLabel}" Text="Пароль techmes_repl" />
                                             <PasswordBox x:Name="ReplicaPassword" Margin="0,4,0,10" />
                                         </StackPanel>
-                                    </WrapPanel>
+                                    </Grid>
                                     <TabControl HorizontalContentAlignment="Stretch">
                                         <TabItem Header="Primary">
                                             <StackPanel Margin="10">
-                                                <TextBlock Text="Откройте эту вкладку на Primary. Проверка заполнит ID кластера. Сохраните новый пароль роли в защищённом месте для ввода на Secondary." Margin="0,0,0,8" />
-                                                <WrapPanel>
-                                                    <ui:Button Content="Проверить Primary" Click="OnInspectReplicaPrimaryClick" Margin="0,0,8,8" />
-                                                    <ui:Button Content="Создать techmes_repl" Click="OnCreateReplicaRoleClick" Margin="0,0,8,8" />
-                                                    <ui:Button Content="Скопировать пароль роли" Click="OnCopyReplicaPasswordClick" Margin="0,0,8,8" />
-                                                    <ui:Button Content="Разрешить репликацию с Secondary" Click="OnAllowReplicaClick" Margin="0,0,8,8" />
-                                                </WrapPanel>
+                                                <TextBlock Text="Выполните эти шаги в Maintenance на сервере Primary." Margin="0,0,0,12" />
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <ui:Button Content="A. Проверить Primary" Style="{StaticResource StandbyStepButton}"
+                                                               Click="OnInspectReplicaPrimaryClick" />
+                                                    <TextBlock Style="{StaticResource StandbyStepDescription}"
+                                                               Text="Сверьте IPv4 обоих серверов с профилями. Введите имя и пароль администратора PostgreSQL на Primary. Проверка заполнит ID кластера и покажет роль сервера, базы, свободные ресурсы WAL и состояние techmes_repl." />
+
+                                                    <ui:Button Grid.Row="1" Content="B. Создать techmes_repl" Style="{StaticResource StandbyStepButton}"
+                                                               Click="OnCreateReplicaRoleClick" />
+                                                    <TextBlock Grid.Row="1" Style="{StaticResource StandbyStepDescription}"
+                                                               Text="Если роли ещё нет, введите свой пароль в поле «Пароль techmes_repl» перед нажатием. Для нового пароля используйте латинские буквы, цифры и знаки ASCII. Действующий пароль существующей роли сохраняется. На Secondary потребуется тот же пароль." />
+
+                                                    <ui:Button Grid.Row="2" Content="C. Разрешить репликацию" Style="{StaticResource StandbyStepButton}"
+                                                               Click="OnAllowReplicaClick" />
+                                                    <TextBlock Grid.Row="2" Style="{StaticResource StandbyStepDescription}"
+                                                               Text="Сверьте IPv4 Secondary. Кнопка разрешает физическую репликацию для techmes_repl с этого адреса в pg_hba.conf на Primary и сохраняет копию файла при изменении. Обычный SQL-вход администратора с Secondary проверяется отдельно на вкладке Secondary." />
+                                                </Grid>
                                                 <ui:TextBox x:Name="ReplicaPrimaryResult" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
                                                             VerticalScrollBarVisibility="Auto" MaxHeight="230" />
                                             </StackPanel>
                                         </TabItem>
                                         <TabItem Header="Secondary">
                                             <StackPanel Margin="10">
-                                                <TextBlock Text="Откройте эту вкладку на Secondary. Проверьте локальные базы, SQL-доступ к Primary и физическое подключение роли репликации." Margin="0,0,0,8" />
-                                                <WrapPanel>
-                                                    <ui:Button Content="Проверить Secondary и доступ к Primary" Click="OnInspectReplicaSecondaryClick" Margin="0,0,8,8" />
-                                                    <ui:Button Content="Подготовить Secondary и запустить Check" Click="OnRunReplicaCheckClick" Margin="0,0,8,8" />
-                                                    <ui:Button x:Name="ReplicaApply" Content="Создать Standby (Apply)" Click="OnRunReplicaApplyClick" IsEnabled="False" Margin="0,0,8,8" />
-                                                </WrapPanel>
-                                                <WrapPanel>
-                                                    <ui:Button Content="Экспортировать комплект…" Click="OnExportInitialStandbyClick" Margin="0,0,8,8" />
-                                                    <ui:Button x:Name="InitialStandbyOpenFolder" Content="Открыть папку комплекта" Click="OnOpenInitialStandbyFolderClick" IsEnabled="False" Margin="0,0,8,8" />
-                                                </WrapPanel>
+                                                <TextBlock Text="Выполните шаги A–C на новом Secondary. Если Maintenance установлен только на Primary, используйте экспорт комплекта (D)." Margin="0,0,0,12" />
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <ui:Button Content="A. Проверить Secondary" Style="{StaticResource StandbyStepButton}"
+                                                               Click="OnInspectReplicaSecondaryClick" />
+                                                    <TextBlock Style="{StaticResource StandbyStepDescription}"
+                                                               Text="Сверьте адреса и введите учётные данные администратора, подходящие для обоих серверов, и пароль techmes_repl с Primary. Проверка покажет локальные базы, проверит SQL-вход в postgres на Primary и для нового Secondary — вход под ролью репликации. Для уже работающего Standby она проверит источник WAL и streaming." />
+
+                                                    <ui:Button Grid.Row="1" Content="B. Подготовить Secondary (Check)" Style="{StaticResource StandbyStepButton}"
+                                                               Click="OnRunReplicaCheckClick" />
+                                                    <TextBlock Grid.Row="1" Style="{StaticResource StandbyStepDescription}"
+                                                               Text="Если локальная служба работает, подтвердите её остановку, когда БД можно вывести из работы. В открывшемся PowerShell введите учётные данные администратора и techmes_repl. Дождитесь Check: Ready. После успешной проверки служба остаётся остановленной до Apply." />
+
+                                                    <ui:Button x:Name="ReplicaApply" IsEnabled="False" Grid.Row="2" Content="C. Создать Standby (Apply)" Style="{StaticResource StandbyStepButton}"
+                                                               Click="OnRunReplicaApplyClick" />
+                                                    <TextBlock Grid.Row="2" Style="{StaticResource StandbyStepDescription}"
+                                                               Text="После успешного Check сверьте ID кластеров и убедитесь, что нужные данные Secondary сохранены. Подтвердите создание копии и снова введите учётные данные в PowerShell. Прежний каталог останется рядом с новым. В результате должны появиться streaming, адрес источника WAL и слот." />
+
+                                                    <ui:Button Grid.Row="3" Content="D. Экспортировать комплект…" Style="{StaticResource StandbyStepButton}"
+                                                               Click="OnExportInitialStandbyClick" />
+                                                    <TextBlock Grid.Row="3" Style="{StaticResource StandbyStepDescription}"
+                                                               Text="Альтернатива локальным шагам A–C. Укажите IPv4 обоих узлов и ID кластера Primary, выберите папку и перенесите весь комплект на Secondary. Инструкции для Check и Apply появятся в отчёте ниже." />
+
+                                                    <ui:Button x:Name="InitialStandbyOpenFolder" IsEnabled="False" Grid.Row="4" Content="E. Открыть папку комплекта" Style="{StaticResource StandbyStepButton}"
+                                                               Click="OnOpenInitialStandbyFolderClick" />
+                                                    <TextBlock Grid.Row="4" Style="{StaticResource StandbyStepDescription}"
+                                                               Text="Открывает последнюю папку экспорта или локального запуска Check. Здесь можно найти скрипт и отчёты PowerShell после выполнения." />
+                                                </Grid>
                                                 <ui:TextBox x:Name="InitialStandbyResult" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
                                                             VerticalScrollBarVisibility="Auto" MaxHeight="230" />
                                             </StackPanel>
