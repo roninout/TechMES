@@ -63,7 +63,7 @@ public partial class PostgreSqlSetupControl
         {
             WizardResult.Text = ex.Message;
             if (Cards.Any(card => card.LiveNode is null))
-                WizardResult.Text += "\nДля первой настройки mTLS откройте «Сетевая связь и сертификаты».";
+                WizardResult.Text += "\nДля первой настройки mTLS откройте «Сетевая связь и сертификаты» на этапе «1. Check Controllers».";
         }
         finally
         {
@@ -73,7 +73,7 @@ public partial class PostgreSqlSetupControl
     }
 
     /// <summary>Обновляет подсказку при открытии, используя адреса выбранной пары.</summary>
-    private void OnWizardReplicationRulesExpanded(object sender, RoutedEventArgs e) => UpdateWizardReplicationRules();
+    private void OnWizardReplicationRulesLoaded(object sender, RoutedEventArgs e) => UpdateWizardReplicationRules();
 
     /// <summary>Показывает для каждого узла правило с адресом противоположной стороны.</summary>
     private void UpdateWizardReplicationRules()

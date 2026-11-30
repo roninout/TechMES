@@ -10,9 +10,15 @@ public partial class PostgreSqlSetupControl
 {
     private string? _initialStandbyDirectory;
 
-    private void OnInitialStandbyExpanded(object sender, RoutedEventArgs e)
+    private void OnInitialStandbyHelpClick(object sender, RoutedEventArgs e)
     {
-        if (!ReferenceEquals(e.OriginalSource, WizardInitialStandby) || Cards.Count != 2)
+        var help = new PostgreSqlSetupHelpWindow(showInitialStandby: true) { Owner = Window.GetWindow(this) };
+        help.ShowDialog();
+    }
+
+    private void OnInitialStandbyLoaded(object sender, RoutedEventArgs e)
+    {
+        if (Cards.Count != 2)
             return;
 
         if (InitialStandbySource.Text.Length == 0)
@@ -42,7 +48,7 @@ public partial class PostgreSqlSetupControl
             if (Cards[1].LiveNode is { Local.PostgreSqlRole: "Standby" } standby
                 && standby.NodeAddress == targetAddress && standby.Local.SystemIdentifier == identifier
                 && PostgreSqlWizardDiagnostics.IsFresh(standby.Local.CheckedAtUtc, standby.Local.HealthPeriodSeconds, DateTimeOffset.UtcNow))
-                throw new InvalidDataException($"Узел {targetAddress} уже работает как Standby этого кластера. Для проверки откройте пункт 2.");
+                throw new InvalidDataException($"Узел {targetAddress} уже работает как Standby этого кластера. Для проверки откройте «2. Check Replication».");
 
             var service = new PostgreSqlInitialStandbyService(window.PostgreSqlHostToolsDirectory);
             var directory = await Task.Run(() => service.Export(directoryDialog.FolderName,
