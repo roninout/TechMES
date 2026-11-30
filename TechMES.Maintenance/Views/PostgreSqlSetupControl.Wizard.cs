@@ -10,8 +10,6 @@ public partial class PostgreSqlSetupControl
 {
     private bool _wizardPairVerified;
 
-    private void OnWizardProfilesClick(object sender, RoutedEventArgs e) => ActionsPanel.SelectedItem = ProfileTab;
-
     private void OnWizardPreparationClick(object sender, RoutedEventArgs e) => ActionsPanel.SelectedItem = PreparationTab;
 
     private void OnWizardActivePlanClick(object sender, RoutedEventArgs e) => ActionsPanel.SelectedItem = SwitchingTab;

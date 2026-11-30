@@ -13,9 +13,11 @@ public partial class PostgreSqlSetupControl
 {
     private string? _networkBundleDirectory;
 
-    private void OnNetworkWizardExpanded(object sender, RoutedEventArgs e)
+    private void OnNetworkWizardLoaded(object sender, RoutedEventArgs e) => FillNetworkDefaults();
+
+    private void FillNetworkDefaults()
     {
-        if (!ReferenceEquals(e.OriginalSource, WizardNetwork) || Cards.Count != 2)
+        if (Cards.Count != 2)
             return;
 
         if (NetworkFirstAddress.Text.Length == 0)

@@ -384,7 +384,9 @@ public partial class PostgreSqlSetupControl
             ? "Тип контроллера будет определён на сервере. Для установки Agent выберите Standalone в настройках профиля."
             : $"При подготовке будет перезапущена служба {ControllerService(kind)}.";
 
-        CheckHostButton.Content = local ? "Проверить контроллер" : "Экспорт проверки…";
+        var checkLabel = local ? "Проверить контроллер" : "Экспортировать комплект проверки…";
+        CheckHostButton.Content = checkLabel;
+        WizardCheckHostButton.Content = checkLabel;
 
         PrepareHostButton.Content = (local, kind) switch
         {
@@ -409,6 +411,8 @@ public partial class PostgreSqlSetupControl
         TransferInstructions.Text = card.BundleInstructions;
         HostDetails.Text = DescribeDetails(card);
         WizardTarget.Text = $"Выбранный узел: {card.Address} · {ControllerName(kind)}";
+        if (NetworkFirstAddress.IsLoaded)
+            FillNetworkDefaults();
         WizardTransferText.Text = card.BundleInstructions;
         WizardTransferPanel.Visibility = TransferPanel.Visibility;
         UpdateWizardFailoverSelection(card);
