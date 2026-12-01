@@ -26,8 +26,14 @@ public sealed class PackageDeploymentOptions
             throw new InvalidDataException("Укажите разные компьютеры Primary и Secondary.");
         if (requireArchive && (!File.Exists(ArchivePath) || !Path.GetExtension(ArchivePath).Equals(".zip", StringComparison.OrdinalIgnoreCase)))
             throw new InvalidDataException("Выберите готовый ZIP TechMES.");
-        if (requireArchive && (string.IsNullOrWhiteSpace(OutputFolder) || !Path.IsPathFullyQualified(OutputFolder) || OutputFolder.StartsWith(@"\\", StringComparison.Ordinal)))
-            throw new InvalidDataException("Укажите локальную папку подготовки комплекта.");
+        if (requireArchive)
+            ValidateOutputFolder();
+    }
+
+    public void ValidateOutputFolder()
+    {
+        if (string.IsNullOrWhiteSpace(OutputFolder) || !Path.IsPathFullyQualified(OutputFolder) || OutputFolder.StartsWith(@"\\", StringComparison.Ordinal))
+            throw new InvalidDataException("Укажите локальную папку для архивов и комплектов.");
     }
 }
 

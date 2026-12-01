@@ -17,7 +17,7 @@ public partial class MainWindow
     public bool CanPublishFromSource => File.Exists(Path.Combine(_repositoryRoot.FullName, "TechMES.sln")) && _configuration.Services.Count > 0 && _configuration.Services.All(service => !string.IsNullOrWhiteSpace(service.ProjectPath) && File.Exists(Path.Combine(_repositoryRoot.FullName, service.ProjectPath)));
     public bool CanInstallFromSource => CanPublishFromSource;
     public string MaintenanceSettingsPath => _configurationStore.ConfigurationPath;
-    public string DeploymentModeText => CanPublishFromSource ? "Deploy all собирает проекты, обновляет локальные службы и запускает их. Создать архив — собирает переносимый пакет для Deployment." : "Для Deploy all и создания архива выберите исходники в Settings → Server. Готовые архивы настраиваются в меню Deployment.";
+    public string DeploymentModeText => CanPublishFromSource ? "Deploy all собирает проекты, обновляет локальные службы и запускает их. Переносимый архив создаётся в меню Deployment." : "Для Deploy all выберите исходники в Settings → Server. Готовые архивы используются в меню Deployment.";
 
     /// <summary>Запоминает выбранный репозиторий; все файловые службы получают его после перезапуска.</summary>
     private void OnChooseRepositoryClick(object sender, RoutedEventArgs e)
@@ -103,40 +103,24 @@ public partial class MainWindow
         return process.ExitCode;
     }
 
-    /// <summary>Собирает в отдельную папку: ошибка компиляции не затрагивает работающие службы.</summary>
-    private async Task<(string PackageRoot, string ArchivePath)> BuildDeploymentPackageAsync(string outputFolder, bool archive)
+    /// <summary>Собирает архив или папку для локального установщика и возвращает путь к результату.</summary>
+    private async Task<string> BuildDeploymentPackageAsync(string outputFolder, bool archive, Action<string> log)
     {
-        string root = "", zip = "";
+        var path = "";
+        var marker = archive ? "ARCHIVE_PATH=" : "PACKAGE_ROOT=";
         var arguments = new List<string> { "-RepositoryRoot", _repositoryRoot.FullName, "-OutputRoot", outputFolder, "-Configuration", _configuration.Deployment.Configuration };
-        if (!archive) arguments.AddRange(["-NoArchive", "-ServicesOnly"]);
+        arguments.AddRange(archive ? ["-ArchiveOnly"] : ["-NoArchive", "-ServicesOnly"]);
+
         var exitCode = await RunDeploymentToolAsync("Build-TechMESUpdate.ps1", arguments, line =>
         {
-            AppendDeploymentLog(line);
-            if (line.StartsWith("PACKAGE_ROOT=", StringComparison.Ordinal)) root = line[13..];
-            if (line.StartsWith("ARCHIVE_PATH=", StringComparison.Ordinal)) zip = line[13..];
+            log(line);
+            if (line.StartsWith(marker, StringComparison.Ordinal))
+                path = line[marker.Length..];
         });
-        if (exitCode != 0 || root.Length == 0 || (archive && zip.Length == 0)) throw new InvalidOperationException("Сборка не завершена. Проверьте Deploy log; работающие службы не обновлялись.");
-        return (root, zip);
-    }
 
-    /// <summary>Создаёт переносимый архив рядом с выбранной папкой, не обновляя локальные службы.</summary>
-    private async void OnCreateDeploymentArchiveClick(object sender, RoutedEventArgs e)
-    {
-        if (_deploymentOperationRunning || !await CheckSourceDeploymentAsync()) return;
-        var dialog = new OpenFolderDialog { Title = "Папка готовых архивов TechMES" };
-        if (dialog.ShowDialog(this) != true) return;
-        _deploymentOperationRunning = true;
-        IsEnabled = false;
-        try
-        {
-            var result = await BuildDeploymentPackageAsync(dialog.FolderName, true);
-            PackageDeployment.ArchivePath = result.ArchivePath;
-            OnPropertyChanged(nameof(PackageDeployment));
-            AppendDeploymentLog("Архив создан: " + result.ArchivePath);
-            MessageBox.Show(this, "Архив создан. В меню Deployment заполните оба профиля и нажмите «Подготовить комплект».", "TechMES", MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-        catch (Exception ex) { AppendDeploymentLog(ex.Message); MessageBox.Show(this, ex.Message, "Создание архива", MessageBoxButton.OK, MessageBoxImage.Error); }
-        finally { _deploymentOperationRunning = false; IsEnabled = true; }
+        if (exitCode != 0 || !(archive ? File.Exists(path) : Directory.Exists(path)))
+            throw new InvalidOperationException("Сборка не завершена. Подробности в журнале.");
+        return path;
     }
 
     /// <summary>Выполняет Deploy all из исходников через общий локальный установщик с откатом.</summary>
@@ -155,7 +139,7 @@ public partial class MainWindow
         {
             AppendDeploymentLog("Deploy all started. Сначала собираем проекты в отдельную папку.");
             var output = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "TechMES", "Builds");
-            var result = await BuildDeploymentPackageAsync(output, false);
+            var packageRoot = await BuildDeploymentPackageAsync(output, false, AppendDeploymentLog);
             // Новую службу Host впервые устанавливаем отдельной кнопкой; Deploy all обновляет уже установленную.
             var components = new List<string> { "runtime", "calc", "web" };
             if ((await _serviceManager.QueryAsync(HostServiceDefinition.ServiceName)).Success) components.Add("host");
@@ -170,12 +154,12 @@ public partial class MainWindow
                 foreach (var settings in Directory.GetFiles(source, "appsettings*.json"))
                     if (!File.Exists(Path.Combine(target, Path.GetFileName(settings)))) File.Copy(settings, Path.Combine(target, Path.GetFileName(settings)));
             }
-            var json = JsonSerializer.Serialize(new { Name = "Development", ComputerName = Environment.MachineName, InstallRoot = _configuration.Deployment.PublishRoot, RuntimeStatusUrl = GetRuntimeDiagnosticsBaseUrl().TrimEnd('/') + "/api/runtime/status", Components = components.ToArray(), ManifestSha256 = DeploymentPackageService.HashFile(Path.Combine(result.PackageRoot, "manifest.json")), ArchiveName = "" });
+            var json = JsonSerializer.Serialize(new { Name = "Development", ComputerName = Environment.MachineName, InstallRoot = _configuration.Deployment.PublishRoot, RuntimeStatusUrl = GetRuntimeDiagnosticsBaseUrl().TrimEnd('/') + "/api/runtime/status", Components = components.ToArray(), ManifestSha256 = DeploymentPackageService.HashFile(Path.Combine(packageRoot, "manifest.json")), ArchiveName = "" });
             var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
-            var exitCode = await RunDeploymentToolAsync("Update-TechMESServer.ps1", ["-PackageRoot", result.PackageRoot, "-ProfileBase64", encoded], AppendDeploymentLog);
+            var exitCode = await RunDeploymentToolAsync("Update-TechMESServer.ps1", ["-PackageRoot", packageRoot, "-ProfileBase64", encoded], AppendDeploymentLog);
             if (exitCode != 0) throw new InvalidOperationException("Deploy all не завершён. Проверьте журнал установщика и результат отката.");
             AppendDeploymentLog("Deploy all finished successfully.");
-            try { await Task.Run(() => Directory.Delete(result.PackageRoot, true)); }
+            try { await Task.Run(() => Directory.Delete(packageRoot, true)); }
             catch (Exception cleanup) { AppendDeploymentLog("Службы обновлены. Не удалось удалить временную папку сборки: " + cleanup.Message); }
         }
         catch (Exception ex) { AppendDeploymentLog("Deploy all FAILED: " + ex.Message); MessageBox.Show(this, ex.Message, "Deploy all", MessageBoxButton.OK, MessageBoxImage.Error); }

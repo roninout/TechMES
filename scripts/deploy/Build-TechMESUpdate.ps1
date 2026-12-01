@@ -1,6 +1,6 @@
 ﻿#requires -Version 5.1
 [CmdletBinding()]
-param([string]$RepositoryRoot='', [string]$OutputRoot='', [string]$Dotnet='', [string]$Configuration='Release', [switch]$NoArchive, [switch]$ServicesOnly, [switch]$SdkOnly, [switch]$HostOnly)
+param([string]$RepositoryRoot='', [string]$OutputRoot='', [string]$Dotnet='', [string]$Configuration='Release', [switch]$NoArchive, [switch]$ServicesOnly, [switch]$SdkOnly, [switch]$HostOnly, [switch]$ArchiveOnly)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference='Stop'
@@ -77,6 +77,8 @@ function Resolve-DotnetSdk([string]$Requested) {
     throw '.NET SDK 10 or newer was not found. Install the x64 SDK on the build computer or specify -Dotnet with its full executable path.'
 }
 
+if ($ArchiveOnly -and $NoArchive) { throw 'ArchiveOnly and NoArchive cannot be combined.' }
+
 $Dotnet=Resolve-DotnetSdk $Dotnet
 if ($SdkOnly) { Write-Output "DOTNET_EXE=$Dotnet"; return }
 
@@ -148,99 +150,129 @@ function New-DeploymentArchive([string]$Source, [string]$Destination) {
 }
 
 $id='TechMES_Update_'+(Get-Date -Format 'yyyyMMdd_HHmmss')+'_'+[Guid]::NewGuid().ToString('N').Substring(0,6)
-$package=Join-Path ([IO.Path]::GetFullPath($OutputRoot)) $id
-$buildRoot=$package+'.build'
-
-New-Item -ItemType Directory -Path $package -Force | Out-Null
-
-$definitions=@(
-    @{Key='runtime';Project='TechMES.Runtime.Service';Folder='Runtime.Service';Service='TechMES.Runtime.Service'},
-    @{Key='calc';Project='TechMES.Calc.Service';Folder='Calc.Service';Service='TechMES.Calc.Service'},
-    @{Key='web';Project='TechMES.Web';Folder='Web';Service='TechMES.Web'},
-    @{Key='host';Project='TechMES.Host';Folder='Host';Service='TechMES.Host'}
-)
-
-if ($HostOnly) {
-    $definitions=@($definitions | Where-Object { $_.Key -eq 'host' })
-}
-elseif (!$ServicesOnly) {
-    $definitions+=@{Key='maintenance';Project='TechMES.Maintenance';Folder='Maintenance';Service=''}
+$outputDirectory=[IO.Path]::GetFullPath($OutputRoot)
+$workRoot=$null
+if ($ArchiveOnly) {
+    # Keep publishing and compression on the selected disk and publish the finished ZIP in one move.
+    [IO.Directory]::CreateDirectory($outputDirectory) | Out-Null
+    $workRoot=Join-Path $outputDirectory ('.techmes-build-'+[Guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $workRoot | Out-Null
 }
 
-$components=@()
+try {
+    $publishRoot=if ($ArchiveOnly) { $workRoot } else { $outputDirectory }
+    $package=Join-Path $publishRoot $id
+    $buildRoot=$package+'.build'
+    New-Item -ItemType Directory -Path $package -Force | Out-Null
 
-foreach ($component in $definitions) {
-    $project=Join-Path $RepositoryRoot ($component.Project+'/'+$component.Project+'.csproj')
-    $destination=Join-Path $package $component.Folder
-
-    Write-Output "Publishing: $($component.Project)"
-
-    Publish-Component $project $destination
-
-    Get-ChildItem -LiteralPath $destination -Recurse -File -Force | Where-Object {
-        $relative=Get-RelativeFileName $destination $_.FullName
-
-        $_.Name -match '^(appsettings.*\.json|maintenance\.settings\.json|user-state\.json)$' -or
-        $_.Extension -match '^\.(pfx|p12|pem|key|pdb|cs|csproj|sln|slnx)$' -or
-        $relative -match '(^|/)(logs|data|certs|backups)/'
-    } | Remove-Item -Force
-
-    $exe=$component.Project+'.exe'
-
-    if (!(Test-Path -LiteralPath (Join-Path $destination $exe) -PathType Leaf)) {
-        throw "Executable missing: $exe"
-    }
-
-    $files=@(
-        Get-ChildItem -LiteralPath $destination -Recurse -File -Force |
-            Sort-Object FullName |
-            ForEach-Object {
-                [ordered]@{
-                    Path=(Get-RelativeFileName $destination $_.FullName)
-                    Sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
-                }
-            }
+    $definitions=@(
+        @{Key='runtime';Project='TechMES.Runtime.Service';Folder='Runtime.Service';Service='TechMES.Runtime.Service'},
+        @{Key='calc';Project='TechMES.Calc.Service';Folder='Calc.Service';Service='TechMES.Calc.Service'},
+        @{Key='web';Project='TechMES.Web';Folder='Web';Service='TechMES.Web'},
+        @{Key='host';Project='TechMES.Host';Folder='Host';Service='TechMES.Host'}
     )
 
-    $manifestComponent=[ordered]@{
-        Key=$component.Key
-        Folder=$component.Folder
-        Service=$component.Service
-        Exe=$exe
-        Files=$files
+    if ($HostOnly) {
+        $definitions=@($definitions | Where-Object { $_.Key -eq 'host' })
     }
-    if ($component.Service) {
-        # Package only reviewed first-install defaults, not the project's working settings.
-        $relative=$component.Folder+'/appsettings.json'
-        $template=Join-Path $RepositoryRoot ('scripts/deploy/defaults/'+$relative)
-        $initialSettings=Join-Path $package ('InitialSettings/'+$relative)
-        $settings=Get-Content -LiteralPath $template -Raw -Encoding UTF8 | ConvertFrom-Json
-        if ($settings -isnot [pscustomobject]) { throw "Invalid initial appsettings: $template" }
-        New-Item -ItemType Directory -Path (Split-Path $initialSettings -Parent) -Force | Out-Null
-        [IO.File]::Copy($template,$initialSettings)
-        $manifestComponent['InitialSettingsSha256']=(Get-FileHash -LiteralPath $initialSettings -Algorithm SHA256).Hash
+    elseif (!$ServicesOnly) {
+        $definitions+=@{Key='maintenance';Project='TechMES.Maintenance';Folder='Maintenance';Service=''}
     }
-    $components += $manifestComponent
+
+    $components=@()
+
+    foreach ($component in $definitions) {
+        $project=Join-Path $RepositoryRoot ($component.Project+'/'+$component.Project+'.csproj')
+        $destination=Join-Path $package $component.Folder
+
+        Write-Output "Publishing: $($component.Project)"
+
+        Publish-Component $project $destination
+
+        Get-ChildItem -LiteralPath $destination -Recurse -File -Force | Where-Object {
+            $relative=Get-RelativeFileName $destination $_.FullName
+
+            $_.Name -match '^(appsettings.*\.json|maintenance\.settings\.json|user-state\.json)$' -or
+            $_.Extension -match '^\.(pfx|p12|pem|key|pdb|cs|csproj|sln|slnx)$' -or
+            $relative -match '(^|/)(logs|data|certs|backups)/'
+        } | Remove-Item -Force
+
+        $exe=$component.Project+'.exe'
+
+        if (!(Test-Path -LiteralPath (Join-Path $destination $exe) -PathType Leaf)) {
+            throw "Executable missing: $exe"
+        }
+
+        $files=@(
+            Get-ChildItem -LiteralPath $destination -Recurse -File -Force |
+                Sort-Object FullName |
+                ForEach-Object {
+                    [ordered]@{
+                        Path=(Get-RelativeFileName $destination $_.FullName)
+                        Sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash
+                    }
+                }
+        )
+
+        $manifestComponent=[ordered]@{
+            Key=$component.Key
+            Folder=$component.Folder
+            Service=$component.Service
+            Exe=$exe
+            Files=$files
+        }
+        if ($component.Service) {
+            # Package only reviewed first-install defaults, not the project's working settings.
+            $relative=$component.Folder+'/appsettings.json'
+            $template=Join-Path $RepositoryRoot ('scripts/deploy/defaults/'+$relative)
+            $initialSettings=Join-Path $package ('InitialSettings/'+$relative)
+            $settings=Get-Content -LiteralPath $template -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($settings -isnot [pscustomobject]) { throw "Invalid initial appsettings: $template" }
+            New-Item -ItemType Directory -Path (Split-Path $initialSettings -Parent) -Force | Out-Null
+            [IO.File]::Copy($template,$initialSettings)
+            $manifestComponent['InitialSettingsSha256']=(Get-FileHash -LiteralPath $initialSettings -Algorithm SHA256).Hash
+        }
+        $components += $manifestComponent
+    }
+
+    [ordered]@{
+        Format=1
+        Id=$id
+        CreatedAtUtc=[DateTime]::UtcNow.ToString('o')
+        Runtime='win-x64'
+        SelfContained=$true
+        Components=$components
+    } | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $package 'manifest.json') -Encoding UTF8
+
+    # Remove only this invocation's isolated build files after successful publishing.
+    if (Test-Path -LiteralPath $buildRoot -PathType Container) {
+        Remove-Item -LiteralPath $buildRoot -Recurse -Force
+    }
+
+    if (!$NoArchive) {
+        $stagedZip=$package+'.zip'
+        New-DeploymentArchive $package $stagedZip
+        $zip=$stagedZip
+
+        if ($ArchiveOnly) {
+            $zip=Join-Path $outputDirectory ($id+'.zip')
+            [IO.File]::Move($stagedZip,$zip)
+        }
+
+        Write-Output "ARCHIVE_PATH=$zip"
+    }
+
+    if (!$ArchiveOnly) {
+        Write-Output "PACKAGE_ROOT=$package"
+    }
 }
-
-[ordered]@{
-    Format=1
-    Id=$id
-    CreatedAtUtc=[DateTime]::UtcNow.ToString('o')
-    Runtime='win-x64'
-    SelfContained=$true
-    Components=$components
-} | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $package 'manifest.json') -Encoding UTF8
-
-# Remove only this invocation's isolated build files after successful publishing.
-if (Test-Path -LiteralPath $buildRoot -PathType Container) {
-    Remove-Item -LiteralPath $buildRoot -Recurse -Force
+finally {
+    if ($workRoot) {
+        try {
+            Remove-Item -LiteralPath $workRoot -Recurse -Force
+        }
+        catch {
+            Write-Warning ("Could not remove temporary build directory "+$workRoot+": "+$_.Exception.Message)
+        }
+    }
 }
-
-if (!$NoArchive) {
-    $zip=$package+'.zip'
-    New-DeploymentArchive $package $zip
-    Write-Output "ARCHIVE_PATH=$zip"
-}
-
-Write-Output "PACKAGE_ROOT=$package"

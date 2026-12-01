@@ -42,7 +42,18 @@ public partial class MainWindow
     {
         var dialog = new OpenFileDialog { Title = "Общий архив TechMES", Filter = "TechMES ZIP|*.zip", CheckFileExists = true };
         if (dialog.ShowDialog(this) != true) return;
-        PackageDeployment.ArchivePath = dialog.FileName;
+        SelectDeploymentArchive(dialog.FileName);
+    }
+
+    private void SelectDeploymentArchive(string path)
+    {
+        if (!string.Equals(PackageDeployment.ArchivePath, path, StringComparison.OrdinalIgnoreCase))
+        {
+            _preparedDeployment = null;
+            OnPropertyChanged(nameof(PreparedDeploymentFolder));
+        }
+
+        PackageDeployment.ArchivePath = path;
         OnPropertyChanged(nameof(PackageDeployment));
     }
 
@@ -78,6 +89,32 @@ public partial class MainWindow
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Профили Deployment", MessageBoxButton.OK, MessageBoxImage.Error); }
     }
 
+    /// <summary>Собирает общий архив в локальную папку Deployment.</summary>
+    private async void OnCreateDeploymentArchiveClick(object sender, RoutedEventArgs e)
+    {
+        if (_deploymentOperationRunning) return;
+        _deploymentOperationRunning = true;
+        IsEnabled = false;
+        try
+        {
+            if (!CanPublishFromSource)
+                throw new InvalidOperationException("Не найдены исходники TechMES. Выберите репозиторий в Settings → Server.");
+
+            PackageDeployment.ValidateOutputFolder();
+            var folder = PackageDeployment.OutputFolder;
+            AppendPackageDeploymentLog("Создаём архив в папке " + folder);
+            var archivePath = await BuildDeploymentPackageAsync(folder, true, AppendPackageDeploymentLog);
+            SelectDeploymentArchive(archivePath);
+            AppendPackageDeploymentLog("Архив создан и выбран: " + archivePath);
+        }
+        catch (Exception ex)
+        {
+            AppendPackageDeploymentLog("Создание архива не завершено: " + ex.Message);
+            MessageBox.Show(this, ex.Message, "Создание архива", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally { _deploymentOperationRunning = false; IsEnabled = true; }
+    }
+
     /// <summary>Готовит один ZIP с двумя скриптами и их отдельные копии для запуска рядом с ZIP.</summary>
     private async void OnPrepareDeploymentPackageClick(object sender, RoutedEventArgs e)
     {
@@ -89,7 +126,7 @@ public partial class MainWindow
             if (PackageDeployment.LoadError.Length != 0) throw new InvalidDataException(PackageDeployment.LoadError + " Исправьте поля и сохраните профили.");
             SavePackageDeploymentProfiles();
             var updater = GetDeploymentTool("Update-TechMESServer.ps1");
-            AppendPackageDeploymentLog("Подготовка общего ZIP и двух локальных скриптов...");
+            AppendPackageDeploymentLog("Готовим ZIP и два скрипта в папке " + PackageDeployment.OutputFolder);
             _preparedDeployment = await Task.Run(() => new DeploymentPackageService().Prepare(PackageDeployment, updater));
             OnPropertyChanged(nameof(PreparedDeploymentFolder));
             AppendPackageDeploymentLog("Готово: " + _preparedDeployment.Directory);

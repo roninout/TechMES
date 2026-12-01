@@ -109,10 +109,7 @@
                         <ui:Button Content="Start all" Click="OnStartAllDeployClick" IsEnabled="{Binding CanInstallFromSource}"/>
                     </StackPanel>
 
-                    <StackPanel Grid.Column="2" Orientation="Horizontal">
-                        <ui:Button Content="Создать архив" Margin="0,0,10,0" Click="OnCreateDeploymentArchiveClick" IsEnabled="{Binding CanPublishFromSource}" />
-                        <ui:Button Content="Deploy all" MinWidth="90" Click="OnDeployAllClick" IsEnabled="{Binding CanPublishFromSource}" />
-                    </StackPanel>
+                    <ui:Button Grid.Column="2" Content="Deploy all" MinWidth="90" Click="OnDeployAllClick" IsEnabled="{Binding CanPublishFromSource}" />
                 </Grid>
             </Grid>
 
