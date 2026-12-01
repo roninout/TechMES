@@ -10,12 +10,6 @@ public partial class PostgreSqlSetupControl
 {
     private string? _initialStandbyDirectory;
 
-    private void OnInitialStandbyHelpClick(object sender, RoutedEventArgs e)
-    {
-        var help = new PostgreSqlSetupHelpWindow(showInitialStandby: true) { Owner = Window.GetWindow(this) };
-        help.ShowDialog();
-    }
-
     private void OnInitialStandbyLoaded(object sender, RoutedEventArgs e)
     {
         if (Cards.Count != 2)

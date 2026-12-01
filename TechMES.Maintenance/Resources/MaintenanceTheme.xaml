@@ -34,6 +34,11 @@
         <Setter Property="FontSize" Value="12" />
     </Style>
 
+    <Style x:Key="SettingsHintText" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+        <Setter Property="Margin" Value="0,3,0,0" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+
     <Style x:Key="SettingsFieldLabel" TargetType="TextBlock">
         <Setter Property="Foreground" Value="{ui:ThemeResource TextFillColorPrimaryBrush}" />
         <Setter Property="FontWeight" Value="SemiBold" />

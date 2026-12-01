@@ -58,12 +58,34 @@
                 </StackPanel>
 
                 <StackPanel x:Name="InitialStandbyHelp" Visibility="Collapsed">
-                    <TextBlock Text="1. Подготовить Primary" Style="{StaticResource HelpHeading}" />
-                    <TextBlock Text="На Primary выполните A. Если роли techmes_repl ещё нет, введите свой пароль в поле «Пароль techmes_repl» и нажмите B. Для нового пароля используйте латинские буквы, цифры и знаки ASCII. Затем разрешите репликацию с IPv4 Secondary кнопкой C." Style="{StaticResource HelpStep}" />
-                    <TextBlock Text="2. Создать Standby на Secondary" Style="{StaticResource HelpHeading}" />
-                    <TextBlock Text="На Secondary укажите тот же пароль techmes_repl и выполните шаги A–C. Сохраните нужные данные старого кластера перед Apply и подтвердите общий ID кластера и streaming от Primary. Если Maintenance установлен только на Primary, воспользуйтесь шагом D и запустите комплект на Secondary по инструкции из отчёта." Style="{StaticResource HelpStep}" />
-                    <TextBlock Text="3. Подключить резервную Main DB в TechMES" Style="{StaticResource HelpHeading}" />
-                    <TextBlock Text="После streaming добавьте резервную строку сначала в Runtime на Secondary, затем на Primary. В строке оставьте ту же базу и измените Host на IPv4 реплики. Перезапускайте Runtime по одному и после каждого запуска проверяйте обе БД и доступность записи на Primary." Style="{StaticResource HelpStep}" />
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Проверьте профили и адреса" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Этот шаг нужен для создания первой реплики на новом узле PostgreSQL 18. Сверьте адреса Primary и Secondary с профилями и введите учётные данные администратора PostgreSQL. Подготовку выполняйте на соответствующем сервере." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Вкладка Primary · шаги A–C" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Кнопка A проверяет Primary и заполняет ID кластера. Для новой роли введите свой пароль в поле «Пароль techmes_repl» и нажмите B. Используйте латинские буквы, цифры и знаки ASCII. Для существующей роли используйте действующий пароль. Кнопка C добавляет правило репликации с IPv4 Secondary." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Вкладка Secondary · шаги A–C или экспорт" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Введите тот же пароль techmes_repl на Secondary. Кнопка A проверяет сервер и подключения к Primary. На шаге B подтвердите остановку службы и дождитесь Check: Ready. Сверьте ID и сохраните нужные данные Secondary. На шаге C подтвердите создание копии, затем проверьте, что реплика принимает WAL в режиме streaming." />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Если Maintenance установлен только на Primary, выберите D на вкладке Secondary. Перенесите весь комплект на Secondary и выполните команды Check и Apply по инструкции в отчёте. Кнопка E открывает папку комплекта и отчётов." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="4. Подключите резервную Main DB" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="После подтверждения streaming добавьте резервное подключение Main DB в Runtime сначала на Secondary, затем на Primary. Используйте то же имя базы и IPv4 реплики. Перезапускайте Runtime по одному и проверяйте доступность обеих БД. Продолжите с шага 1. Check Controllers." />
+                </StackPanel>
+
+                <StackPanel x:Name="ControllersHelp" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Выберите контроллер для каждого сервера" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Контроллер сообщает состояние PostgreSQL и выполняет операции переключения и возврата узла в пару. На сервере с Runtime используйте Runtime или Auto в профиле. Для отдельного сервера БД с PostgreSQL Agent используйте Standalone." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Проверьте оба узла по очереди" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Выберите карточку сервера сверху. На локальном узле нажмите «Проверить контроллер». Для удалённого узла экспортируйте комплект, перенесите всю папку на сервер и запустите команду из мастера в PowerShell от администратора. Вернитесь к выбранной карточке и загрузите result.json по пути из строки Result." />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Если контроллер требует настройки, нажмите «Открыть подготовку контроллера». Примените настройки Runtime или установите и настройте отдельный Agent по профилю. После подготовки повторите проверку и затем выберите второй узел." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Настройте сетевую связь новой пары · шаги A–D" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Укажите IPv4 обоих серверов, общий ID кластера, порт mTLS и IPv4 компьютера Maintenance. Экспортируйте A и запустите соответствующий комплект на каждом сервере. Выберите оба файла public.cer и введите отпечатки SHA-256 из вывода PowerShell соответствующего сервера." />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Экспортируйте B и примените комплекты на обоих узлах, чтобы настроить взаимное доверие. Запустите C на компьютере Maintenance для создания его клиентского сертификата. Экспортируйте D и примените комплекты на обоих серверах, чтобы они доверяли сертификату Maintenance." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="4. Проверьте результат" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Откройте шаг 2. Check Replication и нажмите «Проверить пару». Если проверка уже проходит для действующей пары, повторять настройку сертификатов не требуется." />
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>

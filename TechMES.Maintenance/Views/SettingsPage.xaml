@@ -14,10 +14,6 @@
         <Style x:Key="SettingsTextBox"
                TargetType="{x:Type ui:TextBox}"
                BasedOn="{StaticResource {x:Type ui:TextBox}}" />
-        <Style x:Key="SettingsHintText" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
-            <Setter Property="Margin" Value="0,3,0,0" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
         <Style TargetType="ScrollViewer">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="VerticalAlignment" Value="Stretch" />
