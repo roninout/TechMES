@@ -7,7 +7,10 @@ internal enum PostgreSqlHelpTopic
 {
     Setup,
     InitialStandby,
-    Controllers
+    Controllers,
+    Replication,
+    SwitchoverReadiness,
+    AutomaticFailover
 }
 
 public partial class PostgreSqlSetupHelpWindow : FluentWindow
@@ -20,20 +23,22 @@ public partial class PostgreSqlSetupHelpWindow : FluentWindow
     {
         InitializeComponent();
 
-        switch (topic)
+        if (topic == PostgreSqlHelpTopic.Setup)
+            return;
+
+        var (title, height, section) = topic switch
         {
-            case PostgreSqlHelpTopic.InitialStandby:
-                Title = "Шаг 0. Создание первого Standby";
-                Height = 560;
-                SetupHelp.Visibility = Visibility.Collapsed;
-                InitialStandbyHelp.Visibility = Visibility.Visible;
-                break;
-            case PostgreSqlHelpTopic.Controllers:
-                Title = "Шаг 1. Проверка контроллеров";
-                Height = 620;
-                SetupHelp.Visibility = Visibility.Collapsed;
-                ControllersHelp.Visibility = Visibility.Visible;
-                break;
-        }
+            PostgreSqlHelpTopic.InitialStandby => ("Шаг 0. Создание первого Standby", 560, InitialStandbyHelp),
+            PostgreSqlHelpTopic.Controllers => ("Шаг 1. Проверка контроллеров", 620, ControllersHelp),
+            PostgreSqlHelpTopic.Replication => ("Шаг 2. Проверка репликации и Main DB", 520, ReplicationHelp),
+            PostgreSqlHelpTopic.SwitchoverReadiness => ("Шаг 3. Готовность к плановому переключению", 520, SwitchoverReadinessHelp),
+            PostgreSqlHelpTopic.AutomaticFailover => ("Шаг 4. Автопереключение и автовозврат", 620, AutomaticFailoverHelp),
+            _ => throw new ArgumentOutOfRangeException(nameof(topic))
+        };
+
+        Title = title;
+        Height = height;
+        SetupHelp.Visibility = Visibility.Collapsed;
+        section.Visibility = Visibility.Visible;
     }
 }

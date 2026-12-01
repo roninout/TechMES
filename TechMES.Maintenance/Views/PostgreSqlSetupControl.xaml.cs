@@ -46,6 +46,15 @@ public partial class PostgreSqlSetupControl : UserControl
     private void OnControllersHelpClick(object sender, RoutedEventArgs e) =>
         ShowHelp(PostgreSqlHelpTopic.Controllers);
 
+    private void OnReplicationHelpClick(object sender, RoutedEventArgs e) =>
+        ShowHelp(PostgreSqlHelpTopic.Replication);
+
+    private void OnSwitchoverReadinessHelpClick(object sender, RoutedEventArgs e) =>
+        ShowHelp(PostgreSqlHelpTopic.SwitchoverReadiness);
+
+    private void OnAutomaticFailoverHelpClick(object sender, RoutedEventArgs e) =>
+        ShowHelp(PostgreSqlHelpTopic.AutomaticFailover);
+
     private void ShowHelp(PostgreSqlHelpTopic topic)
     {
         var help = new PostgreSqlSetupHelpWindow(topic) { Owner = Window.GetWindow(this) };
