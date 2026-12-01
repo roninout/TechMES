@@ -19,107 +19,128 @@
         </Style>
     </views:MaintenancePageControl.Resources>
 
-    <Grid Margin="16">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-        </Grid.RowDefinitions>
+    <TabControl SelectedIndex="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+                HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch">
+        <TabItem>
+            <TabItem.Header>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <ui:SymbolIcon Symbol="Archive24" Width="20" Height="20" Margin="0,0,8,0" />
+                    <TextBlock Text="Packages" />
+                </StackPanel>
+            </TabItem.Header>
+            <Grid Margin="16">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel>
-                <views:MaintenanceSection Header="Архив и локальная папка" Margin="0,0,0,12">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
-                        <TextBlock Text="Один ZIP для двух профилей. Подготовленный комплект можно отправить кнопкой Send или скопировать вручную. Скрипт запускается на выбранном сервере."
-                                   TextWrapping="Wrap" Margin="0,0,0,12" />
-                        <TextBlock Text="Общий ZIP TechMES" />
-                        <DockPanel Margin="0,4,0,12">
-                            <ui:Button Content="Выбрать ZIP" Click="OnChooseDeploymentArchiveClick"
-                                       DockPanel.Dock="Right" Style="{StaticResource DeploymentFieldButton}" />
-                            <ui:TextBox Text="{Binding PackageDeployment.ArchivePath, UpdateSourceTrigger=PropertyChanged}" />
-                        </DockPanel>
-                        <TextBlock Text="Локальная папка для архивов и комплектов" />
-                        <DockPanel Margin="0,4,0,10">
-                            <ui:Button Content="Выбрать папку" Click="OnChooseDeploymentOutputClick"
-                                       DockPanel.Dock="Right" Style="{StaticResource DeploymentFieldButton}" />
-                            <ui:TextBox Text="{Binding PackageDeployment.OutputFolder, UpdateSourceTrigger=PropertyChanged}" />
-                        </DockPanel>
-                        <ui:Button Content="Создать архив" Click="OnCreateDeploymentArchiveClick"
-                                   IsEnabled="{Binding CanPublishFromSource}" Style="{StaticResource DeploymentActionButton}" />
-                        <TextBlock Text="Собирает ZIP из исходников в указанную папку и сразу выбирает его для комплекта."
-                                   Style="{StaticResource SettingsHintText}" />
+                        <views:MaintenanceSection Header="Архив и локальная папка" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="Один ZIP для двух профилей. Подготовленный комплект можно отправить кнопкой Send или скопировать вручную. Скрипт запускается на выбранном сервере."
+                                           TextWrapping="Wrap" Margin="0,0,0,12" />
+                                <TextBlock Text="Общий ZIP TechMES" />
+                                <DockPanel Margin="0,4,0,12">
+                                    <ui:Button Content="Выбрать ZIP" Click="OnChooseDeploymentArchiveClick"
+                                               DockPanel.Dock="Right" Style="{StaticResource DeploymentFieldButton}" />
+                                    <ui:TextBox Text="{Binding PackageDeployment.ArchivePath, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+                                <TextBlock Text="Локальная папка для архивов и комплектов" />
+                                <DockPanel Margin="0,4,0,10">
+                                    <ui:Button Content="Выбрать папку" Click="OnChooseDeploymentOutputClick"
+                                               DockPanel.Dock="Right" Style="{StaticResource DeploymentFieldButton}" />
+                                    <ui:TextBox Text="{Binding PackageDeployment.OutputFolder, UpdateSourceTrigger=PropertyChanged}" />
+                                </DockPanel>
+                                <ui:Button Content="Создать архив" Click="OnCreateDeploymentArchiveClick"
+                                           IsEnabled="{Binding CanPublishFromSource}" Style="{StaticResource DeploymentActionButton}" />
+                                <TextBlock Text="Собирает ZIP из исходников в указанную папку и сразу выбирает его для комплекта."
+                                           Style="{StaticResource SettingsHintText}" />
+                            </StackPanel>
+                        </views:MaintenanceSection>
+
+                        <TabControl ItemsSource="{Binding PackageDeployment.Profiles}" SelectedIndex="0"
+                                    HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Margin="0,0,0,12">
+                            <TabControl.ItemTemplate>
+                                <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
+                            </TabControl.ItemTemplate>
+                            <TabControl.ContentTemplate>
+                                <DataTemplate>
+                                    <views:MaintenanceSection Header="Профиль сервера" Margin="0,8,0,0">
+                                        <StackPanel>
+                                            <TextBlock Text="Компьютер: имя или IPv4 (скрипт проверит, что запущен на нужном сервере)" TextWrapping="Wrap" />
+                                            <ui:TextBox Text="{Binding ComputerName, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" />
+                                            <TextBlock Text="Локальная папка установки на этом сервере" />
+                                            <ui:TextBox Text="{Binding InstallRoot, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" />
+                                            <TextBlock Text="Сетевая папка доставки" />
+                                            <DockPanel Margin="0,4,0,10">
+                                                <ui:Button Content="Send" Tag="{Binding}" Click="OnSendDeploymentPackageClick"
+                                                           DockPanel.Dock="Right" Style="{StaticResource DeploymentFieldButton}" />
+                                                <ui:TextBox Text="{Binding ShareRoot, UpdateSourceTrigger=PropertyChanged}" />
+                                            </DockPanel>
+                                            <TextBlock Text="Проверка Runtime — localhost этого сервера" />
+                                            <ui:TextBox Text="{Binding RuntimeStatusUrl, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" />
+                                            <WrapPanel Margin="0,6,0,8">
+                                                <CheckBox Content="Runtime" IsChecked="{Binding UpdateRuntime}" Margin="0,0,20,0" />
+                                                <CheckBox Content="Calc" IsChecked="{Binding UpdateCalc}" Margin="0,0,20,0" />
+                                                <CheckBox Content="Web" IsChecked="{Binding UpdateWeb}" Margin="0,0,20,0" />
+                                                <CheckBox Content="Host" IsChecked="{Binding UpdateHost}" Margin="0,0,20,0" />
+                                                <CheckBox Content="Maintenance" IsChecked="{Binding UpdateMaintenance}" />
+                                            </WrapPanel>
+                                            <TextBlock Text="Если у службы отсутствует appsettings.json, установщик добавит стартовый файл из нового архива. Существующие настройки сохраняются. Для обновления Maintenance закройте её на целевом сервере перед запуском скрипта."
+                                                       Style="{StaticResource SettingsHintText}" />
+                                        </StackPanel>
+                                    </views:MaintenanceSection>
+                                </DataTemplate>
+                            </TabControl.ContentTemplate>
+                        </TabControl>
+
+                        <views:MaintenanceSection Header="Подготовка комплекта" Margin="0,0,0,12">
+                            <StackPanel>
+                                <TextBlock Text="{Binding PackageDeployment.LoadError}" TextWrapping="Wrap">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                            <Setter Property="Margin" Value="0,0,0,10" />
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding PackageDeployment.LoadError}" Value="">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <WrapPanel>
+                                    <ui:Button Content="Сохранить профили" Click="OnSavePackageDeploymentClick"
+                                               Margin="0,0,8,8" Style="{StaticResource DeploymentActionButton}" />
+                                    <ui:Button Content="Подготовить комплект" Click="OnPrepareDeploymentPackageClick"
+                                               Margin="0,0,8,8" Style="{StaticResource DeploymentActionButton}" />
+                                    <ui:Button Content="Открыть папку комплекта" Click="OnOpenDeploymentOutputClick"
+                                               Margin="0,0,0,8" Style="{StaticResource DeploymentActionButton}" />
+                                </WrapPanel>
+                                <TextBlock Text="Комплект с ZIP и двумя скриптами создаётся в подкаталоге указанной локальной папки."
+                                           Style="{StaticResource SettingsHintText}" />
+                                <TextBlock Text="{Binding PreparedDeploymentFolder}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                            </StackPanel>
+                        </views:MaintenanceSection>
                     </StackPanel>
+                </ScrollViewer>
+
+                <views:MaintenanceSection Grid.Row="1" Header="Журнал Deployment" Margin="0,8,0,0">
+                    <ui:TextBox Text="{Binding PackageDeploymentLog, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
+                                Height="190" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"
+                                TextChanged="OnAutoScrollLogTextChanged" />
                 </views:MaintenanceSection>
+            </Grid>
+        </TabItem>
 
-                <TabControl ItemsSource="{Binding PackageDeployment.Profiles}" SelectedIndex="0"
-                            HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Margin="0,0,0,12">
-                    <TabControl.ItemTemplate>
-                        <DataTemplate><TextBlock Text="{Binding Name}" /></DataTemplate>
-                    </TabControl.ItemTemplate>
-                    <TabControl.ContentTemplate>
-                        <DataTemplate>
-                            <views:MaintenanceSection Header="Профиль сервера" Margin="0,8,0,0">
-                                <StackPanel>
-                                    <TextBlock Text="Компьютер: имя или IPv4 (скрипт проверит, что запущен на нужном сервере)" TextWrapping="Wrap" />
-                                    <ui:TextBox Text="{Binding ComputerName, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" />
-                                    <TextBlock Text="Локальная папка установки на этом сервере" />
-                                    <ui:TextBox Text="{Binding InstallRoot, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" />
-                                    <TextBlock Text="Сетевая папка доставки" />
-                                    <DockPanel Margin="0,4,0,10">
-                                        <ui:Button Content="Send" Tag="{Binding}" Click="OnSendDeploymentPackageClick"
-                                                   DockPanel.Dock="Right" Style="{StaticResource DeploymentFieldButton}" />
-                                        <ui:TextBox Text="{Binding ShareRoot, UpdateSourceTrigger=PropertyChanged}" />
-                                    </DockPanel>
-                                    <TextBlock Text="Проверка Runtime — localhost этого сервера" />
-                                    <ui:TextBox Text="{Binding RuntimeStatusUrl, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,10" />
-                                    <WrapPanel Margin="0,6,0,8">
-                                        <CheckBox Content="Runtime" IsChecked="{Binding UpdateRuntime}" Margin="0,0,20,0" />
-                                        <CheckBox Content="Calc" IsChecked="{Binding UpdateCalc}" Margin="0,0,20,0" />
-                                        <CheckBox Content="Web" IsChecked="{Binding UpdateWeb}" Margin="0,0,20,0" />
-                                        <CheckBox Content="Host" IsChecked="{Binding UpdateHost}" Margin="0,0,20,0" />
-                                        <CheckBox Content="Maintenance" IsChecked="{Binding UpdateMaintenance}" />
-                                    </WrapPanel>
-                                    <TextBlock Text="Если у службы отсутствует appsettings.json, установщик добавит стартовый файл из нового архива. Существующие настройки сохраняются. Для обновления Maintenance закройте её на целевом сервере перед запуском скрипта."
-                                               Style="{StaticResource SettingsHintText}" />
-                                </StackPanel>
-                            </views:MaintenanceSection>
-                        </DataTemplate>
-                    </TabControl.ContentTemplate>
-                </TabControl>
-
-                <views:MaintenanceSection Header="Подготовка комплекта" Margin="0,0,0,12">
-                    <StackPanel>
-                        <TextBlock Text="{Binding PackageDeployment.LoadError}" TextWrapping="Wrap">
-                            <TextBlock.Style>
-                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
-                                    <Setter Property="Margin" Value="0,0,0,10" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding PackageDeployment.LoadError}" Value="">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                        <WrapPanel>
-                            <ui:Button Content="Сохранить профили" Click="OnSavePackageDeploymentClick"
-                                       Margin="0,0,8,8" Style="{StaticResource DeploymentActionButton}" />
-                            <ui:Button Content="Подготовить комплект" Click="OnPrepareDeploymentPackageClick"
-                                       Margin="0,0,8,8" Style="{StaticResource DeploymentActionButton}" />
-                            <ui:Button Content="Открыть папку комплекта" Click="OnOpenDeploymentOutputClick"
-                                       Margin="0,0,0,8" Style="{StaticResource DeploymentActionButton}" />
-                        </WrapPanel>
-                        <TextBlock Text="Комплект с ZIP и двумя скриптами создаётся в подкаталоге указанной локальной папки."
-                                   Style="{StaticResource SettingsHintText}" />
-                        <TextBlock Text="{Binding PreparedDeploymentFolder}" TextWrapping="Wrap" Margin="0,8,0,0" />
-                    </StackPanel>
-                </views:MaintenanceSection>
-            </StackPanel>
-        </ScrollViewer>
-
-        <views:MaintenanceSection Grid.Row="1" Header="Журнал Deployment" Margin="0,8,0,0">
-            <ui:TextBox Text="{Binding PackageDeploymentLog, Mode=OneWay}" IsReadOnly="True" AcceptsReturn="True"
-                        Height="190" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas"
-                        TextChanged="OnAutoScrollLogTextChanged" />
-        </views:MaintenanceSection>
-    </Grid>
+        <TabItem>
+            <TabItem.Header>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <ui:SymbolIcon Symbol="DocumentText24" Width="20" Height="20" Margin="0,0,8,0" />
+                    <TextBlock Text="Local Deploy" />
+                </StackPanel>
+            </TabItem.Header>
+            <views:DeployPage HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+        </TabItem>
+    </TabControl>
 </views:MaintenancePageControl>

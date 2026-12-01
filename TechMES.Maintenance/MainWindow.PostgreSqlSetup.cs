@@ -170,18 +170,18 @@ public partial class MainWindow
                 using var installed = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\postgresql-x64-18");
 
                 if (installed is not null)
-                    throw new InvalidOperationException("Обнаружен локальный PostgreSQL. В General → PostgreSQL настройте профиль этого компьютера и выполните проверку.");
+                    throw new InvalidOperationException("Обнаружен локальный PostgreSQL. В разделе PostgreSQL настройте профиль этого компьютера и выполните проверку.");
 
                 return true;
             }
 
             if (profiles.Length != 1)
-                throw new InvalidOperationException("Несколько профилей PostgreSQL указывают на текущий компьютер. Исправьте General → PostgreSQL.");
+                throw new InvalidOperationException("Несколько профилей PostgreSQL указывают на текущий компьютер. Исправьте профили в разделе PostgreSQL.");
 
             var report = await RunPostgreSqlSetupAsync(profiles[0], false);
 
             if (report?.Ready != true)
-                throw new InvalidOperationException("Подготовка PostgreSQL не подтверждена. General → PostgreSQL: проверьте профиль и выполните AdoptService. " + report?.Message);
+                throw new InvalidOperationException("Подготовка PostgreSQL не подтверждена. В разделе PostgreSQL проверьте профиль и выполните AdoptService. " + report?.Message);
 
             return true;
         }

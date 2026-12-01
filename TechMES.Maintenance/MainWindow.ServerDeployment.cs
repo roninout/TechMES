@@ -17,7 +17,7 @@ public partial class MainWindow
     public bool CanPublishFromSource => File.Exists(Path.Combine(_repositoryRoot.FullName, "TechMES.sln")) && _configuration.Services.Count > 0 && _configuration.Services.All(service => !string.IsNullOrWhiteSpace(service.ProjectPath) && File.Exists(Path.Combine(_repositoryRoot.FullName, service.ProjectPath)));
     public bool CanInstallFromSource => CanPublishFromSource;
     public string MaintenanceSettingsPath => _configurationStore.ConfigurationPath;
-    public string DeploymentModeText => CanPublishFromSource ? "Deploy all собирает проекты, обновляет локальные службы и запускает их. Переносимый архив создаётся в меню Deployment." : "Для Deploy all выберите исходники в Settings → Server. Готовые архивы используются в меню Deployment.";
+    public string DeploymentModeText => CanPublishFromSource ? "Deploy all собирает проекты, обновляет локальные службы и запускает их. Переносимый архив создаётся во вкладке Deployment → Packages." : "Для Deploy all выберите исходники в Settings → Server. Готовые архивы используются во вкладке Deployment → Packages.";
 
     /// <summary>Запоминает выбранный репозиторий; все файловые службы получают его после перезапуска.</summary>
     private void OnChooseRepositoryClick(object sender, RoutedEventArgs e)

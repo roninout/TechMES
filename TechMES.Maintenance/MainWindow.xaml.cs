@@ -3659,7 +3659,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
             return;
 
         AppendServerLog("Prepare new server started.");
-        AppendDeploymentLog("Prepare new server started from Deploy tab.");
+        AppendDeploymentLog("Prepare new server started from Local Deploy tab.");
 
         try
         {

@@ -1,4 +1,4 @@
-<views:MaintenancePageControl x:Class="TechMES.Maintenance.Views.ServicesPage"
+﻿<views:MaintenancePageControl x:Class="TechMES.Maintenance.Views.ServicesPage"
                               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                               xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -187,56 +187,6 @@
                 </views:MaintenanceSection>
             </Grid>
         </TabItem>
-
-        <TabItem>
-            <TabItem.Header>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <ui:SymbolIcon Symbol="DocumentText24" Width="20" Height="20" Margin="0,0,8,0" />
-                    <TextBlock Text="Deploy" />
-                </StackPanel>
-            </TabItem.Header>
-            <views:DeployPage HorizontalAlignment="Stretch"
-                              VerticalAlignment="Stretch" />
-        </TabItem>
-
-        <TabItem>
-            <TabItem.Header>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <Path Width="20" Height="20" Margin="0,0,8,0" Stretch="Uniform"
-                          Stroke="{DynamicResource TextFillColorPrimaryBrush}" StrokeThickness="1.15">
-                        <Path.Data>
-                            <GeometryGroup>
-                                <LineGeometry StartPoint="8,6" EndPoint="8,3.8" />
-                                <LineGeometry StartPoint="6.1,7.4" EndPoint="3.7,6.6" />
-                                <LineGeometry StartPoint="9.9,7.4" EndPoint="12.3,6.6" />
-                                <LineGeometry StartPoint="6.9,9.7" EndPoint="5.2,12" />
-                                <LineGeometry StartPoint="9.1,9.7" EndPoint="10.8,12" />
-                                <EllipseGeometry Center="8,8" RadiusX="2" RadiusY="2" />
-                                <EllipseGeometry Center="8,2.5" RadiusX="1.3" RadiusY="1.3" />
-                                <EllipseGeometry Center="2.5,6.2" RadiusX="1.3" RadiusY="1.3" />
-                                <EllipseGeometry Center="13.5,6.2" RadiusX="1.3" RadiusY="1.3" />
-                                <EllipseGeometry Center="4.4,13" RadiusX="1.3" RadiusY="1.3" />
-                                <EllipseGeometry Center="11.6,13" RadiusX="1.3" RadiusY="1.3" />
-                            </GeometryGroup>
-                        </Path.Data>
-                    </Path>
-                    <TextBlock Text="Host" />
-                </StackPanel>
-            </TabItem.Header>
-            <views:HostSetupPage />
-        </TabItem>
-
-        <!-- Подготовка компьютеров БД не зависит от установленного Runtime. -->
-        <TabItem>
-            <TabItem.Header>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <ui:SymbolIcon Symbol="Database24" Width="20" Height="20" Margin="0,0,8,0" />
-                    <TextBlock Text="PostgreSQL" />
-                </StackPanel>
-            </TabItem.Header>
-            <views:PostgreSqlSetupControl />
-        </TabItem>
-
     </TabControl>
 </views:MaintenancePageControl>
 
