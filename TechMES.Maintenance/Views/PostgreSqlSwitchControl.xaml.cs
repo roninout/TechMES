@@ -34,6 +34,18 @@ public partial class PostgreSqlSwitchControl : UserControl
         SwitchingPanel.Visibility = showHistory ? Visibility.Collapsed : Visibility.Visible;
         HistoryPanel.Visibility = showHistory ? Visibility.Visible : Visibility.Collapsed;
         RefreshButton.Content = showHistory ? "Обновить историю" : "Обновить состояние";
+        RefreshHint.Text = showHistory
+            ? "Запрашивает актуальный список планов и состояние их этапов."
+            : "Обновляет роли, состояние служб и сведения о незавершённом плане.";
+    }
+
+    private void OnCurrentTabHelpClick(object sender, RoutedEventArgs e)
+    {
+        var topic = HistoryPanel.Visibility == Visibility.Visible
+            ? PostgreSqlHelpTopic.History
+            : PostgreSqlHelpTopic.Switching;
+        var help = new PostgreSqlSetupHelpWindow(topic) { Owner = Window.GetWindow(this) };
+        help.ShowDialog();
     }
 
     // При открытии панели возобновляет чтение и сразу получает состояние.

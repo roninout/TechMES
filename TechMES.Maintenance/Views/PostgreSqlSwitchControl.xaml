@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:views="clr-namespace:TechMES.Maintenance.Views"
              Foreground="{DynamicResource TextFillColorPrimaryBrush}"
              Loaded="OnLoaded">
     <UserControl.Resources>
@@ -11,58 +12,78 @@
         </Style>
     </UserControl.Resources>
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="12">
-            <TextBlock x:Name="ConnectionText" Margin="0,0,0,10" />
-            <ui:Button x:Name="RefreshButton" Content="Обновить состояние" Click="OnRefreshClick" Margin="0,0,0,10" />
+            <Grid Margin="0,0,0,12">
+                <views:MaintenanceSection Header="Состояние пары PostgreSQL">
+                    <StackPanel>
+                        <TextBlock x:Name="ConnectionText" />
+                        <ui:Button x:Name="RefreshButton" Content="Обновить состояние" Click="OnRefreshClick"
+                                   Style="{StaticResource WizardStepButton}" />
+                        <TextBlock x:Name="RefreshHint" Style="{StaticResource SettingsHintText}"
+                                   Text="Обновляет роли, состояние служб и сведения о незавершённом плане." />
+                    </StackPanel>
+                </views:MaintenanceSection>
+                <ui:Button Icon="{ui:SymbolIcon Symbol=Info24}" Style="{StaticResource WizardHelpButton}"
+                           ToolTip="Справка по текущей вкладке" AutomationProperties.Name="Справка по текущей вкладке"
+                           Click="OnCurrentTabHelpClick" />
+            </Grid>
 
             <StackPanel x:Name="SwitchingPanel">
-                <TextBlock Text="Плановое переключение: Fence → Promote → Rejoin. Направление определяется фактическими ролями БД."
-                           Margin="0,0,0,8" />
+                <views:MaintenanceSection Header="Плановое переключение" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Плановое переключение выполняет этапы Fence → Promote → Rejoin. Направление определяется фактическими ролями БД." />
+                        <ui:Button x:Name="SwitchButton" Content="Переключить Primary → Standby" Click="OnSwitchClick" IsEnabled="False" Style="{StaticResource WizardStepButton}" />
+                        <TextBlock Style="{StaticResource SettingsHintText}"
+                                   Text="Запрашивает подтверждение и начинает переключение с текущего Primary на текущий Standby." />
 
-                <WrapPanel Margin="0,0,0,4">
-                    <ui:Button x:Name="SwitchButton" Content="Переключить Primary → Standby" Click="OnSwitchClick"
-                               IsEnabled="False" Margin="0,0,8,8" />
+                        <ui:Button x:Name="ResumeButton" Content="Продолжить текущую операцию" Click="OnResumeClick" IsEnabled="False" Style="{StaticResource WizardStepButton}" />
+                        <TextBlock Style="{StaticResource SettingsHintText}"
+                                   Text="Возобновляет незавершённый план с сохранёнными этапами. При ошибках подробности доступны в History." />
 
-                    <ui:Button x:Name="ResumeButton" Content="Продолжить текущую операцию" Click="OnResumeClick"
-                               IsEnabled="False" Margin="0,0,8,8" />
-                </WrapPanel>
+                        <DataGrid x:Name="NodesGrid" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
+                                  MinHeight="95" Margin="0,12,0,0">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Узел" Binding="{Binding Address}" Width="130" />
+                                <DataGridTextColumn Header="Фактическая роль" Binding="{Binding Role}" Width="120" />
+                                <DataGridTextColumn Header="Хост" Binding="{Binding Host}" Width="100" />
+                                <DataGridTextColumn Header="Служба PG" Binding="{Binding Service}" Width="100" />
+                                <DataGridTextColumn Header="Контроллер" Binding="{Binding Controller}" Width="110" />
+                                <DataGridTextColumn Header="Проверено" Binding="{Binding Checked}" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </StackPanel>
+                </views:MaintenanceSection>
 
-                <DataGrid x:Name="NodesGrid" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
-                          MinHeight="95" Margin="0,0,0,12">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Узел" Binding="{Binding Address}" Width="130" />
-                        <DataGridTextColumn Header="Фактическая роль" Binding="{Binding Role}" Width="120" />
-                        <DataGridTextColumn Header="Хост" Binding="{Binding Host}" Width="100" />
-                        <DataGridTextColumn Header="Служба PG" Binding="{Binding Service}" Width="100" />
-                        <DataGridTextColumn Header="Контроллер" Binding="{Binding Controller}" Width="110" />
-                        <DataGridTextColumn Header="Проверено" Binding="{Binding Checked}" Width="*" />
-                    </DataGrid.Columns>
-                </DataGrid>
-
-                <TextBlock Text="Ход текущего запуска" FontWeight="SemiBold" Margin="0,0,0,6" />
-
-                <ui:TextBox x:Name="ProgressBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
-                            MinHeight="130" MaxHeight="280" VerticalScrollBarVisibility="Auto" />
+                <views:MaintenanceSection Header="Ход текущего запуска" Margin="0,0,0,12">
+                    <ui:TextBox x:Name="ProgressBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                MinHeight="130" MaxHeight="280" VerticalScrollBarVisibility="Auto" />
+                </views:MaintenanceSection>
             </StackPanel>
 
             <StackPanel x:Name="HistoryPanel" Visibility="Collapsed">
-                <TextBlock Text="История и этапы операций" FontWeight="SemiBold" Margin="0,0,0,6" />
+                <views:MaintenanceSection Header="История и этапы операций" Margin="0,0,0,12">
+                    <StackPanel>
+                        <DataGrid x:Name="HistoryGrid" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
+                                  MaxHeight="240" MinHeight="100" SelectionChanged="OnHistorySelected">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Создана" Binding="{Binding Created}" Width="125" />
+                                <DataGridTextColumn Header="Направление" Binding="{Binding Direction}" Width="190" />
+                                <DataGridTextColumn Header="Состояние" Binding="{Binding State}" Width="125" />
+                                <DataGridTextColumn Header="Fence" Binding="{Binding Fence}" Width="100" />
+                                <DataGridTextColumn Header="Promote" Binding="{Binding Promote}" Width="100" />
+                                <DataGridTextColumn Header="Восстановление" Binding="{Binding Recovery}" Width="145" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Style="{StaticResource SettingsHintText}"
+                                   Text="Выберите строку, чтобы увидеть этапы операции, сообщения и пути к журналам." />
+                    </StackPanel>
+                </views:MaintenanceSection>
 
-                <DataGrid x:Name="HistoryGrid" IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False"
-                          MaxHeight="240" MinHeight="100" SelectionChanged="OnHistorySelected" Margin="0,0,0,8">
-                    <DataGrid.Columns>
-                        <DataGridTextColumn Header="Создана" Binding="{Binding Created}" Width="125" />
-                        <DataGridTextColumn Header="Направление" Binding="{Binding Direction}" Width="190" />
-                        <DataGridTextColumn Header="Состояние" Binding="{Binding State}" Width="125" />
-                        <DataGridTextColumn Header="Fence" Binding="{Binding Fence}" Width="100" />
-                        <DataGridTextColumn Header="Promote" Binding="{Binding Promote}" Width="100" />
-                        <DataGridTextColumn Header="Восстановление" Binding="{Binding Recovery}" Width="145" />
-                    </DataGrid.Columns>
-                </DataGrid>
-
-                <ui:TextBox x:Name="DetailsBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
-                            MinHeight="100" MaxHeight="220" VerticalScrollBarVisibility="Auto" Margin="0,0,0,10" />
+                <views:MaintenanceSection Header="Подробности операции" Margin="0,0,0,12">
+                    <ui:TextBox x:Name="DetailsBox" IsReadOnly="True" AcceptsReturn="True" TextWrapping="Wrap"
+                                MinHeight="100" MaxHeight="220" VerticalScrollBarVisibility="Auto" />
+                </views:MaintenanceSection>
             </StackPanel>
         </StackPanel>
     </ScrollViewer>

@@ -123,6 +123,47 @@
                     <TextBlock Style="{StaticResource HelpHeading}" Text="4. Примените комплект для удалённого узла" />
                     <TextBlock Style="{StaticResource HelpStep}" Text="Перенесите комплект на выбранный сервер и выполните команду из инструкции. Проверьте отчёт и загрузите result.json на шаге 1 с карточкой нужного узла. При применении настроек перезапускается служба контроллера." />
                 </StackPanel>
+
+                <StackPanel x:Name="ServiceHelp" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Выберите профиль сервера БД" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Сверьте в Profile имя Windows-службы и пути PostgreSQL. Выберите карточку нужного сервера. На локальном узле «Проверить локальную службу» показывает её состояние и управляет ли она процессом PostgreSQL." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Подготовьте службу при необходимости" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Если служба не управляет указанным экземпляром, используйте AdoptService. Перед применением мастер запросит подтверждение. Подготовка может перезапустить PostgreSQL и прервать подключения." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Проверьте удалённый узел через скрипт" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Экспортируйте скрипт для выбранного профиля и запустите его на целевом сервере от администратора. Для проверки запустите скрипт с параметром -Mode Check. Загрузите result.json с карточкой того же узла и проверьте дату, состояние службы и путь к журналу." />
+                </StackPanel>
+
+                <StackPanel x:Name="ControllerPreparationHelp" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Выберите узел и проверьте контроллер" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Выберите карточку сервера. Для локального узла запустите проверку на месте. Для удалённого экспортируйте комплект, перенесите всю папку на сервер и запустите указанную команду от администратора. Загрузите result.json для того же узла." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Настройте Runtime или Agent" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Если контроллер требует подготовки, примените настройки для выбранного профиля. Для отдельного Agent укажите каталог установки и выберите готовый пакет или соберите его из исходников. Для удалённого узла выполните комплект подготовки либо установки на сервере." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Проверьте результат" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Загрузите отчёт, если использовали комплект. Проверьте состояние контроллера, его службы и путь к журналу. Повторите проверку для второго узла. Сетевую связь новой пары настройте в HA Wizard на шаге 1." />
+                </StackPanel>
+
+                <StackPanel x:Name="SwitchingHelp" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Сверьте роли и готовность пары" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Перед плановым переключением выполните проверки шагов 2 и 3 мастера. Здесь обновите состояние и сверяйте фактические роли узлов. Направление нового плана определяется текущими Primary и Standby." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Подтвердите направление" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Кнопка переключения открывает подтверждение с адресами узлов. После подтверждения следите за этапами Fence, Promote и Rejoin в карточке «Ход текущего запуска»." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Продолжите незавершённую операцию при необходимости" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="При наличии незавершённого плана используйте «Продолжить текущую операцию», когда кнопка доступна. Если продолжение заблокировано, проверьте причину и журнал соответствующего этапа в History." />
+                </StackPanel>
+
+                <StackPanel x:Name="HistoryHelp" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Найдите нужный план" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Обновите историю и выберите операцию по дате и направлению. В таблице видны общее состояние и этапы остановки прежнего Primary, повышения Standby и восстановления пары." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Откройте подробности этапов" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Карточка под таблицей показывает идентификаторы плана и операций, сообщения об ошибках и пути к журналам на серверах. При незавершённом плане дальнейшие действия доступны на вкладке Switching." />
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
 

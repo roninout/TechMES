@@ -20,20 +20,6 @@
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
         </Style>
 
-        <Style x:Key="WizardStepButton" TargetType="{x:Type ui:Button}" BasedOn="{StaticResource {x:Type ui:Button}}">
-            <Setter Property="HorizontalAlignment" Value="Left" />
-            <Setter Property="Margin" Value="0,10,0,0" />
-        </Style>
-
-        <Style x:Key="WizardHelpButton" TargetType="{x:Type ui:Button}" BasedOn="{StaticResource {x:Type ui:Button}}">
-            <Setter Property="Appearance" Value="Secondary" />
-            <Setter Property="HorizontalAlignment" Value="Right" />
-            <Setter Property="VerticalAlignment" Value="Top" />
-            <Setter Property="Width" Value="30" />
-            <Setter Property="Height" Value="26" />
-            <Setter Property="Padding" Value="0" />
-        </Style>
-
         <Style x:Key="CertificateFile" TargetType="{x:Type ui:TextBox}" BasedOn="{StaticResource {x:Type ui:TextBox}}">
             <Setter Property="IsReadOnly" Value="True" />
             <Setter Property="Margin" Value="0,0,10,0" />
@@ -76,15 +62,6 @@
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="TextWrapping" Value="NoWrap" />
             <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-        </Style>
-
-        <Style x:Key="SetupCard" TargetType="Border">
-            <Setter Property="Padding" Value="12" />
-            <Setter Property="Margin" Value="0,0,0,10" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Background" Value="{DynamicResource ControlFillColorDefaultBrush}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource ControlStrokeColorDefaultBrush}" />
-            <Setter Property="BorderThickness" Value="1" />
         </Style>
     </UserControl.Resources>
 
@@ -708,17 +685,36 @@
                 </TabItem.Header>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="12">
-                        <TextBlock Text="AdoptService может перезапустить PostgreSQL и прервать подключения." Margin="0,0,0,8" />
+                        <Grid Margin="0,0,0,12">
+                            <views:MaintenanceSection Header="Служба PostgreSQL">
+                                <StackPanel>
+                                    <TextBlock Text="AdoptService может перезапустить PostgreSQL и прервать подключения." />
+                                    <ui:Button x:Name="CheckDatabaseButton" Content="Проверить локальную службу" Click="OnCheckClick" Style="{StaticResource WizardStepButton}" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}"
+                                               Text="Проверяет состояние Windows-службы PostgreSQL и управляет ли она процессом базы данных. Доступно для локального узла." />
 
-                        <WrapPanel>
-                            <ui:Button x:Name="CheckDatabaseButton" Content="Проверить локальную службу" Click="OnCheckClick" Margin="0,0,8,8" />
-                            <ui:Button x:Name="AdoptDatabaseButton" Content="AdoptService локально" Click="OnPrepareClick" Margin="0,0,8,8" />
-                            <ui:Button Content="Экспорт скрипта службы…" Click="OnExportClick" Margin="0,0,8,8" />
-                            <ui:Button Content="Загрузить отчёт службы…" Click="OnImportClick" Margin="0,0,8,8" />
-                        </WrapPanel>
+                                    <ui:Button x:Name="AdoptDatabaseButton" Content="AdoptService локально" Click="OnPrepareClick" Style="{StaticResource WizardStepButton}" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}"
+                                               Text="Передаёт управление локальным экземпляром указанной в профиле Windows-службе. Мастер запросит подтверждение перед подготовкой." />
 
-                        <ui:TextBox x:Name="StatusBox" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
-                                    MaxHeight="230" VerticalScrollBarVisibility="Auto" />
+                                    <ui:Button Content="Экспорт скрипта службы…" Click="OnExportClick" Style="{StaticResource WizardStepButton}" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}"
+                                               Text="Сохраняет PowerShell-скрипт для выбранного профиля. Запустите его от администратора на сервере БД." />
+
+                                    <ui:Button Content="Загрузить отчёт службы…" Click="OnImportClick" Style="{StaticResource WizardStepButton}" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}"
+                                               Text="Загружает result.json с сервера БД. Выберите карточку проверенного узла перед загрузкой отчёта." />
+                                </StackPanel>
+                            </views:MaintenanceSection>
+                            <ui:Button Icon="{ui:SymbolIcon Symbol=Info24}" Style="{StaticResource WizardHelpButton}"
+                                       ToolTip="Справка по службе PostgreSQL" AutomationProperties.Name="Справка по службе PostgreSQL"
+                                       Click="OnServiceHelpClick" />
+                        </Grid>
+
+                        <views:MaintenanceSection Header="Результат проверки службы" Margin="0,0,0,12">
+                            <ui:TextBox x:Name="StatusBox" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True"
+                                        MaxHeight="230" VerticalScrollBarVisibility="Auto" />
+                        </views:MaintenanceSection>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
@@ -732,44 +728,68 @@
                 </TabItem.Header>
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Margin="12">
-                        <TextBlock x:Name="TargetText" FontWeight="SemiBold" Margin="0,0,0,6" />
-                        <TextBlock x:Name="PreparationHint" Margin="0,0,0,8" />
+                        <Grid Margin="0,0,0,12">
+                            <views:MaintenanceSection Header="Подготовка контроллера">
+                                <StackPanel>
+                                    <DockPanel Margin="0,0,0,14">
+                                        <ui:SymbolIcon DockPanel.Dock="Left" Symbol="Server24" Style="{StaticResource CardIcon}" />
+                                        <TextBlock x:Name="TargetText" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                    <TextBlock x:Name="PreparationHint" />
+                                    <ui:Button x:Name="CheckHostButton" Click="OnCheckHostClick" Style="{StaticResource WizardStepButton}" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}"
+                                               Text="Проверяет локальный контроллер. Для удалённого узла сохраняет комплект проверки с инструкцией запуска." />
 
-                        <WrapPanel Margin="0,0,0,4">
-                            <ui:Button x:Name="CheckHostButton" Click="OnCheckHostClick" Margin="0,0,8,8" />
-                            <ui:Button x:Name="PrepareHostButton" Click="OnPrepareHostClick" Margin="0,0,8,8" />
-                            <ui:Button Content="Загрузить отчёт контроллера…" Click="OnImportHostClick" Margin="0,0,8,8" />
-                        </WrapPanel>
+                                    <ui:Button x:Name="PrepareHostButton" Click="OnPrepareHostClick" Style="{StaticResource WizardStepButton}" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}"
+                                               Text="Применяет настройки выбранного Runtime или Agent. Для удалённого узла сохраняет комплект для запуска на сервере." />
 
-                        <TextBlock Text="Состояние контроллера" Style="{StaticResource SectionTitleText}" />
-                        <TextBlock x:Name="HostDetails" Margin="0,0,0,12" />
+                                    <ui:Button Content="Загрузить отчёт контроллера…" Click="OnImportHostClick" Style="{StaticResource WizardStepButton}" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}"
+                                               Text="Загружает result.json проверки или подготовки для выбранного узла. Путь к файлу указан в строке Result в PowerShell." />
+                                </StackPanel>
+                            </views:MaintenanceSection>
+                            <ui:Button Icon="{ui:SymbolIcon Symbol=Info24}" Style="{StaticResource WizardHelpButton}"
+                                       ToolTip="Справка по подготовке контроллера" AutomationProperties.Name="Справка по подготовке контроллера"
+                                       Click="OnControllerPreparationHelpClick" />
+                        </Grid>
 
-                        <Border x:Name="AgentSection" Style="{StaticResource SetupCard}">
+                        <views:MaintenanceSection Header="Состояние контроллера" Margin="0,0,0,12">
+                            <TextBlock x:Name="HostDetails" />
+                        </views:MaintenanceSection>
+
+                        <views:MaintenanceSection Header="Установка или обновление Agent" x:Name="AgentSection" Margin="0,0,0,12">
                             <StackPanel x:Name="AgentFields" DataContext="{Binding SelectedItem.Profile, ElementName=ServerCards}">
-                                <TextBlock Text="Установка или обновление Agent" Style="{StaticResource SectionTitleText}" />
-
                                 <TextBlock Text="Каталог установки на сервере (при первом запуске)" />
                                 <ui:TextBox Text="{Binding AgentDirectory, UpdateSourceTrigger=PropertyChanged}" Style="{StaticResource SetupField}" />
 
                                 <TextBlock Text="Готовый пакет Agent на компьютере Maintenance" />
                                 <ui:TextBox x:Name="AgentPackagePath" Text="{Binding AgentPackageDirectory}" IsReadOnly="True" Style="{StaticResource SetupField}" />
 
-                                <TextBlock x:Name="AgentModeHint" Text="При подготовке установки профиль будет сохранён в режиме Standalone." Margin="0,0,0,8" />
+                                <TextBlock x:Name="AgentModeHint" Text="При подготовке установки профиль будет сохранён в режиме Standalone." />
+                                <ui:Button x:Name="BuildAgentButton" Content="Собрать Agent…" Click="OnBuildAgentClick" Style="{StaticResource WizardStepButton}" />
+                                <TextBlock Style="{StaticResource SettingsHintText}"
+                                           Text="Собирает пакет Agent из исходников TechMES на компьютере разработки." />
 
-                                <WrapPanel>
-                                    <ui:Button x:Name="BuildAgentButton" Content="Собрать Agent…" Click="OnBuildAgentClick" Margin="0,0,8,8" />
-                                    <ui:Button Content="Выбрать готовый пакет…" Click="OnChooseAgentPackageClick" Margin="0,0,8,8" />
-                                    <ui:Button x:Name="InstallAgentButton" Click="OnInstallAgentClick" Margin="0,0,8,8" />
-                                </WrapPanel>
+                                <ui:Button Content="Выбрать готовый пакет…" Click="OnChooseAgentPackageClick" Style="{StaticResource WizardStepButton}" />
+                                <TextBlock Style="{StaticResource SettingsHintText}"
+                                           Text="Выбирает распакованный пакет Agent с manifest.json для локальной установки или экспорта." />
+
+                                <ui:Button x:Name="InstallAgentButton" Click="OnInstallAgentClick" Style="{StaticResource WizardStepButton}" />
+                                <TextBlock Style="{StaticResource SettingsHintText}"
+                                           Text="Устанавливает или обновляет Agent на локальном узле. Для удалённого сервера экспортирует комплект установки." />
                             </StackPanel>
-                        </Border>
+                        </views:MaintenanceSection>
 
                         <StackPanel x:Name="TransferPanel" Visibility="Collapsed">
-                            <ui:TextBox x:Name="TransferInstructions" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" Margin="0,0,0,8" />
-
-                            <WrapPanel>
-                                <ui:Button Content="Открыть папку" Click="OnOpenHostFolderClick" Margin="0,0,8,8" />
-                            </WrapPanel>
+                            <views:MaintenanceSection Header="Комплект для выбранного узла" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <ui:TextBox x:Name="TransferInstructions" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" />
+                                    <ui:Button Content="Открыть папку" Click="OnOpenHostFolderClick" Style="{StaticResource WizardStepButton}" />
+                                    <TextBlock Style="{StaticResource SettingsHintText}"
+                                               Text="Открывает папку сохранённого комплекта для выбранного узла." />
+                                </StackPanel>
+                            </views:MaintenanceSection>
                         </StackPanel>
                     </StackPanel>
                 </ScrollViewer>

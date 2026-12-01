@@ -10,7 +10,11 @@ internal enum PostgreSqlHelpTopic
     Controllers,
     Replication,
     SwitchoverReadiness,
-    AutomaticFailover
+    AutomaticFailover,
+    Service,
+    ControllerPreparation,
+    Switching,
+    History
 }
 
 public partial class PostgreSqlSetupHelpWindow : FluentWindow
@@ -33,6 +37,10 @@ public partial class PostgreSqlSetupHelpWindow : FluentWindow
             PostgreSqlHelpTopic.Replication => ("Шаг 2. Проверка репликации и Main DB", 520, ReplicationHelp),
             PostgreSqlHelpTopic.SwitchoverReadiness => ("Шаг 3. Готовность к плановому переключению", 520, SwitchoverReadinessHelp),
             PostgreSqlHelpTopic.AutomaticFailover => ("Шаг 4. Автопереключение и автовозврат", 620, AutomaticFailoverHelp),
+            PostgreSqlHelpTopic.Service => ("Service · служба PostgreSQL", 520, ServiceHelp),
+            PostgreSqlHelpTopic.ControllerPreparation => ("Preparing the controller · подготовка контроллера", 560, ControllerPreparationHelp),
+            PostgreSqlHelpTopic.Switching => ("Switching · плановое переключение", 520, SwitchingHelp),
+            PostgreSqlHelpTopic.History => ("History · история переключений", 500, HistoryHelp),
             _ => throw new ArgumentOutOfRangeException(nameof(topic))
         };
 
