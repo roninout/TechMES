@@ -61,15 +61,14 @@
                             <ui:Button DockPanel.Dock="Right" Content="Обновить" Click="OnRefreshClick" />
                             <TextBlock x:Name="ArchiveStatus" Style="{StaticResource SettingsHintText}" VerticalAlignment="Center" />
                         </DockPanel>
-                        <ListView x:Name="Archives" MaxHeight="280" FontSize="13">
-                            <ListView.View>
-                                <GridView>
-                                    <GridViewColumn Header="Файл" Width="215" DisplayMemberBinding="{Binding Name}" />
-                                    <GridViewColumn Header="Дата и время" Width="150" DisplayMemberBinding="{Binding LastWriteTime, StringFormat=dd.MM.yyyy HH:mm}" />
-                                    <GridViewColumn Header="Размер, МБ" Width="100" DisplayMemberBinding="{Binding SizeMb, StringFormat=N1}" />
-                                </GridView>
-                            </ListView.View>
-                        </ListView>
+                        <ui:DataGrid x:Name="Archives" MaxHeight="280" FontSize="13" HeadersVisibility="Column"
+                                     IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" CanUserSortColumns="False">
+                            <ui:DataGrid.Columns>
+                                <DataGridTextColumn Header="Файл" Width="215" Binding="{Binding Name}" />
+                                <DataGridTextColumn Header="Дата и время" Width="150" Binding="{Binding LastWriteTime, StringFormat=dd.MM.yyyy HH:mm}" />
+                                <DataGridTextColumn Header="Размер, МБ" Width="100" Binding="{Binding SizeMb, StringFormat=N1}" />
+                            </ui:DataGrid.Columns>
+                        </ui:DataGrid>
                     </StackPanel>
                 </Grid>
             </views:MaintenanceSection>
