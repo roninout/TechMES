@@ -14,14 +14,15 @@
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
                         <TextBlock Text="Время запуска" Style="{StaticResource SettingsFieldLabel}" Margin="0,0,12,0" />
                         <ui:TextBox x:Name="BackupTime" Grid.Column="1" Width="120" Text="02:00" MaxLength="5"
                                     ToolTip="Местное время в формате HH:mm" AutomationProperties.Name="Время запуска, HH:mm" />
-                        <WrapPanel Grid.Column="2" VerticalAlignment="Center" Margin="20,0,0,0"
-                                   ToolTip="Задание Windows запускается от SYSTEM. Этой учётной записи нужен доступ на запись в папку архивов.">
+                        <WrapPanel Grid.Column="2" VerticalAlignment="Center" Margin="20,0,0,0">
                             <CheckBox x:Name="DailySchedule" Content="Every day" Margin="0,0,16,0"
-                                      Checked="OnScheduleFrequencyChanged" Unchecked="OnScheduleFrequencyChanged" />
+                                      Checked="OnScheduleFrequencyChanged" Unchecked="OnScheduleFrequencyChanged"
+                                      ToolTip="Every day at the selected time" />
                             <CheckBox x:Name="WeeklySchedule" Content="Every week" Margin="0,0,16,0"
                                       Checked="OnScheduleFrequencyChanged" Unchecked="OnScheduleFrequencyChanged"
                                       ToolTip="Every Monday at the selected time" />
@@ -29,6 +30,11 @@
                                       Checked="OnScheduleFrequencyChanged" Unchecked="OnScheduleFrequencyChanged"
                                       ToolTip="On the first day of each month at the selected time" />
                         </WrapPanel>
+                        <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                            <TextBlock Text="Archive limit" Style="{StaticResource SettingsFieldLabel}" Margin="0,0,10,0" />
+                            <ui:TextBox x:Name="ArchiveLimit" Width="76" MaxLength="10" AutomationProperties.Name="Archive limit"
+                                        ToolTip="Максимальное число архивов на базу. Старые копии удаляются после успешного создания новой." />
+                        </StackPanel>
                     </Grid>
 
                     <Border Height="1" Background="{DynamicResource TechMesBorderBrush}" Margin="0,16,0,12" />
@@ -53,7 +59,8 @@
                                        VerticalAlignment="Center" TextAlignment="Right" Margin="12,0,0,0" />
                         </Grid>
                         <ui:TextBox x:Name="BackupFolder" Grid.Row="1" Margin="0,4,0,10" TextChanged="OnBackupInputChanged"
-                                    LostFocus="OnArchiveFolderLostFocus" AutomationProperties.Name="Папка хранения архивов TAR" />
+                                    LostFocus="OnArchiveFolderLostFocus" AutomationProperties.Name="Папка хранения архивов TAR"
+                                    ToolTip="Задание Windows запускается от SYSTEM. Этой учётной записи нужен доступ на запись в папку архивов." />
                         <ui:Button Grid.Row="1" Grid.Column="1" Content="Выбрать папку" Margin="8,4,0,10" Click="OnBrowseClick" />
                         <TextBlock Grid.Row="2" Text="Папка утилит PostgreSQL" Style="{StaticResource SettingsFieldLabel}" />
                         <ui:TextBox x:Name="ToolsFolder" Grid.Row="3" Margin="0,4,0,0" TextChanged="OnBackupInputChanged"

@@ -17,6 +17,10 @@ namespace TechMES.Maintenance.Services;
 internal sealed partial class PostgreSqlBackupService
 {
     private const string ScriptName = "Backup-TechMESPostgreSql.ps1";
+    public const int DefaultArchiveLimit = 10;
+
+    private static readonly string[] LegacyArchiveFormats = ["yyyy-MM-dd", "yyyy-MM-dd_HH-mm-ss-fff"];
+    private static readonly string[] NamedArchiveFormats = ["yyyy-MM-dd", "yyyy-MM-dd_HH-mm-ss", "yyyy-MM-dd_HH-mm-ss-fff"];
     private static string Storage => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "TechMES.PostgreSqlBackup");
     private static string PlanPath => Path.Combine(Storage, "backup.json");
@@ -25,7 +29,8 @@ internal sealed partial class PostgreSqlBackupService
     public enum ScheduleFrequency { Daily, Weekly, Monthly }
 
     public sealed record Settings(bool Enabled, string Folder, string Time, string[] Databases, string? Binaries = null,
-        [property: JsonConverter(typeof(JsonStringEnumConverter<ScheduleFrequency>))] ScheduleFrequency Frequency = ScheduleFrequency.Daily);
+        [property: JsonConverter(typeof(JsonStringEnumConverter<ScheduleFrequency>))] ScheduleFrequency Frequency = ScheduleFrequency.Daily,
+        int ArchiveLimit = DefaultArchiveLimit);
     public sealed record Archive(string Name, DateTime LastWriteTime, double SizeMb);
 
     public static Settings? Load()
@@ -75,7 +80,7 @@ internal sealed partial class PostgreSqlBackupService
         var prefix = archivePrefix + "_";
         if (!name.StartsWith(prefix, StringComparison.Ordinal))
         {
-            return DateTime.TryParseExact(name, ["yyyy-MM-dd", "yyyy-MM-dd_HH-mm-ss-fff"],
+            return DateTime.TryParseExact(name, LegacyArchiveFormats,
                 CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
         }
 
@@ -87,7 +92,7 @@ internal sealed partial class PostgreSqlBackupService
             stamp = stamp[..suffix];
         }
 
-        return DateTime.TryParseExact(stamp, ["yyyy-MM-dd", "yyyy-MM-dd_HH-mm-ss", "yyyy-MM-dd_HH-mm-ss-fff"],
+        return DateTime.TryParseExact(stamp, NamedArchiveFormats,
             CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
     }
 
@@ -115,7 +120,7 @@ internal sealed partial class PostgreSqlBackupService
         using (new FileStream(Path.Combine(Storage, "save.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
             worker = InstallWorker();
 
-        await InvokeWorkerAsync(worker, "-Manual", plan, "Не удалось создать все архивы. См. результат последнего запуска.");
+        await InvokeWorkerAsync(worker, "-Manual", plan, "Резервное копирование завершилось с ошибками. См. результат последнего запуска.");
     }
 
     private static void RequireAdministrator()
@@ -145,6 +150,9 @@ internal sealed partial class PostgreSqlBackupService
 
     private static string CreatePlan(Settings settings, TypedAppSettingsViewModel runtime, bool validateBackup)
     {
+        if (settings.ArchiveLimit < 1)
+            throw new InvalidOperationException("Archive limit должен быть положительным целым числом.");
+
         if (validateBackup && (settings.Databases.Length == 0 || !Path.IsPathFullyQualified(settings.Folder)))
             throw new InvalidOperationException("Укажите абсолютный путь к папке и выберите хотя бы одну базу.");
 
@@ -168,6 +176,8 @@ internal sealed partial class PostgreSqlBackupService
             Folder = folder,
             settings.Time,
             Frequency = settings.Frequency.ToString(),
+            settings.ArchiveLimit,
+            ArchiveNameFormats = new { Legacy = LegacyArchiveFormats, Named = NamedArchiveFormats },
             settings.Databases,
             Binaries = binaries,
             Entries = settings.Databases.Select(name =>

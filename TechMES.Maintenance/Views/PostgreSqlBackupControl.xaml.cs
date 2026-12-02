@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -16,7 +17,11 @@ public partial class PostgreSqlBackupControl : UserControl
     private string? _archiveFolder;
     private DatabaseChoice[] _databases = [];
 
-    public PostgreSqlBackupControl() => InitializeComponent();
+    public PostgreSqlBackupControl()
+    {
+        InitializeComponent();
+        ArchiveLimit.Text = PostgreSqlBackupService.DefaultArchiveLimit.ToString(CultureInfo.InvariantCulture);
+    }
 
     internal sealed record ArchiveList(IReadOnlyList<PostgreSqlBackupService.Archive> Entries, string? Error = null);
 
@@ -65,6 +70,7 @@ public partial class PostgreSqlBackupControl : UserControl
                     MonthlySchedule.IsChecked = settings.Enabled && settings.Frequency == ScheduleFrequency.Monthly;
                     BackupFolder.Text = settings.Folder;
                     BackupTime.Text = settings.Time;
+                    ArchiveLimit.Text = settings.ArchiveLimit.ToString(CultureInfo.InvariantCulture);
                     ToolsFolder.Text = settings.Binaries ?? "";
                 }
 
@@ -221,13 +227,16 @@ public partial class PostgreSqlBackupControl : UserControl
 
     private PostgreSqlBackupService.Settings CurrentSettings()
     {
+        if (!int.TryParse(ArchiveLimit.Text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var limit) || limit < 1)
+            throw new InvalidOperationException("Archive limit должен быть положительным целым числом.");
+
         ScheduleFrequency? frequency = DailySchedule.IsChecked == true ? ScheduleFrequency.Daily
             : WeeklySchedule.IsChecked == true ? ScheduleFrequency.Weekly
             : MonthlySchedule.IsChecked == true ? ScheduleFrequency.Monthly
             : null;
 
         return new PostgreSqlBackupService.Settings(frequency.HasValue, BackupFolder.Text.Trim(),
-            BackupTime.Text.Trim(), SelectedDatabases(), ToolsFolder.Text.Trim(), frequency ?? ScheduleFrequency.Daily);
+            BackupTime.Text.Trim(), SelectedDatabases(), ToolsFolder.Text.Trim(), frequency ?? ScheduleFrequency.Daily, limit);
     }
 
     private async void OnSaveClick(object sender, RoutedEventArgs e)

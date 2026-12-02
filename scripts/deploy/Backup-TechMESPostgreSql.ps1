@@ -29,6 +29,15 @@ function Read-PlanInput {
     [Console]::In.ReadToEnd() | ConvertFrom-Json
 }
 
+function Get-ArchiveLimit($Plan) {
+    if ($null -eq $Plan.ArchiveLimit) { return 0 } # A plan saved by an older Maintenance has no retention setting.
+    $limit = 0
+    if (-not [int]::TryParse([string]$Plan.ArchiveLimit, [ref]$limit) -or $limit -lt 1) {
+        throw 'Archive limit must be a positive integer.'
+    }
+    return $limit
+}
+
 function Test-NetworkToolsFolder([string]$Folder) {
     if ($Folder.StartsWith('\\')) { return $true }
     $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($Folder))
@@ -143,6 +152,7 @@ function Register-BackupTask([string]$Frequency, [datetime]$StartAt, [bool]$Enab
 
 function Set-BackupTask {
     $plan = Read-PlanInput
+    $null = Get-ArchiveLimit $plan
     $frequency = if ($plan.Frequency) { $plan.Frequency } else { 'Daily' }
     if ($frequency -notin @('Daily', 'Weekly', 'Monthly')) {
         throw "Invalid backup frequency: '$frequency'."
@@ -243,10 +253,85 @@ function Get-ArchivePath($Plan, $Entry, [string]$Directory, [datetime]$Started) 
     return (Join-Path $Directory $name)
 }
 
+function Get-RetentionArchives($Plan, $Entry) {
+    $culture = [Globalization.CultureInfo]::InvariantCulture
+    $prefix = $Entry.ArchivePrefix + '_'
+    $visited = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+
+    foreach ($name in @($Entry.Directory, $Entry.LegacyDirectory, $Entry.ArchivePrefix)) {
+        if ([string]::IsNullOrWhiteSpace($name) -or $name -in @('.', '..') -or
+            [IO.Path]::IsPathRooted($name) -or [IO.Path]::GetFileName($name) -cne $name) {
+            throw 'Invalid archive directory in the backup plan.'
+        }
+        if (-not $visited.Add($name)) { continue }
+
+        $directory = [IO.DirectoryInfo]::new((Join-Path $Plan.Folder $name))
+        if (-not $directory.Exists -or ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+
+        foreach ($archive in $directory.EnumerateFiles('*.tar')) {
+            if ($archive.Extension -ne '.tar' -or ($archive.Attributes -band [IO.FileAttributes]::ReparsePoint)) { continue }
+            $stamp = [IO.Path]::GetFileNameWithoutExtension($archive.Name)
+            $formats = [string[]]$Plan.ArchiveNameFormats.Legacy
+            $sequence = 1
+            if ($stamp.StartsWith($prefix, [StringComparison]::Ordinal)) {
+                $formats = [string[]]$Plan.ArchiveNameFormats.Named
+                $stamp = $stamp.Substring($prefix.Length)
+                $separator = $stamp.LastIndexOf('_')
+                $suffix = 0
+                if ($separator -gt 10 -and [int]::TryParse($stamp.Substring($separator + 1),
+                        [Globalization.NumberStyles]::None, $culture, [ref]$suffix) -and $suffix -ge 2) {
+                    $sequence = $suffix
+                    $stamp = $stamp.Substring(0, $separator)
+                }
+            }
+            elseif ($name -cne $Entry.Directory -and $name -cne $Entry.LegacyDirectory) {
+                # A folder shared by differently cased names is safe to scan only for explicit prefixes.
+                continue
+            }
+
+            $date = [datetime]::MinValue
+            if ([datetime]::TryParseExact($stamp, $formats, $culture, [Globalization.DateTimeStyles]::None, [ref]$date)) {
+                [pscustomobject]@{ Path = $archive.FullName; Timestamp = $date; Sequence = $sequence; LastWrite = $archive.LastWriteTimeUtc }
+            }
+        }
+    }
+}
+
+function Test-ArchiveLink([string]$Path) {
+    $fileAttributes = [IO.File]::GetAttributes($Path)
+    $directoryAttributes = [IO.File]::GetAttributes([IO.Path]::GetDirectoryName($Path))
+    return (($fileAttributes -bor $directoryAttributes) -band [IO.FileAttributes]::ReparsePoint) -ne 0
+}
+
+function Remove-OldBackupArchives($Plan, $Entry, [string]$NewArchive, [int]$Limit) {
+    $NewArchive = [IO.Path]::GetFullPath($NewArchive)
+    if (-not [IO.File]::Exists($NewArchive) -or (Test-ArchiveLink $NewArchive)) {
+        throw "New archive '$NewArchive' is unavailable. Old archives were kept."
+    }
+
+    $archives = @(Get-RetentionArchives $Plan $Entry | Where-Object { $_.Path -ne $NewArchive })
+    $excess = $archives.Count + 1 - $Limit
+    if ($excess -le 0) { return 0 }
+
+    $oldest = $archives | Sort-Object Timestamp, Sequence, LastWrite, Path | Select-Object -First $excess
+    foreach ($archive in $oldest) {
+        try {
+            if (Test-ArchiveLink $archive.Path) {
+                throw 'Archive or its folder is a link.'
+            }
+            [IO.File]::Delete($archive.Path)
+        }
+        catch {
+            throw "Could not remove old archive '$($archive.Path)': $($_.Exception.Message)"
+        }
+    }
+    return $excess
+}
+
 function Export-Database($Plan, $Entry, [datetime]$Started) {
     $targetDirectory = Join-Path $Plan.Folder $Entry.Directory
     $archivePath = Get-ArchivePath $Plan $Entry $targetDirectory $Started
-    if (-not $archivePath) { return 'archive already exists' }
+    if (-not $archivePath) { return [pscustomobject]@{ Message = 'archive already exists'; Path = $null } }
 
     try {
         [IO.Directory]::CreateDirectory($targetDirectory) | Out-Null
@@ -276,7 +361,10 @@ function Export-Database($Plan, $Entry, [datetime]$Started) {
                 Invoke-PgTool (Join-Path $Plan.Binaries 'pg_dump.exe') @('--no-password', '--format=tar', "--file=$partial")
                 Invoke-PgTool (Join-Path $Plan.Binaries 'pg_restore.exe') @('--list', $partial)
                 [IO.File]::Move($partial, $archivePath)
-                return "saved $([IO.Path]::GetFileName($archivePath)) from $($endpoint.Host):$($endpoint.Port)"
+                return [pscustomobject]@{
+                    Message = "saved $([IO.Path]::GetFileName($archivePath)) from $($endpoint.Host):$($endpoint.Port)"
+                    Path = $archivePath
+                }
             }
             catch {
                 $failures += "$($endpoint.Host):$($endpoint.Port) $($_.Exception.Message)"
@@ -323,6 +411,7 @@ try {
         $passfileBytes = [Security.Cryptography.ProtectedData]::Unprotect(
             $key, $null, [Security.Cryptography.DataProtectionScope]::LocalMachine)
     }
+    $archiveLimit = Get-ArchiveLimit $plan
     foreach ($exe in @('pg_dump.exe', 'pg_restore.exe')) {
         Invoke-PgTool (Join-Path $plan.Binaries $exe) @('--version')
     }
@@ -337,7 +426,13 @@ try {
         foreach ($entry in $plan.Entries) {
             try {
                 $result = Export-Database $plan $entry $started
-                $runLog += "$($entry.Name): $result"
+                $runLog += "$($entry.Name): $($result.Message)"
+                if ($result.Path -and $archiveLimit -gt 0) {
+                    $removed = Remove-OldBackupArchives $plan $entry $result.Path $archiveLimit
+                    if ($removed -gt 0) {
+                        $runLog += "$($entry.Name): removed $removed old archive(s), limit $archiveLimit"
+                    }
+                }
             }
             catch {
                 $failed = $true
