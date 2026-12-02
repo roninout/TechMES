@@ -85,8 +85,71 @@ function Copy-PostgreSqlClientLocally([string]$Folder) {
     return $destination
 }
 
+function Register-MonthlyBackupTask([datetime]$StartAt, [bool]$Enabled, [string]$Executable, [string]$Arguments) {
+    $scheduler = New-Object -ComObject 'Schedule.Service'
+    $scheduler.Connect()
+    $task = $scheduler.NewTask(0)
+    $task.RegistrationInfo.Description = 'PostgreSQL TAR archives for TechMES'
+    $task.Settings.StartWhenAvailable = $true
+    $task.Settings.MultipleInstances = 2 # TASK_INSTANCES_IGNORE_NEW
+    $task.Settings.Enabled = $Enabled
+
+    $trigger = $task.Triggers.Create(4) # TASK_TRIGGER_MONTHLY
+    $trigger.StartBoundary = $StartAt.ToString("yyyy-MM-dd'T'HH:mm:ss", [Globalization.CultureInfo]::InvariantCulture)
+    $trigger.DaysOfMonth = 1 # Bit 0 selects the first day.
+    $trigger.MonthsOfYear = 0x0FFF
+    $trigger.Enabled = $true
+
+    $action = $task.Actions.Create(0) # TASK_ACTION_EXEC
+    $action.Path = $Executable
+    $action.Arguments = $Arguments
+    $action.WorkingDirectory = $PSScriptRoot
+
+    $root = $scheduler.GetFolder('\')
+    # TASK_CREATE_OR_UPDATE and TASK_LOGON_SERVICE_ACCOUNT.
+    $root.RegisterTaskDefinition($taskName, $task, 6, 'SYSTEM', $null, 5, $null) | Out-Null
+}
+
+function Register-BackupTask([string]$Frequency, [datetime]$StartAt, [bool]$Enabled) {
+    $powerShellPath = Join-Path $PSHOME 'powershell.exe'
+    $scriptPath = Join-Path $PSScriptRoot 'Backup-TechMESPostgreSql.ps1'
+    $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $scriptPath + '"'
+
+    # ScheduledTasks cmdlets expose daily and weekly triggers. Use the scheduler API for monthly.
+    if ($Frequency -eq 'Monthly') {
+        Register-MonthlyBackupTask $StartAt $Enabled $powerShellPath $arguments
+        return
+    }
+
+    $action = New-ScheduledTaskAction -Execute $powerShellPath -Argument $arguments -WorkingDirectory $PSScriptRoot
+    $trigger = if ($Frequency -eq 'Weekly') {
+        New-ScheduledTaskTrigger -Weekly -WeeksInterval 1 -DaysOfWeek Monday -At $StartAt
+    }
+    else {
+        New-ScheduledTaskTrigger -Daily -At $StartAt
+    }
+    $principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount
+    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -Disable:(-not $Enabled)
+    $registration = @{
+        TaskName = $taskName
+        Action = $action
+        Trigger = $trigger
+        Principal = $principal
+        Settings = $settings
+        Description = 'PostgreSQL TAR archives for TechMES'
+    }
+    Register-ScheduledTask @registration -Force | Out-Null
+}
+
 function Set-BackupTask {
     $plan = Read-PlanInput
+    $frequency = if ($plan.Frequency) { $plan.Frequency } else { 'Daily' }
+    if ($frequency -notin @('Daily', 'Weekly', 'Monthly')) {
+        throw "Invalid backup frequency: '$frequency'."
+    }
+    $clock = [datetime]::ParseExact($plan.Time, 'HH:mm', [Globalization.CultureInfo]::InvariantCulture)
+    $startAt = [datetime]::Today.Add($clock.TimeOfDay)
+
     if ($plan.Enabled -and (Test-NetworkToolsFolder $plan.Binaries)) {
         try {
             $localTools = Copy-PostgreSqlClientLocally $plan.Binaries
@@ -96,16 +159,6 @@ function Set-BackupTask {
             throw "Could not prepare a local PostgreSQL client from $($plan.Binaries): $($_.Exception.Message)"
         }
     }
-
-    $clock = [datetime]::ParseExact($plan.Time, 'HH:mm', [Globalization.CultureInfo]::InvariantCulture)
-    $powerShellPath = Join-Path $PSHOME 'powershell.exe'
-    $scriptPath = Join-Path $PSScriptRoot 'Backup-TechMESPostgreSql.ps1'
-    $arguments = '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' + $scriptPath + '"'
-
-    $action = New-ScheduledTaskAction -Execute $powerShellPath -Argument $arguments -WorkingDirectory $PSScriptRoot
-    $trigger = New-ScheduledTaskTrigger -Daily -At ([datetime]::Today.Add($clock.TimeOfDay))
-    $principal = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount
-    $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -MultipleInstances IgnoreNew -Disable:(-not $plan.Enabled)
 
     # LocalMachine allows SYSTEM to decrypt credentials supplied by an administrator.
     # Access to both the encrypted plan and temporary pgpass file is restricted by the directory ACL.
@@ -117,8 +170,7 @@ function Set-BackupTask {
     $previousPlan = if ([IO.File]::Exists($planPath)) { [IO.File]::ReadAllText($planPath) }
     Write-AtomicText $planPath ($plan | ConvertTo-Json -Depth 8)
     try {
-        Register-ScheduledTask -TaskName $taskName -Action $action -Trigger $trigger -Principal $principal -Settings $settings `
-            -Description 'Daily PostgreSQL TAR archives for TechMES' -Force | Out-Null
+        Register-BackupTask $frequency $startAt $plan.Enabled
     }
     catch {
         if ($null -eq $previousPlan) { [IO.File]::Delete($planPath) }

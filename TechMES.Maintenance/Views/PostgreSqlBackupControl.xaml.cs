@@ -4,6 +4,7 @@ using System.Windows.Controls;
 using Microsoft.Win32;
 using TechMES.Maintenance.Services;
 using TechMES.Maintenance.ViewModels;
+using ScheduleFrequency = TechMES.Maintenance.Services.PostgreSqlBackupService.ScheduleFrequency;
 
 namespace TechMES.Maintenance.Views;
 
@@ -59,7 +60,9 @@ public partial class PostgreSqlBackupControl : UserControl
                 var settings = PostgreSqlBackupService.Load();
                 if (settings is not null)
                 {
-                    ScheduleEnabled.IsChecked = settings.Enabled;
+                    DailySchedule.IsChecked = settings.Enabled && settings.Frequency == ScheduleFrequency.Daily;
+                    WeeklySchedule.IsChecked = settings.Enabled && settings.Frequency == ScheduleFrequency.Weekly;
+                    MonthlySchedule.IsChecked = settings.Enabled && settings.Frequency == ScheduleFrequency.Monthly;
                     BackupFolder.Text = settings.Folder;
                     BackupTime.Text = settings.Time;
                     ToolsFolder.Text = settings.Binaries ?? "";
@@ -124,8 +127,6 @@ public partial class PostgreSqlBackupControl : UserControl
             return;
 
         ++_diagnosticsRequest;
-        if (ReferenceEquals(sender, ToolsFolder) || !CheckButton.IsEnabled)
-            ToolsStatus.Text = "";
         if (ReferenceEquals(sender, BackupFolder))
         {
             ++_archiveRequest;
@@ -162,7 +163,6 @@ public partial class PostgreSqlBackupControl : UserControl
             var result = await PostgreSqlBackupService.DiagnoseAsync(CurrentSettings(), window.TypedAppSettings);
             if (request == _diagnosticsRequest)
             {
-                ToolsStatus.Text = result.Tools;
                 FolderStatus.Text = result.Folder;
                 ReadinessStatus.Text = result.Readiness;
                 var connections = result.Databases.ToDictionary(database => database.Name, StringComparer.Ordinal);
@@ -204,9 +204,31 @@ public partial class PostgreSqlBackupControl : UserControl
         }
     }
 
-    private PostgreSqlBackupService.Settings CurrentSettings() => new(
-        ScheduleEnabled.IsChecked == true, BackupFolder.Text.Trim(), BackupTime.Text.Trim(),
-        SelectedDatabases(), ToolsFolder.Text.Trim());
+    private void OnScheduleFrequencyChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_initialized)
+            return;
+
+        if (sender is CheckBox { IsChecked: true } selected)
+        {
+            DailySchedule.IsChecked = ReferenceEquals(DailySchedule, selected);
+            WeeklySchedule.IsChecked = ReferenceEquals(WeeklySchedule, selected);
+            MonthlySchedule.IsChecked = ReferenceEquals(MonthlySchedule, selected);
+        }
+
+        BackupStatus.Text = "Расписание изменено. Нажмите «Сохранить».";
+    }
+
+    private PostgreSqlBackupService.Settings CurrentSettings()
+    {
+        ScheduleFrequency? frequency = DailySchedule.IsChecked == true ? ScheduleFrequency.Daily
+            : WeeklySchedule.IsChecked == true ? ScheduleFrequency.Weekly
+            : MonthlySchedule.IsChecked == true ? ScheduleFrequency.Monthly
+            : null;
+
+        return new PostgreSqlBackupService.Settings(frequency.HasValue, BackupFolder.Text.Trim(),
+            BackupTime.Text.Trim(), SelectedDatabases(), ToolsFolder.Text.Trim(), frequency ?? ScheduleFrequency.Daily);
+    }
 
     private async void OnSaveClick(object sender, RoutedEventArgs e)
     {
@@ -220,9 +242,15 @@ public partial class PostgreSqlBackupControl : UserControl
             var settings = CurrentSettings();
             await PostgreSqlBackupService.SaveAsync(settings, window.TypedAppSettings);
             PopulateDatabases(window, settings.Databases);
+            var interval = settings.Frequency switch
+            {
+                ScheduleFrequency.Weekly => "По понедельникам",
+                ScheduleFrequency.Monthly => "Первого числа каждого месяца",
+                _ => "Ежедневно"
+            };
             BackupStatus.Text = settings.Enabled
-                ? $"Задание Windows сохранено. Ежедневно в {settings.Time}."
-                : "Ежедневное задание выключено.";
+                ? $"Задание Windows сохранено. {interval} в {settings.Time}."
+                : "Расписание выключено.";
             await RefreshAsync();
         }
         catch (Exception ex)

@@ -7,11 +7,10 @@
              Loaded="OnLoaded">
     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
         <StackPanel Margin="0,10,4,0">
-            <views:MaintenanceSection Header="Ежедневный backup PostgreSQL">
+            <views:MaintenanceSection Header="Резервное копирование PostgreSQL">
                 <StackPanel x:Name="Editor">
                     <Grid>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
@@ -19,43 +18,49 @@
                         <TextBlock Text="Время запуска" Style="{StaticResource SettingsFieldLabel}" Margin="0,0,12,0" />
                         <ui:TextBox x:Name="BackupTime" Grid.Column="1" Width="120" Text="02:00" MaxLength="5"
                                     ToolTip="Местное время в формате HH:mm" AutomationProperties.Name="Время запуска, HH:mm" />
-                        <CheckBox x:Name="ScheduleEnabled" Grid.Column="2" Content="Запускать каждый день"
-                                  VerticalAlignment="Center" Margin="20,0,0,0"
-                                  ToolTip="Задание Windows запускается от SYSTEM. Этой учётной записи нужен доступ на запись в папку архивов." />
-                        <TextBlock x:Name="BackupStatus" Grid.Column="3" Style="{StaticResource SettingsHintText}"
-                                   VerticalAlignment="Center" TextAlignment="Right" Margin="16,0,0,0" />
+                        <WrapPanel Grid.Column="2" VerticalAlignment="Center" Margin="20,0,0,0"
+                                   ToolTip="Задание Windows запускается от SYSTEM. Этой учётной записи нужен доступ на запись в папку архивов.">
+                            <CheckBox x:Name="DailySchedule" Content="Every day" Margin="0,0,16,0"
+                                      Checked="OnScheduleFrequencyChanged" Unchecked="OnScheduleFrequencyChanged" />
+                            <CheckBox x:Name="WeeklySchedule" Content="Every week" Margin="0,0,16,0"
+                                      Checked="OnScheduleFrequencyChanged" Unchecked="OnScheduleFrequencyChanged"
+                                      ToolTip="Every Monday at the selected time" />
+                            <CheckBox x:Name="MonthlySchedule" Content="Every month"
+                                      Checked="OnScheduleFrequencyChanged" Unchecked="OnScheduleFrequencyChanged"
+                                      ToolTip="On the first day of each month at the selected time" />
+                        </WrapPanel>
                     </Grid>
 
                     <Border Height="1" Background="{DynamicResource TechMesBorderBrush}" Margin="0,16,0,12" />
                     <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
                             <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="Папка хранения архивов TAR" Style="{StaticResource SettingsFieldLabel}" />
-                        <TextBlock x:Name="FolderStatus" Grid.Column="1" Style="{StaticResource SettingsHintText}"
-                                   VerticalAlignment="Center" TextAlignment="Right" Margin="12,0,0,0" />
-                    </Grid>
-                    <DockPanel Margin="0,4,0,10">
-                        <ui:Button DockPanel.Dock="Right" Content="Выбрать папку" Margin="8,0,0,0" Click="OnBrowseClick" />
-                        <ui:TextBox x:Name="BackupFolder" TextChanged="OnBackupInputChanged"
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="Папка хранения архивов TAR" Style="{StaticResource SettingsFieldLabel}" />
+                            <TextBlock x:Name="FolderStatus" Grid.Column="1" Style="{StaticResource SettingsHintText}"
+                                       VerticalAlignment="Center" TextAlignment="Right" Margin="12,0,0,0" />
+                        </Grid>
+                        <ui:TextBox x:Name="BackupFolder" Grid.Row="1" Margin="0,4,0,10" TextChanged="OnBackupInputChanged"
                                     LostFocus="OnArchiveFolderLostFocus" AutomationProperties.Name="Папка хранения архивов TAR" />
-                    </DockPanel>
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="Папка утилит PostgreSQL" Style="{StaticResource SettingsFieldLabel}" />
-                        <TextBlock x:Name="ToolsStatus" Grid.Column="1" Style="{StaticResource SettingsHintText}"
-                                   VerticalAlignment="Center" TextAlignment="Right" Margin="12,0,0,0" />
-                    </Grid>
-                    <DockPanel Margin="0,4,0,0">
-                        <ui:Button DockPanel.Dock="Right" Content="Выбрать папку" Margin="8,0,0,0" Click="OnBrowseToolsClick" />
-                        <ui:TextBox x:Name="ToolsFolder" TextChanged="OnBackupInputChanged"
+                        <ui:Button Grid.Row="1" Grid.Column="1" Content="Выбрать папку" Margin="8,4,0,10" Click="OnBrowseClick" />
+                        <TextBlock Grid.Row="2" Text="Папка утилит PostgreSQL" Style="{StaticResource SettingsFieldLabel}" />
+                        <ui:TextBox x:Name="ToolsFolder" Grid.Row="3" Margin="0,4,0,0" TextChanged="OnBackupInputChanged"
                                     PlaceholderText="Автоматический поиск" AutomationProperties.Name="Папка утилит PostgreSQL"
                                     ToolTip="При сохранении сетевые утилиты копируются на этот компьютер." />
-                    </DockPanel>
+                        <ui:Button Grid.Row="3" Grid.Column="1" Content="Выбрать папку" Margin="8,4,0,0" Click="OnBrowseToolsClick" />
+                    </Grid>
 
                     <Border Height="1" Background="{DynamicResource TechMesBorderBrush}" Margin="0,16,0,12" />
                     <TextBlock Text="Базы для резервного копирования" Style="{StaticResource SettingsFieldLabel}" HorizontalAlignment="Center" />
@@ -89,7 +94,15 @@
                         <ui:Button x:Name="CheckButton" Grid.Column="1" Content="Проверить" Click="OnCheckClick" HorizontalAlignment="Center" />
                         <ui:Button Grid.Column="2" Content="Create Backup" Click="OnCreateBackupClick" HorizontalAlignment="Right" />
                     </Grid>
-                    <TextBlock x:Name="ReadinessStatus" Style="{StaticResource SettingsHintText}" Margin="0,8,0,0" />
+                    <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock x:Name="BackupStatus" Style="{StaticResource SettingsHintText}" Margin="0,0,12,0" />
+                        <TextBlock x:Name="ReadinessStatus" Grid.Column="1" Style="{StaticResource SettingsHintText}"
+                                   TextAlignment="Right" Margin="12,0,0,0" />
+                    </Grid>
                 </StackPanel>
             </views:MaintenanceSection>
 

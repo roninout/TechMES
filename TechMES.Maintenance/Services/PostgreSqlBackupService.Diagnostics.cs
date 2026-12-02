@@ -8,29 +8,25 @@ namespace TechMES.Maintenance.Services;
 internal sealed partial class PostgreSqlBackupService
 {
     public sealed record DatabaseDiagnostic(string Name, bool Ready, string Status);
-    public sealed record Diagnostics(string Tools, string Folder, string Readiness, IReadOnlyList<DatabaseDiagnostic> Databases);
+    public sealed record Diagnostics(string Folder, string Readiness, IReadOnlyList<DatabaseDiagnostic> Databases);
 
     public static async Task<Diagnostics> DiagnoseAsync(Settings settings, TypedAppSettingsViewModel runtime)
     {
-        string tools;
+        var checks = new List<string>();
         var ready = true;
         try
         {
             var path = FindBinaries(settings.Binaries);
-            var versions = await Task.WhenAll(
+            await Task.WhenAll(
                 CheckToolAsync(Path.Combine(path, "pg_dump.exe")),
                 CheckToolAsync(Path.Combine(path, "pg_restore.exe")));
-            tools = string.Join(" · ", versions);
-            if (string.IsNullOrWhiteSpace(settings.Binaries))
-                tools = path + Environment.NewLine + tools;
         }
         catch (Exception ex)
         {
             ready = false;
-            tools = ex.Message;
+            checks.Add("Ошибка проверки утилит PostgreSQL. " + ex.Message);
         }
 
-        var checks = new List<string>();
         try
         {
             RequireAdministrator();
@@ -45,7 +41,7 @@ internal sealed partial class PostgreSqlBackupService
         try
         {
             await Task.Run(() => CheckFolder(settings.Folder));
-            folderStatus = "Папка доступна на запись для текущей учётной записи.";
+            folderStatus = "папка доступна на запись для текущей учётной записи.";
         }
         catch (Exception ex)
         {
@@ -77,10 +73,10 @@ internal sealed partial class PostgreSqlBackupService
         if (ready)
             checks.Add("Предварительные проверки пройдены.");
 
-        return new Diagnostics(tools, folderStatus, string.Join(Environment.NewLine, checks), databases);
+        return new Diagnostics(folderStatus, string.Join(Environment.NewLine, checks), databases);
     }
 
-    private static async Task<string> CheckToolAsync(string executable)
+    private static async Task CheckToolAsync(string executable)
     {
         var start = new ProcessStartInfo(executable)
         {
@@ -111,8 +107,6 @@ internal sealed partial class PostgreSqlBackupService
             throw new InvalidOperationException($"{Path.GetFileName(executable)} не запустилась (код {process.ExitCode}). {error}");
         if (!output.StartsWith($"{Path.GetFileNameWithoutExtension(executable)} (PostgreSQL) 18.", StringComparison.Ordinal))
             throw new InvalidOperationException($"Ожидается версия PostgreSQL 18. Найдена {output}.");
-
-        return output;
     }
 
     private static void CheckFolder(string folder)

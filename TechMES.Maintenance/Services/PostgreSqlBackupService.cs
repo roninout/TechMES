@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using Npgsql;
@@ -21,7 +22,10 @@ internal sealed partial class PostgreSqlBackupService
     private static string PlanPath => Path.Combine(Storage, "backup.json");
     public static string LastRunPath => Path.Combine(Storage, "last-run.log");
 
-    public sealed record Settings(bool Enabled, string Folder, string Time, string[] Databases, string? Binaries = null);
+    public enum ScheduleFrequency { Daily, Weekly, Monthly }
+
+    public sealed record Settings(bool Enabled, string Folder, string Time, string[] Databases, string? Binaries = null,
+        [property: JsonConverter(typeof(JsonStringEnumConverter<ScheduleFrequency>))] ScheduleFrequency Frequency = ScheduleFrequency.Daily);
     public sealed record Archive(string Name, DateTime LastWriteTime, double SizeMb);
 
     public static Settings? Load()
@@ -163,6 +167,7 @@ internal sealed partial class PostgreSqlBackupService
             settings.Enabled,
             Folder = folder,
             settings.Time,
+            Frequency = settings.Frequency.ToString(),
             settings.Databases,
             Binaries = binaries,
             Entries = settings.Databases.Select(name =>
