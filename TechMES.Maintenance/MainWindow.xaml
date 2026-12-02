@@ -68,7 +68,7 @@
                 <ui:NavigationViewItem Content="Host" TargetPageType="{x:Type views:HostSetupPage}"
                                        NavigationCacheMode="Required">
                     <ui:NavigationViewItem.Icon>
-                        <ui:ImageIcon>
+                        <ui:ImageIcon Width="16" Height="16">
                             <ui:ImageIcon.Source>
                                 <DrawingImage>
                                     <DrawingImage.Drawing>
