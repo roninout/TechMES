@@ -1,0 +1,173 @@
+<ui:FluentWindow x:Class="TechMES.Maintenance.Views.PostgreSqlSetupHelpWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="Настройка PostgreSQL"
+    Width="760" Height="680" MinWidth="540" MinHeight="440"
+    WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+    ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica">
+
+    <ui:FluentWindow.Resources>
+        <Style x:Key="HelpHeading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,10,0,5" />
+        </Style>
+        <Style x:Key="HelpStep" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="21" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+    </ui:FluentWindow.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Title="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}}" ShowMinimize="False" ShowMaximize="False" />
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="20,4,20,12">
+                <StackPanel x:Name="SetupHelp">
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Profile · задайте профили двух узлов" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="В примере .11 — предпочтительный Primary, .12 — резерв. Подставьте адреса своей пары. Откройте Maintenance от администратора. В Profile на обеих карточках укажите имя компьютера и IPv4, службу PostgreSQL, порт, каталоги bin и данных. Для узлов, где контроллером служит TechMES.Runtime.Service, выберите Runtime или Auto. Нажмите «Сохранить профили»." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. HA Wizard · подготовьте реплику и контроллеры" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Для новой пары откройте «0. Create First Standby». На Primary проверьте кластер, введите пароль в поле «Пароль techmes_repl» для новой роли и разрешите репликацию с IPv4 резерва. На Secondary проверьте локальные базы и связь с Primary, выполните Check и проверьте результат перед «Создать Standby (Apply)». Apply заменяет рабочий каталог данных на выбранном Secondary. Сделайте резервную копию нужных данных перед применением." />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="На этапе «1. Check Controllers» проверьте контроллеры обоих узлов. Для локального узла нажмите «Проверить контроллер». Для удалённого выберите «Экспортировать комплект проверки…», перенесите комплект на сервер, запустите команду из мастера в PowerShell от администратора и загрузите result.json для этого узла. Если нужна настройка Runtime или Agent, нажмите «Открыть подготовку контроллера»." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Сетевая связь и сертификаты · выполните A–D" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Для новой пары откройте блок «Сетевая связь и сертификаты» на этапе «1. Check Controllers». В блоке заполните адреса обоих узлов, адрес Maintenance, идентификатор кластера и порт mTLS. На шаге A экспортируйте подготовку и выполните комплект на каждом узле. Верните public.cer и проверьте показанный SHA-256. На шаге B примените взаимное доверие узлов. На шаге C подготовьте сертификат Maintenance. На шаге D установите доверие к Maintenance на обоих узлах." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="4. Проверьте WAL, Main DB и готовность к переключению" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="После появления streaming настройте Primary и Secondary в PostgreSQL Main DB у каждого Runtime. Для резервного подключения укажите адрес реплики и ту же базу. На этапе «2. Check Replication» укажите URL Runtime, например http://127.0.0.1:5101 при запуске Maintenance на том же ПК. Нажмите «Проверить пару». Сверьте роли, поток WAL, отставание, запись в Main DB и отсутствие активного плана." />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="На этапе «3. Check Switchover Readiness» нажмите «Проверить готовность». При необходимости воспользуйтесь подсказкой «Правила pg_hba.conf для репликации в обе стороны». Для планового переключения после успешной проверки обоих узлов откройте Switching." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="5. Включите аварийное переключение и автовозврат" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="На этапе «4. Automatic Failover» выберите верхнюю карточку .12 и включите аварийное автопереключение. Решение о повышении принимает текущий Standby. Для защиты в обратном направлении повторите проверку пары и примените политику на .11. Настройка меняется отдельно для каждого узла." />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="В разделе «Автоматический возврат» на том же этапе сначала выберите .11 в верхней карточке и в списке «Предпочтительный Primary». Снимите флажок автовозврата и примените. Подтвердите результат, затем снова нажмите «Проверить пару». Выберите верхнюю карточку .12, оставьте предпочтительным Primary .11, включите автовозврат и примените." />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Для удалённого узла используйте команду из нового комплекта. Для настройки аварийного переключения нужен -Mode Failover, для настройки возврата — -Mode Failback. Загрузите новый result.json с карточкой целевого узла. Проверьте, что отчёт подтверждает требуемую политику. При изменении политики перезапускается контроллер выбранного узла." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="6. Проверьте работу и восстановление" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="В согласованное окно при штатных ролях .11 Primary и .12 Standby остановите на .11 только PostgreSQL. Контроллеры обоих узлов должны оставаться доступны по mTLS. Во вкладке History проверьте Fence, Promote и Rejoin. Дождитесь восстановления .11 как Standby, затем отдельной операции возврата .12 → .11 и повторите «Проверить пару»." />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="При RebuildRequired или NeedsReview разберите причину в History или Switching. Продолжайте работу с сохранённым планом. Перед новым действием проверьте текущие роли, готовность WAL и статус старого Primary." />
+                </StackPanel>
+
+                <StackPanel x:Name="InitialStandbyHelp" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Проверьте профили и адреса" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Этот шаг нужен для создания первой реплики на новом узле PostgreSQL 18. Сверьте адреса Primary и Secondary с профилями и введите учётные данные администратора PostgreSQL. Подготовку выполняйте на соответствующем сервере." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Вкладка Primary · шаги A–C" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Кнопка A проверяет Primary и заполняет ID кластера. Для новой роли введите свой пароль в поле «Пароль techmes_repl» и нажмите B. Используйте латинские буквы, цифры и знаки ASCII. Для существующей роли используйте действующий пароль. Кнопка C добавляет правило репликации с IPv4 Secondary." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Вкладка Secondary · шаги A–C или экспорт" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Введите тот же пароль techmes_repl на Secondary. Кнопка A проверяет сервер и подключения к Primary. На шаге B подтвердите остановку службы и дождитесь Check: Ready. Сверьте ID и сохраните нужные данные Secondary. На шаге C подтвердите создание копии, затем проверьте, что реплика принимает WAL в режиме streaming." />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Если Maintenance установлен только на Primary, выберите D на вкладке Secondary. Перенесите весь комплект на Secondary и выполните команды Check и Apply по инструкции в отчёте. Кнопка E открывает папку комплекта и отчётов." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="4. Подключите резервную Main DB" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="После подтверждения streaming добавьте резервное подключение Main DB в Runtime сначала на Secondary, затем на Primary. Используйте то же имя базы и IPv4 реплики. Перезапускайте Runtime по одному и проверяйте доступность обеих БД. Продолжите с шага 1. Check Controllers." />
+                </StackPanel>
+
+                <StackPanel x:Name="ControllersHelp" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Выберите контроллер для каждого сервера" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Контроллер сообщает состояние PostgreSQL и выполняет операции переключения и возврата узла в пару. На сервере с Runtime используйте Runtime или Auto в профиле. Для отдельного сервера БД с PostgreSQL Agent используйте Standalone." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Проверьте оба узла по очереди" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Выберите карточку сервера сверху. На локальном узле нажмите «Проверить контроллер». Для удалённого узла экспортируйте комплект, перенесите всю папку на сервер и запустите команду из мастера в PowerShell от администратора. Вернитесь к выбранной карточке и загрузите result.json по пути из строки Result." />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Если контроллер требует настройки, нажмите «Открыть подготовку контроллера». Примените настройки Runtime или установите и настройте отдельный Agent по профилю. После подготовки повторите проверку и затем выберите второй узел." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Настройте сетевую связь новой пары · шаги A–D" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Укажите IPv4 обоих серверов, общий ID кластера, порт mTLS и IPv4 компьютера Maintenance. Экспортируйте A и запустите соответствующий комплект на каждом сервере. Выберите оба файла public.cer и введите отпечатки SHA-256 из вывода PowerShell соответствующего сервера." />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Экспортируйте B и примените комплекты на обоих узлах, чтобы настроить взаимное доверие. Запустите C на компьютере Maintenance для создания его клиентского сертификата. Экспортируйте D и примените комплекты на обоих серверах, чтобы они доверяли сертификату Maintenance." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="4. Проверьте результат" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Откройте шаг 2. Check Replication и нажмите «Проверить пару». Если проверка уже проходит для действующей пары, повторять настройку сертификатов не требуется." />
+                </StackPanel>
+
+                <StackPanel x:Name="ReplicationHelp" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Укажите адрес Runtime" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Проверка использует два настроенных контроллера и диагностику PostgreSQL Main DB в Runtime. Если Maintenance запущен на том же компьютере, что и нужный Runtime, используйте его локальный URL, например http://127.0.0.1:5101. Для удалённого Runtime подставьте доступный адрес и порт." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Нажмите «Проверить пару»" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="В отчёте проверьте, что показаны один Primary и один Standby, WAL идёт от Primary к Standby в режиме streaming, а запись в Main DB на Primary подтверждена. В строке WAL также видны слот и отставание применения в байтах." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Если проверка не прошла" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="При недоступности контроллеров вернитесь к шагу 1 и проверьте настройку mTLS. При ошибке Main DB сверьте URL и настройки подключения Runtime к обоим узлам. Если уже выполняется переключение, кнопка «Открыть план переключения» покажет его состояние во вкладке Switching." />
+                </StackPanel>
+
+                <StackPanel x:Name="SwitchoverReadinessHelp" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Проверьте доступ для репликации в обе стороны" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Для возврата прежнего Primary в пару как Standby каждый узел должен разрешать вход роли репликации с IPv4 соседа. На шаге показаны примеры правил pg_hba.conf для обеих сторон. Проверьте действующий файл на каждом сервере и добавьте правило, если подходящего ещё нет." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Нажмите «Проверить готовность»" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Мастер опрашивает оба контроллера по mTLS. В отчёте проверяются условия pg_rewind и вход по протоколу репликации. Для каждого узла отображается «Готов» или причина, которую нужно устранить." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Продолжите во вкладке Switching" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="После результата «Готов» для обоих узлов откройте Switching для планового переключения. Если роли изменились во время проверки, сначала повторите проверку пары на шаге 2." />
+                </StackPanel>
+
+                <StackPanel x:Name="AutomaticFailoverHelp" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Проверьте пару" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="На шаге 2 выполните «Проверить пару». Оба контроллера должны отвечать по mTLS. После каждого применения политики повторяйте проверку перед следующей настройкой." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Настройте аварийное автопереключение" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Решение о повышении принимает Standby. Для перехода .11 → .12 выберите карточку .12, включите флажок и примените настройку. Для защиты в обоих направлениях настройте по очереди оба узла." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Настройте автоматический возврат" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Выберите предпочтительный Primary в списке и в верхней карточке. Снимите флажок автовозврата и примените политику на этом узле. Подтвердите результат и снова проверьте пару. Затем выберите карточку второго узла, оставьте тот же предпочтительный Primary в списке и включите автовозврат." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="4. Примените комплект для удалённого узла" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Перенесите комплект на выбранный сервер и выполните команду из инструкции. Проверьте отчёт и загрузите result.json на шаге 1 с карточкой нужного узла. При применении настроек перезапускается служба контроллера." />
+                </StackPanel>
+
+                <StackPanel x:Name="ServiceHelp" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Выберите профиль сервера БД" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Сверьте в Profile имя Windows-службы и пути PostgreSQL. Выберите карточку нужного сервера. На локальном узле «Проверить локальную службу» показывает её состояние и управляет ли она процессом PostgreSQL." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Подготовьте службу при необходимости" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Если служба не управляет указанным экземпляром, используйте AdoptService. Перед применением мастер запросит подтверждение. Подготовка может перезапустить PostgreSQL и прервать подключения." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Проверьте удалённый узел через скрипт" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Экспортируйте скрипт для выбранного профиля и запустите его на целевом сервере от администратора. Для проверки запустите скрипт с параметром -Mode Check. Загрузите result.json с карточкой того же узла и проверьте дату, состояние службы и путь к журналу." />
+                </StackPanel>
+
+                <StackPanel x:Name="ControllerPreparationHelp" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Выберите узел и проверьте контроллер" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Выберите карточку сервера. Для локального узла запустите проверку на месте. Для удалённого экспортируйте комплект, перенесите всю папку на сервер и запустите указанную команду от администратора. Загрузите result.json для того же узла." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Настройте Runtime или Agent" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Если контроллер требует подготовки, примените настройки для выбранного профиля. Для отдельного Agent укажите каталог установки и выберите готовый пакет или соберите его из исходников. Для удалённого узла выполните комплект подготовки либо установки на сервере." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Проверьте результат" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Загрузите отчёт, если использовали комплект. Проверьте состояние контроллера, его службы и путь к журналу. Повторите проверку для второго узла. Сетевую связь новой пары настройте в HA Wizard на шаге 1." />
+                </StackPanel>
+
+                <StackPanel x:Name="SwitchingHelp" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Сверьте роли и готовность пары" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Перед плановым переключением выполните проверки шагов 2 и 3 мастера. Здесь обновите состояние и сверяйте фактические роли узлов. Направление нового плана определяется текущими Primary и Standby." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Подтвердите направление" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Кнопка переключения открывает подтверждение с адресами узлов. После подтверждения следите за этапами Fence, Promote и Rejoin в карточке «Ход текущего запуска»." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Продолжите незавершённую операцию при необходимости" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="При наличии незавершённого плана используйте «Продолжить текущую операцию», когда кнопка доступна. Если продолжение заблокировано, проверьте причину и журнал соответствующего этапа в History." />
+                </StackPanel>
+
+                <StackPanel x:Name="HistoryHelp" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="1. Найдите нужный план" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Обновите историю и выберите операцию по дате и направлению. В таблице видны общее состояние и этапы остановки прежнего Primary, повышения Standby и восстановления пары." />
+
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Откройте подробности этапов" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Карточка под таблицей показывает идентификаторы плана и операций, сообщения об ошибках и пути к журналам на серверах. При незавершённом плане дальнейшие действия доступны на вкладке Switching." />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+
+        <ui:Button Grid.Row="2" Content="Закрыть" IsCancel="True"
+                   HorizontalAlignment="Right" Margin="20,8,20,16" />
+    </Grid>
+</ui:FluentWindow>

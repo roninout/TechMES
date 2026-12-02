@@ -7,7 +7,7 @@ namespace TechMES.Maintenance.Services;
 
 /// <summary>
 /// Загружает настройки обслуживающего приложения.
-/// Файл хранится рядом с проектом Maintenance, чтобы его можно было редактировать как часть solution.
+/// Локальный профиль разработки хранится рядом с шаблоном настроек.
 /// </summary>
 public sealed class MaintenanceConfigurationStore(DirectoryInfo repositoryRoot)
 {
@@ -24,10 +24,13 @@ public sealed class MaintenanceConfigurationStore(DirectoryInfo repositoryRoot)
     };
 
     /// <summary>
-    /// Полный путь к maintenance.settings.json в исходниках.
+    /// Возвращает путь профиля для компьютера разработки или сервера.
+    /// Серверный профиль сохраняется независимо от обновлений Maintenance.
     /// </summary>
     public string ConfigurationPath =>
-        Path.Combine(repositoryRoot.FullName, "TechMES.Maintenance", "maintenance.settings.json");
+        File.Exists(Path.Combine(repositoryRoot.FullName, "TechMES.sln"))
+            ? Path.Combine(repositoryRoot.FullName, "TechMES.Maintenance", "maintenance.settings.local.json")
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "TechMES", "Maintenance", "maintenance.settings.json");
 
     /// <summary>
     /// Читает конфигурацию Maintenance.
@@ -35,12 +38,16 @@ public sealed class MaintenanceConfigurationStore(DirectoryInfo repositoryRoot)
     /// </summary>
     public MaintenanceConfiguration Load()
     {
-        if (!File.Exists(ConfigurationPath))
+        var path = ConfigurationPath;
+        if (!File.Exists(path) && File.Exists(Path.Combine(repositoryRoot.FullName, "TechMES.sln")))
+            path = Path.Combine(repositoryRoot.FullName, "TechMES.Maintenance", "maintenance.settings.json");
+
+        if (!File.Exists(path))
             return MaintenanceConfiguration.CreateDefault();
 
         try
         {
-            var json = File.ReadAllText(ConfigurationPath);
+            var json = File.ReadAllText(path);
             return JsonSerializer.Deserialize<MaintenanceConfiguration>(json, _jsonOptions)
                 ?? MaintenanceConfiguration.CreateDefault();
         }
@@ -51,12 +58,13 @@ public sealed class MaintenanceConfigurationStore(DirectoryInfo repositoryRoot)
     }
 
     /// <summary>
-    /// Сохраняет конфигурацию Maintenance.
-    /// На первом этапе UI ее только читает, но метод оставлен для будущей страницы редактирования.
+    /// Сохраняет профиль и создаёт его каталог при первом запуске.
     /// </summary>
     public void Save(MaintenanceConfiguration configuration)
     {
         var json = JsonSerializer.Serialize(configuration, _jsonOptions);
+        Directory.CreateDirectory(Path.GetDirectoryName(ConfigurationPath)!);
         File.WriteAllText(ConfigurationPath, json);
+
     }
 }

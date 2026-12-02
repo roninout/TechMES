@@ -1,0 +1,36 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<Nullable>enable</Nullable>
+		<IsPackable>false</IsPackable>
+		<IsTestProject>true</IsTestProject>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+		<PackageReference Include="xunit" Version="2.9.3" />
+		<PackageReference Include="xunit.runner.visualstudio" Version="3.1.4">
+			<PrivateAssets>all</PrivateAssets>
+		</PackageReference>
+
+		<Using Include="Xunit" />
+
+		<!-- Проверяем подготовку правила без запуска WPF и изменения Firewall. -->
+		<Compile Include="..\TechMES.Maintenance\Services\RuntimeFirewallRule.cs" Link="RuntimeFirewallRule.cs" />
+		<Compile Include="..\TechMES.Maintenance\Models\ServerOptions.cs" Link="ServerOptions.cs" />
+        <ProjectReference Include="..\TechMES.Contracts\TechMES.Contracts.csproj" />
+        <Compile Include="..\TechMES.Maintenance\Services\HostSetupScripts.cs" Link="HostSetupScripts.cs" />
+        <Compile Include="..\TechMES.Maintenance\ViewModels\HostSetupViewModel.cs" Link="HostSetupViewModel.cs" />
+        <Compile Include="..\TechMES.Maintenance\ViewModels\ObservableObject.cs" Link="ObservableObject.cs" />
+		<Compile Include="..\TechMES.Maintenance\Services\WebCertificateTrust.cs" Link="WebCertificateTrust.cs" />
+		<Compile Include="..\TechMES.Maintenance\Models\PostgreSqlSetupProfile.cs" Link="PostgreSqlSetupProfile.cs" />
+		<Compile Include="..\TechMES.Maintenance\Services\PostgreSqlSetupService.cs" Link="PostgreSqlSetupService.cs" />
+		<Compile Include="..\TechMES.Maintenance\Services\PostgreSqlHostSetupService.cs" Link="PostgreSqlHostSetupService.cs" />
+		<Compile Include="..\TechMES.Maintenance\Services\PostgreSqlWizardDiagnostics.cs" Link="PostgreSqlWizardDiagnostics.cs" />
+		<Compile Include="..\TechMES.Maintenance\Services\PostgreSqlNetworkSetupService.cs" Link="PostgreSqlNetworkSetupService.cs" />
+		<Compile Include="..\TechMES.Maintenance\Services\PostgreSqlInitialStandbyService.cs" Link="PostgreSqlInitialStandbyService.cs" />
+		<Content Include="..\scripts\deploy\Setup-TechMESPostgreSqlInitialStandby.ps1;..\scripts\deploy\Switch-PostgreSQL18.ps1;..\scripts\deploy\Set-PostgreSQL18ServiceControl.ps1" Link="Tools\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+		<Content Include="..\scripts\deploy\Setup-TechMESPostgreSqlNetworkBundle.ps1;..\scripts\deploy\Configure-TechMESPostgreSqlNetwork.ps1;..\scripts\deploy\Configure-TechMESPostgreSqlMaintenance.ps1;..\scripts\deploy\Invoke-TechMESPostgreSqlCommand.ps1" Link="Tools\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+	</ItemGroup>
+</Project>

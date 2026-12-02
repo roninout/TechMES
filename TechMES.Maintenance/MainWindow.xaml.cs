@@ -1,4 +1,4 @@
-using Microsoft.Win32;
+﻿using Microsoft.Win32;
 using System.Collections;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -1735,6 +1735,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
     /// </summary>
     private void InitializeServiceRows()
     {
+        HostServiceDefinition.Ensure(_configuration);
         ServiceStatuses.Clear();
 
         foreach (var service in _configuration.Services)
@@ -1818,6 +1819,22 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
             LoadSettingsFile(SelectedSettingsFile);
     }
 
+    /// <summary>Открывает исходный JSON в репозитории и рабочий JSON соответствующей службы на сервере.</summary>
+    private string GetRawAppsettingsPath(SettingsFileDefinition definition)
+    {
+        var relativePath = definition.RelativePath.Replace('/', '\\');
+        if (File.Exists(Path.Combine(_repositoryRoot.FullName, "TechMES.sln")))
+            return GetSourceAppsettingsPath(relativePath);
+
+        return relativePath.ToUpperInvariant() switch
+        {
+            @"TECHMES.RUNTIME.SERVICE\APPSETTINGS.JSON" => GetPreferredAppsettingsPath("runtime", relativePath, "Runtime.Service"),
+            @"TECHMES.CALC.SERVICE\APPSETTINGS.JSON" => GetPreferredAppsettingsPath("calc", relativePath, "Calc.Service"),
+            @"TECHMES.WEB\APPSETTINGS.JSON" => GetPreferredAppsettingsPath("web", relativePath, "Web"),
+            _ => GetSourceAppsettingsPath(relativePath)
+        };
+    }
+
     /// <summary>
     /// Загружает typed-представление Runtime, Calc.Service и WEB appsettings.
     /// Если сервис опубликован, читается рабочий published appsettings.
@@ -1826,9 +1843,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
     {
         try
         {
-            var runtime = ReadJsonObject(GetPreferredAppsettingsPath("runtime", @"TechMES.Runtime.Service\appsettings.json", "Runtime.Service"));
-            var calc = ReadJsonObject(GetPreferredAppsettingsPath("calc", @"TechMES.Calc.Service\appsettings.json", "Calc.Service"));
-            var web = ReadJsonObject(GetPreferredAppsettingsPath("web", @"TechMES.Web\appsettings.json", "Web"));
+            var runtimePath = GetPreferredAppsettingsPath("runtime", @"TechMES.Runtime.Service\appsettings.json", "Runtime.Service");
+            var runtime = ReadJsonObject(runtimePath);
+
+            var calcPath = GetPreferredAppsettingsPath("calc", @"TechMES.Calc.Service\appsettings.json", "Calc.Service");
+            var webPath = GetPreferredAppsettingsPath("web", @"TechMES.Web\appsettings.json", "Web");
+
+            // Отсутствие необязательных Calc/Web не мешает настройке установленного Runtime.
+            var calc = File.Exists(calcPath) ? ReadJsonObject(calcPath) : new JsonObject();
+            var web = File.Exists(webPath) ? ReadJsonObject(webPath) : new JsonObject();
+
+            TypedAppSettings.Redundancy.Load(runtime, runtimePath);
 
             TypedAppSettings.RuntimeUrls = GetString(runtime, "Urls");
             TypedAppSettings.RuntimeDeviceName = GetString(runtime, "Runtime", "DeviceName");
@@ -1856,9 +1881,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
             // Main DB получает отдельную резервную строку.
             TypedAppSettings.RuntimeDatabaseConnectionString = GetString(runtime, "Database", "ConnectionString");
             TypedAppSettings.RuntimeDatabaseConnectionStringSecondary = GetString(runtime, "Database", "ConnectionStringSecondary");
-
-            // Event DB сохраняет собственную независимую настройку.
-            TypedAppSettings.RuntimeEventDatabaseConnectionString = GetString(runtime, "EventDatabase", "ConnectionString");
+            LoadPostgreSqlModuleDatabases(runtime);
 
             TypedAppSettings.RuntimeAlarmOdbcConnectionString = GetString(runtime, "CtApi", "AlarmOdbcConnectionString");
             TypedAppSettings.RuntimeAlarmOdbcConnectionStringSecondary = GetString(runtime, "CtApi", "AlarmOdbcConnectionStringSecondary");
@@ -1899,6 +1922,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
 
             TypedAppSettings.WebUrls = GetString(web, "Urls");
             TypedAppSettings.WebRuntimeBaseUrl = GetString(web, "RuntimeService", "BaseUrl");
+            TypedAppSettings.WebRuntimeSecondaryBaseUrl = GetString(web, "RuntimeService", "SecondaryBaseUrl");
             TypedAppSettings.WebRuntimeTimeoutSeconds = GetInt(web, 30, "RuntimeService", "TimeoutSeconds");
             TypedAppSettings.WebMessagesHubPath = GetString(web, "RuntimeService", "MessagesHubPath");
             TypedAppSettings.WebDeviceName = GetString(web, "App", "DeviceName");
@@ -1932,6 +1956,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
     /// </summary>
     private void SaveTypedRuntimeWebAppSettings()
     {
+        TypedAppSettings.Redundancy.Validate();
+
         if (TypedAppSettings.RuntimeAlarmOdbcRequestTimeoutSeconds <= 0)
             throw new InvalidOperationException("ODBC Max request timeout must be greater than zero.");
 
@@ -2025,6 +2051,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
     /// </summary>
     private void ApplyRuntimeTypedSettings(JsonObject root)
     {
+        TypedAppSettings.Redundancy.Apply(root);
+
         SetValue(root, TypedAppSettings.RuntimeUrls, "Urls");
         SetValue(root, TypedAppSettings.RuntimeDeviceName, "Runtime", "DeviceName");
         SetValue(root, TypedAppSettings.RuntimeUserName, "Runtime", "UserName");
@@ -2050,7 +2078,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
 
         SetValue(root, TypedAppSettings.RuntimeDatabaseConnectionString, "Database", "ConnectionString");
         SetValue(root, TypedAppSettings.RuntimeDatabaseConnectionStringSecondary, "Database", "ConnectionStringSecondary");
-        SetValue(root, TypedAppSettings.RuntimeEventDatabaseConnectionString, "EventDatabase", "ConnectionString");
+        ApplyPostgreSqlModuleDatabases(root);
 
         SetValue(root, TypedAppSettings.RuntimeAlarmOdbcConnectionString, "CtApi", "AlarmOdbcConnectionString");
         SetValue(root, TypedAppSettings.RuntimeAlarmOdbcConnectionStringSecondary, "CtApi", "AlarmOdbcConnectionStringSecondary");
@@ -2113,13 +2141,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
     }
 
     /// <summary>
-    /// Переносит typed WEB-поля в JSON-объект appsettings.
-    /// Kestrel Certificate не трогаем здесь: им управляют Server-tab кнопки Prepare server / Apply HTTPS.
+    /// Сохраняет настройки WEB, включая оба адреса Runtime.
+    /// Сертификатом Kestrel управляют существующие действия Server.
     /// </summary>
     private void ApplyWebTypedSettings(JsonObject root)
     {
         SetValue(root, TypedAppSettings.WebUrls, "Urls");
         SetValue(root, TypedAppSettings.WebRuntimeBaseUrl, "RuntimeService", "BaseUrl");
+        SetValue(root, TypedAppSettings.WebRuntimeSecondaryBaseUrl, "RuntimeService", "SecondaryBaseUrl");
         SetValue(root, TypedAppSettings.WebRuntimeTimeoutSeconds, "RuntimeService", "TimeoutSeconds");
         SetValue(root, TypedAppSettings.WebMessagesHubPath, "RuntimeService", "MessagesHubPath");
         SetValue(root, TypedAppSettings.WebDeviceName, "App", "DeviceName");
@@ -2151,12 +2180,17 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
     }
 
     /// <summary>
-    /// Возвращает рабочий appsettings: published-файл, если сервис уже опубликован, иначе исходный файл проекта.
-    /// Так Settings меняет один понятный файл и не расходится между source и publish root.
+    /// Сначала использует ImagePath установленной службы, затем PublishRoot и исходный проект.
+    /// Так Settings меняет рабочий файл также при разных дисках C: и D: на серверах.
     /// </summary>
     private string GetPreferredAppsettingsPath(string serviceKey, string sourceRelativePath, string fallbackPublishFolderName)
     {
         var service = GetServiceDefinition(serviceKey);
+        var installedPath = service is null ? null : GetInstalledAppsettingsPath(service.ServiceName);
+
+        if (installedPath is not null)
+            return installedPath;
+
         var publishFolderName = string.IsNullOrWhiteSpace(service?.PublishFolderName)
             ? fallbackPublishFolderName
             : service.PublishFolderName!;
@@ -2166,9 +2200,16 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
             publishFolderName,
             "appsettings.json");
 
-        return File.Exists(publishedPath)
-            ? publishedPath
-            : GetSourceAppsettingsPath(sourceRelativePath);
+        if (File.Exists(publishedPath))
+            return publishedPath;
+        if (File.Exists(Path.Combine(_repositoryRoot.FullName, "TechMES.sln")))
+            return GetSourceAppsettingsPath(sourceRelativePath);
+
+        // В серверном пакете папки служб находятся рядом с Maintenance.
+        var maintenance = new DirectoryInfo(AppContext.BaseDirectory);
+        return maintenance.Name.Equals("Maintenance", StringComparison.OrdinalIgnoreCase) && maintenance.Parent is { } installRoot
+            ? Path.Combine(installRoot.FullName, publishFolderName, "appsettings.json")
+            : publishedPath;
     }
 
     /// <summary>
@@ -2292,6 +2333,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
         await AddPostgresTcpCheckAsync("Event PostgreSQL", TypedAppSettings.RuntimeEventDatabaseConnectionString);
         await AddPostgresAuthCheckAsync("Main PostgreSQL", TypedAppSettings.RuntimeDatabaseConnectionString);
         await AddPostgresAuthCheckAsync("Event PostgreSQL", TypedAppSettings.RuntimeEventDatabaseConnectionString);
+        await AddPostgresTcpCheckAsync("Recipes PostgreSQL", TypedAppSettings.RuntimeRecipeDatabaseConnectionString);
+        await AddPostgresAuthCheckAsync("Recipes PostgreSQL", TypedAppSettings.RuntimeRecipeDatabaseConnectionString);
 
         AddCtApiConfigurationChecks();
 
@@ -2671,7 +2714,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
             "Event DB",
             "Connection string",
             eventDbConfigured ? "OK" : "Error",
-            eventDbConfigured ? eventDbEndpoint : "Runtime EventDatabase:ConnectionString is empty.");
+            eventDbConfigured ? eventDbEndpoint : "Main DB connection or EventDatabase:Database is empty.");
 
         AddDiagnosticsRow(
             OperatorActionDiagnostics,
@@ -2680,7 +2723,7 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
             eventDbConfigured ? "OK" : "Error",
             eventDbConfigured
                 ? "Runtime exposes /api/event-log/operator-actions and reads existing EventPicker/PostgreSQL tables."
-                : "Operation actions cannot be loaded without Event DB connection string.");
+                : "Operation actions require Main DB connection settings and EventDatabase:Database.");
 
         AddDiagnosticsRow(
             OperatorActionDiagnostics,
@@ -3579,6 +3622,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
     /// </summary>
     private async void OnPrepareServerClick(object sender, RoutedEventArgs e)
     {
+        // Подготовка со сборкой требует исходников и SDK.
+        if (!await CheckSourceDeploymentAsync())
+            return;
+
         AppendServerLog("Prepare server started.");
         AppendDeploymentLog("Prepare server requested from Server tab.");
 
@@ -3607,8 +3654,12 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
 
     private async void OnPrepareNewServerClick(object sender, RoutedEventArgs e)
     {
+        // Подготовка со сборкой требует исходников и SDK.
+        if (!await CheckSourceDeploymentAsync())
+            return;
+
         AppendServerLog("Prepare new server started.");
-        AppendDeploymentLog("Prepare new server started from Deploy tab.");
+        AppendDeploymentLog("Prepare new server started from Local Deploy tab.");
 
         try
         {
@@ -3859,8 +3910,14 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
         OnSaveTypedRuntimeWebAppSettingsClick(sender, e);
     }
 
+    /// <summary>
+    /// Проверяет исходники и SDK перед публикацией всех компонентов.
+    /// </summary>
     private async void OnPublishAllClick(object sender, RoutedEventArgs e)
     {
+        if (!await CheckSourceDeploymentAsync())
+            return;
+
         foreach (var service in DeploymentServices)
             await PublishDeploymentServiceAsync(service);
     }
@@ -3894,36 +3951,18 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
     }
 
     /// <summary>
-    /// Общий deploy-сценарий для всех сервисов: остановить, опубликовать, установить/обновить и запустить.
-    /// Метод используется вкладкой Deploy и полной подготовкой сервера, чтобы не дублировать порядок операций.
+    /// Собирает все проекты и обновляет локальные службы с сохранением настроек и откатом.
     /// </summary>
-    private async Task DeployAllServicesAsync()
-    {
-        AppendDeploymentLog("Deploy all started.");
-
-        foreach (var service in DeploymentServices)
-        {
-            await StopDeploymentServiceAsync(service);
-
-            var published = await PublishDeploymentServiceAsync(service);
-            if (!published)
-                continue;
-
-            var installed = await InstallDeploymentServiceAsync(service);
-            if (!installed)
-                continue;
-
-            await StartDeploymentServiceAsync(service);
-        }
-
-        AppendDeploymentLog("Deploy all finished.");
-    }
+    private Task DeployAllServicesAsync() => DeployAllFromSourceAsync();
 
     /// <summary>
-    /// Публикует сервис из строки DataGrid.
+    /// Проверяет окружение и публикует выбранный компонент.
     /// </summary>
     private async void OnPublishDeployServiceClick(object sender, RoutedEventArgs e)
     {
+        if (!await CheckSourceDeploymentAsync())
+            return;
+
         if (TryGetDeploymentServiceFromButton(sender, out var service))
             await PublishDeploymentServiceAsync(service);
     }
@@ -4128,8 +4167,8 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
     /// </summary>
     private void OnSettingsFileSelected(object sender, SelectionChangedEventArgs e)
     {
-        if (SelectedSettingsFile is not null && string.IsNullOrEmpty(SelectedSettingsFile.Content))
-            LoadSettingsFile(SelectedSettingsFile);
+        if (SelectedSettingsFile is { IsDirty: false } settingsFile)
+            LoadSettingsFile(settingsFile);
     }
 
     /// <summary>
@@ -4151,7 +4190,11 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
 
         try
         {
-            _settingsFileService.SaveWithoutBackup(SelectedSettingsFile.FullPath, SelectedSettingsFile.Content);
+            var currentPath = GetRawAppsettingsPath(SelectedSettingsFile.Definition);
+            if (!string.Equals(currentPath, SelectedSettingsFile.FullPath, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException($"Путь рабочего файла изменился на {currentPath}. Перезагрузите файл перед сохранением.");
+
+            _settingsFileService.SaveWithoutBackup(currentPath, SelectedSettingsFile.Content);
             SelectedSettingsFile.IsDirty = false;
             SelectedSettingsFile.Status = "Saved.";
             AppendDiagnostics($"{SelectedSettingsFile.DisplayName}: saved.");
@@ -4170,9 +4213,10 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
     {
         try
         {
-            var content = _settingsFileService.Load(settingsFile.FullPath);
-            settingsFile.SetCleanContent(content);
-            settingsFile.Status = File.Exists(settingsFile.FullPath) ? $"Loaded: {DateTime.Now:HH:mm:ss}" : "File not found.";
+            var fullPath = GetRawAppsettingsPath(settingsFile.Definition);
+            var content = _settingsFileService.Load(fullPath);
+            settingsFile.SetLoadedFile(fullPath, content);
+            settingsFile.Status = File.Exists(fullPath) ? $"Loaded: {DateTime.Now:HH:mm:ss}" : "File not found.";
         }
         catch (Exception ex)
         {
@@ -4561,18 +4605,26 @@ public partial class MainWindow : Wpf.Ui.Controls.FluentWindow, System.Component
     }
 
     /// <summary>
-    /// Открывает папку TechMES.Maintenance в проводнике.
+    /// Открывает фактический каталог профиля Maintenance.
+    /// При первом запуске создаёт каталог и сохраняет текущий профиль.
     /// </summary>
     private void OnOpenMaintenanceFolderClick(object sender, RoutedEventArgs e)
     {
-        var folder = Path.Combine(_repositoryRoot.FullName, "TechMES.Maintenance");
-
-        if (Directory.Exists(folder))
+        try
         {
-            Process.Start(new ProcessStartInfo("explorer.exe", folder)
-            {
-                UseShellExecute = true
-            });
+            var folder = Path.GetDirectoryName(_configurationStore.ConfigurationPath)!;
+            Directory.CreateDirectory(folder);
+
+            if (!File.Exists(_configurationStore.ConfigurationPath))
+                _configurationStore.Save(_configuration);
+
+            Process.Start(new ProcessStartInfo(folder) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            AppendDiagnostics($"Settings folder failed: {ex.Message}");
+
+            MessageBox.Show(this, ex.Message, "Не удалось открыть папку настроек", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

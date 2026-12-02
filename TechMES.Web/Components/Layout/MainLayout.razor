@@ -7,7 +7,7 @@
 @inject CurrentUserRoles UserRoles
 @inject Microsoft.Extensions.Configuration.IConfiguration Configuration
 
-<RadzenLayout>
+<RadzenLayout Style="grid-template-rows: auto minmax(0, 1fr) auto;">
     <RadzenHeader class="app-header">
         <div class="app-header-bar">
             <div class="app-brand">
@@ -70,17 +70,14 @@
         </div>
     </RadzenBody>
 
-    @* При скрытии Footer компонент удаляется целиком, а не маскируется через visibility:
-       это освобождает место для основной рабочей области. *@
+    @* Footer содержит только диагностику серверов. При скрытии компонент удаляется и останавливает свой опрос состояния. *@
     @if (_isFooterVisible)
     {
-        <RadzenFooter class="app-footer">
+        <RadzenFooter class="app-footer" Style="padding: 0;">
             <div class="app-footer-bar">
-                <EquipmentFooterCountsBlock />
-
-                <div class="footer-spacer"></div>
-
-                <RuntimeStatusBlock />
+                <div class="footer-runtime">
+                    <RuntimeStatusBlock />
+                </div>
             </div>
         </RadzenFooter>
     }

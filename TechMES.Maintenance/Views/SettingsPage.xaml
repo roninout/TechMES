@@ -1,4 +1,4 @@
-<views:MaintenancePageControl x:Class="TechMES.Maintenance.Views.SettingsPage"
+﻿<views:MaintenancePageControl x:Class="TechMES.Maintenance.Views.SettingsPage"
                               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                               xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -14,10 +14,6 @@
         <Style x:Key="SettingsTextBox"
                TargetType="{x:Type ui:TextBox}"
                BasedOn="{StaticResource {x:Type ui:TextBox}}" />
-        <Style x:Key="SettingsHintText" TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
-            <Setter Property="Margin" Value="0,3,0,0" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
         <Style TargetType="ScrollViewer">
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="VerticalAlignment" Value="Stretch" />
@@ -35,6 +31,7 @@
                     VerticalAlignment="Stretch"
                     HorizontalContentAlignment="Stretch"
                     VerticalContentAlignment="Stretch">
+
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
@@ -51,24 +48,45 @@
                                         <ColumnDefinition Width="240" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Repository path" Style="{StaticResource SettingsFieldLabel}" />
+
+                                    <TextBlock Text="Repository path"
+                                               Style="{StaticResource SettingsFieldLabel}" />
+
                                     <StackPanel Grid.Column="1">
-                                        <ui:TextBox Text="{Binding RepositoryRootPath, Mode=OneWay}" IsReadOnly="True" Style="{StaticResource SettingsTextBox}" />
-                                        <TextBlock Text="Корень рабочей папки, из которой Maintenance берет проекты, appsettings, логи и backup-операции." Style="{StaticResource SettingsHintText}" />
+                                        <ui:TextBox Text="{Binding RepositoryRootPath, Mode=OneWay}"
+                                                    IsReadOnly="True"
+                                                    Style="{StaticResource SettingsTextBox}" />
+
+                                        <ui:Button Content="Choose repository..."
+                                                   Click="OnChooseRepositoryClick"
+                                                   HorizontalAlignment="Left"
+                                                   Margin="0,6,0,0" />
+
+                                        <TextBlock Text="На компьютере разработки выберите TechMES.sln и перезапустите Maintenance. На сервере без исходников путь не требуется для обновления из пакета."
+                                                   Style="{StaticResource SettingsHintText}" />
                                     </StackPanel>
                                 </Grid>
+
                                 <Grid Margin="0,8,0,0">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="240" />
-                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Settings folder" Style="{StaticResource SettingsFieldLabel}" />
+
+                                    <TextBlock Text="Settings folder"
+                                               Style="{StaticResource SettingsFieldLabel}" />
+
                                     <StackPanel Grid.Column="1">
                                         <ui:Button Content="Open settings folder"
-                                                MinWidth="160"
-                                                HorizontalAlignment="Left"
-                                                Click="OnOpenMaintenanceFolderClick" />
-                                        <TextBlock Text="Открывает папку TechMES.Maintenance с maintenance.settings.json и служебными файлами Maintenance." Style="{StaticResource SettingsHintText}" />
+                                                   MinWidth="160"
+                                                   HorizontalAlignment="Left"
+                                                   Click="OnOpenMaintenanceFolderClick" />
+
+                                        <TextBlock Text="{Binding MaintenanceSettingsPath}"
+                                                   Style="{StaticResource SettingsHintText}" />
+
+                                        <TextBlock Text="Открывает фактическую папку профиля. На сервере без исходников — ProgramData/TechMES/Maintenance."
+                                                   Style="{StaticResource SettingsHintText}" />
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
@@ -127,7 +145,7 @@
                                     <TextBlock Text="Auto start services" Style="{StaticResource SettingsFieldLabel}" />
                                     <StackPanel Grid.Column="1">
                                         <ui:ToggleSwitch IsChecked="{Binding DeploymentAutoStart}" OnContent="Enabled" OffContent="Disabled" VerticalAlignment="Center" />
-                                        <TextBlock Text="Автоматически запускает службы после установки или обновления." Style="{StaticResource SettingsHintText}" />
+                                        <TextBlock Text="При установке службы задаёт отложенный автоматический запуск после загрузки Windows. При выключении — ручной запуск." Style="{StaticResource SettingsHintText}" />
                                     </StackPanel>
                                 </Grid>
                                 <Grid Margin="0,8,0,0">
@@ -249,20 +267,36 @@
                                         <TextBlock Text="Создает или обновляет входящее правило Windows Firewall для HTTPS-порта WEB." Style="{StaticResource SettingsHintText}" />
                                     </StackPanel>
                                 </Grid>
-                                <Grid Margin="0,8,0,0">
+
+                                <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="240" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Firewall console" Style="{StaticResource SettingsFieldLabel}" />
+
+                                    <TextBlock Text="Runtime WEB addresses" Style="{StaticResource SettingsFieldLabel}" />
+
                                     <StackPanel Grid.Column="1">
-                                        <ui:Button Content="Open firewall console"
-                                                Width="160"
-                                                HorizontalAlignment="Left"
-                                                Click="OnOpenFirewallAdvancedClick" />
-                                        <TextBlock Text="Открывает Windows Defender Firewall with Advanced Security для ручной проверки правил." Style="{StaticResource SettingsHintText}" />
+                                        <ui:TextBox Text="{Binding ServerRuntimeFirewallRemoteAddresses, UpdateSourceTrigger=PropertyChanged}" Width="360" HorizontalAlignment="Left" Style="{StaticResource SettingsTextBox}" />
+                                        <TextBlock Text="IP-адреса компьютеров с WEB через запятую. Только этим адресам разрешается подключение к Runtime API." Style="{StaticResource SettingsHintText}" />
                                     </StackPanel>
                                 </Grid>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="240" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Text="Runtime API firewall" Style="{StaticResource SettingsFieldLabel}" />
+
+                                    <StackPanel Grid.Column="1">
+                                        <ui:Button Content="Open Runtime firewall" Width="190" HorizontalAlignment="Left" Appearance="Primary" Click="OnOpenRuntimeFirewallClick" />
+                                        <TextBlock Text="Создаёт или обновляет постоянное правило. TCP-порт берётся из Runtime URLs; после изменения URL сначала сохраните настройки." Style="{StaticResource SettingsHintText}" />
+                                        <TextBlock Text="{Binding ServerRuntimeFirewallStatus}" Style="{StaticResource SettingsHintText}" />
+                                    </StackPanel>
+                                </Grid>
+
                             </StackPanel>
                         </views:MaintenanceSection>
                         <views:MaintenanceSection Header="Runtime and WEB endpoints" Margin="0,0,0,12">
@@ -311,17 +345,35 @@
                                         <TextBlock Text="Значение ASPNETCORE_URLS для TechMES WEB; здесь должны быть HTTP и HTTPS listener-ы." Style="{StaticResource SettingsHintText}" />
                                     </StackPanel>
                                 </Grid>
+                                
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="240" />
                                         <ColumnDefinition Width="Auto" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Text="Runtime base URL" Style="{StaticResource SettingsFieldLabel}" />
+
+                                    <TextBlock Text="Runtime primary URL" Style="{StaticResource SettingsFieldLabel}" />
+
                                     <StackPanel Grid.Column="1">
                                         <ui:TextBox Text="{Binding TypedAppSettings.WebRuntimeBaseUrl, UpdateSourceTrigger=PropertyChanged}" Width="360" HorizontalAlignment="Left" Style="{StaticResource SettingsTextBox}" />
                                         <TextBlock Text="Базовый URL, по которому WEB обращается к HTTP API Runtime Service." Style="{StaticResource SettingsHintText}" />
                                     </StackPanel>
                                 </Grid>
+
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="240" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <TextBlock Text="Runtime secondary URL" Style="{StaticResource SettingsFieldLabel}" />
+
+                                    <StackPanel Grid.Column="1">
+                                        <ui:TextBox Text="{Binding TypedAppSettings.WebRuntimeSecondaryBaseUrl, UpdateSourceTrigger=PropertyChanged}" Width="360" HorizontalAlignment="Left" Style="{StaticResource SettingsTextBox}" />
+                                        <TextBlock Text="Второй HTTP API Runtime. WEB выбирает Active; пустое поле оставляет один адрес." Style="{StaticResource SettingsHintText}" />
+                                    </StackPanel>
+                                </Grid>
+                                
                                 <Grid Margin="0,0,0,10">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="240" />
@@ -1158,6 +1210,16 @@
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:SymbolIcon Symbol="Server24" Width="20" Height="20" Margin="0,0,8,0" />
+                        <TextBlock Text="Redundancy" />
+                    </StackPanel>
+                </TabItem.Header>
+                <views:RedundancySettingsControl DataContext="{Binding TypedAppSettings.Redundancy}" />
+            </TabItem>
+
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                         <ui:SymbolIcon Symbol="Database24" Width="20" Height="20" Margin="0,0,8,0" />
                         <TextBlock Text="Data base" />
                     </StackPanel>
@@ -1192,6 +1254,28 @@
                                     <StackPanel Grid.Column="1">
                                         <ui:TextBox Text="{Binding TypedAppSettings.RuntimeDatabaseConnectionStringSecondary, UpdateSourceTrigger=PropertyChanged}" Width="682" Style="{StaticResource SettingsTextBox}" />
                                         <TextBlock Text="Пустая строка отключает резерв. Проверка использует существующий CtApi Health Period." Style="{StaticResource SettingsHintText}" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="240" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Recipes database" Style="{StaticResource SettingsFieldLabel}" />
+                                    <StackPanel Grid.Column="1">
+                                        <ui:TextBox Text="{Binding TypedAppSettings.RuntimeRecipesDatabase, UpdateSourceTrigger=PropertyChanged}" Width="682" Style="{StaticResource SettingsTextBox}" />
+                                        <TextBlock Text="Database name, for example RecipeKNG. Uses Main DB connection settings." Style="{StaticResource SettingsHintText}" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid Margin="0,0,0,10">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="240" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="EventPicker database" Style="{StaticResource SettingsFieldLabel}" />
+                                    <StackPanel Grid.Column="1">
+                                        <ui:TextBox Text="{Binding TypedAppSettings.RuntimeEventDatabase, UpdateSourceTrigger=PropertyChanged}" Width="682" Style="{StaticResource SettingsTextBox}" />
+                                        <TextBlock Text="Database name, for example EventPicker. Uses the Main DB Primary/Secondary pair." Style="{StaticResource SettingsHintText}" />
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
@@ -1258,23 +1342,6 @@
                             </StackPanel>
                         </views:MaintenanceSection>
 
-                        <views:MaintenanceSection Header="PostgreSQL Event DB" Margin="0,0,0,12">
-                            <StackPanel Margin="12">
-                                <Grid Margin="0,0,0,10">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="240" />
-                                        <ColumnDefinition Width="Auto" />
-                                    </Grid.ColumnDefinitions>
-
-                                    <TextBlock Text="Event DB connection string" Style="{StaticResource SettingsFieldLabel}" />
-
-                                    <StackPanel Grid.Column="1">
-                                        <ui:TextBox Text="{Binding TypedAppSettings.RuntimeEventDatabaseConnectionString, UpdateSourceTrigger=PropertyChanged}" Width="682" Style="{StaticResource SettingsTextBox}" />
-                                        <TextBlock Text="Строка подключения PostgreSQL/EventPicker для SOE и истории событий." Style="{StaticResource SettingsHintText}" />
-                                    </StackPanel>
-                                </Grid>
-                            </StackPanel>
-                        </views:MaintenanceSection>
 
                     </StackPanel>
                 </ScrollViewer>
@@ -1501,6 +1568,7 @@
 
                             </StackPanel>
                         </views:MaintenanceSection>
+                        
                         <Grid Margin="0,0,0,12">
                             <StackPanel Orientation="Horizontal"
                                         HorizontalAlignment="Left">
@@ -1514,6 +1582,9 @@
                                     HorizontalAlignment="Right"
                                     Click="OnCreateHttpsCertificateClick" />
                         </Grid>
+
+                        <views:WebCertificateTrustControl />
+
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

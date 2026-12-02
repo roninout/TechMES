@@ -1,0 +1,22 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+	<PropertyGroup>
+		<TargetFramework>net10.0</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<FrameworkReference Include="Microsoft.AspNetCore.App" />
+		<InternalsVisibleTo Include="TechMES.PostgreSql.Tests" />
+
+		<ProjectReference Include="..\TechMES.Contracts\TechMES.Contracts.csproj" />
+
+		<Content Include="..\scripts\deploy\Set-PostgreSQL18ServiceControl.ps1" Link="Tools\Set-PostgreSQL18ServiceControl.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+		<Content Include="..\scripts\deploy\Switch-PostgreSQL18.ps1" Link="Tools\Switch-PostgreSQL18.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+		<Content Include="..\scripts\deploy\Install-TechMESPostgreSqlHost.ps1" Link="Tools\Install-TechMESPostgreSqlHost.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+		<Content Include="..\scripts\deploy\Invoke-TechMESPostgreSqlCommand.ps1" Link="Tools\Invoke-TechMESPostgreSqlCommand.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+		<Content Include="..\scripts\deploy\Configure-TechMESPostgreSqlNetwork.ps1" Link="Tools\Configure-TechMESPostgreSqlNetwork.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+		<Content Include="..\scripts\deploy\Repair-TechMESPostgreSqlFence.ps1" Link="Tools\Repair-TechMESPostgreSqlFence.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+		<Content Include="..\scripts\deploy\Configure-TechMESPostgreSqlMaintenance.ps1" Link="Tools\Configure-TechMESPostgreSqlMaintenance.ps1" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+	</ItemGroup>
+</Project>

@@ -1,0 +1,88 @@
+<ui:FluentWindow x:Class="TechMES.Maintenance.Views.HostSetupHelpWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+    Title="Настройка Host"
+    Width="760" Height="680" MinWidth="540" MinHeight="440"
+    WindowStartupLocation="CenterOwner" ShowInTaskbar="False"
+    ExtendsContentIntoTitleBar="True" WindowBackdropType="Mica">
+
+    <ui:FluentWindow.Resources>
+        <Style x:Key="HelpHeading" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,10,0,5" />
+        </Style>
+        <Style x:Key="HelpStep" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="LineHeight" Value="21" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+    </ui:FluentWindow.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ui:TitleBar Title="Настройка Host" ShowMinimize="False" ShowMaximize="False" />
+
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="20,4,20,12">
+                <TextBlock Style="{StaticResource HelpHeading}" Text="1. Подготовьте оба компьютера" />
+                <TextBlock Style="{StaticResource HelpStep}">
+                    <Run Text="Запустите Maintenance от администратора. На вкладке Services установите и запустите TechMES.Host на обоих компьютерах. Проверьте, что WEB отвечает локально на каждом. При открытии вкладки Host профиль загружается автоматически." />
+                </TextBlock>
+
+                <TextBlock Style="{StaticResource HelpHeading}" Text="2. Info · задайте адреса" />
+                <TextBlock Style="{StaticResource HelpStep}">
+                    <Run Text="На каждом компьютере выберите сетевой интерфейс со статическим IPv4. Укажите его адрес и адрес второго компьютера. На обоих узлах задайте один и тот же свободный VIP и префикс подсети. VIP назначает служба Host. В паре .11 и .12 координатором будет .11, потому что его IPv4 меньше." />
+                </TextBlock>
+                <TextBlock Style="{StaticResource HelpStep}">
+                    <Run Text="Включите защищённое соединение между Host. Укажите одинаковый порт HTTPS на обоих узлах, по умолчанию 5117. Нажмите «Проверить сеть» и просмотрите отчёт." />
+                </TextBlock>
+
+                <TextBlock Style="{StaticResource HelpHeading}" Text="3. Certificates · обменяйтесь отпечатками" />
+                <TextBlock Style="{StaticResource HelpStep}">
+                    <Run Text="На каждом узле нажмите «Создать сертификат узла». Скопируйте SHA256 с .11 в поле сертификата второго узла на .12. Скопируйте SHA256 с .12 в такое же поле на .11. Нажмите «Сохранить и перезапустить Host» на обоих компьютерах." />
+                </TextBlock>
+                <TextBlock Style="{StaticResource HelpStep}">
+                    <Run Text="Вернитесь в Info. На обоих узлах нажмите «Открыть firewall Host», затем «Проверить второй Host». Проверьте, что отчёт подтверждает связь и совпадение профилей." />
+                </TextBlock>
+
+                <TextBlock Style="{StaticResource HelpHeading}" Text="4. Switching · включите переключение" />
+                <TextBlock Style="{StaticResource HelpStep}">
+                    <Run Text="На обоих узлах включите переключение и возврат при отказе Host. На координаторе включите автоматическую передачу IP при отказе WEB владельца. Начальные пороги WEB · 4 наблюдения отказа владельца и 3 наблюдения готовности резерва." />
+                </TextBlock>
+                <TextBlock Style="{StaticResource HelpStep}">
+                    <Run Text="Для восстановления через WinRM оба компьютера должны быть в домене, WinRM на координаторе должен работать, а служба Host на резерве должна работать под LocalSystem." />
+                </TextBlock>
+                <TextBlock Style="{StaticResource HelpStep}">
+                    <Run Text="На .12 введите полное DNS-имя .11, например srv1.plant.local. На .11 введите учётную запись компьютера .12 в формате DOMAIN\SRV2$ со знаком $ в конце. Сохраните и перезапустите Host сначала на .12, затем на .11. На .11 нажмите «Зарегистрировать восстановление Host» и дождитесь подтверждения в отчёте." />
+                </TextBlock>
+
+                <TextBlock Style="{StaticResource HelpHeading}" Text="5. Shared IP · назначьте VIP и проверьте владельца" />
+                <TextBlock Style="{StaticResource HelpStep}">
+                    <Run Text="Если пара ещё не инициализирована и журнал показывает Empty, на .11 нажмите «Первое назначение этому ПК». Кнопкой «Состояние IP» проверьте владельца, затем откройте общий URL WEB. Для ручного переключения используйте «Передать IP другому ПК». Если передача прервалась, проверьте отчёт и используйте «Продолжить операцию»." />
+                </TextBlock>
+
+                <TextBlock Style="{StaticResource HelpHeading}" Text="6. Проверьте отказ WEB, отказ Host и возврат" />
+                <TextBlock Style="{StaticResource HelpStep}">
+                    <Run Text="Проводите тесты в согласованное окно. Сначала оставьте оба Host запущенными и остановите только WEB на владельце VIP. Дождитесь передачи и откройте общий URL. Запустите WEB обратно. При таком отказе VIP остаётся на новом владельце до следующего переключения." />
+                </TextBlock>
+                <TextBlock Style="{StaticResource HelpStep}">
+                    <Run Text="Верните VIP на .11 и оставьте оба WEB запущенными. Остановите только Host на .11 и убедитесь, что VIP перешёл на .12. Запустите Host на .11 и проверьте автоматический возврат после подтверждения готовности .11." />
+                </TextBlock>
+                <TextBlock Style="{StaticResource HelpStep}">
+                    <Run Text="Для отдельной проверки WinRM снова передайте VIP на .12 остановкой Host на .11. Оставьте WEB на .11 запущенным. Остановите только WEB на .12. Host на .12 должен запросить запуск Host на .11, после чего VIP возвращается на .11. Откройте общий URL, затем запустите WEB на .12 и восстановите резерв." />
+                </TextBlock>
+            </StackPanel>
+        </ScrollViewer>
+
+        <ui:Button Grid.Row="2" Content="Закрыть" IsCancel="True"
+                   HorizontalAlignment="Right" Margin="20,8,20,16" />
+    </Grid>
+</ui:FluentWindow>

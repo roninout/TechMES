@@ -98,11 +98,39 @@ public class MaintenancePageControl : UserControl
     public void OnRestartServiceClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnProbeServiceClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnRefreshAllClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+    public void OnConfigureServiceStartupClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+    /// <summary>Передаёт установку Host общему обработчику окна.</summary>
+    public void OnInstallHostServiceClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+    public void OnCheckHostSetupClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+    public void OnCreateHostCertificateClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+    public void OnSaveHostSetupClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+    public void OnRegisterHostFailoverClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+    public void OnOpenHostFirewallClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+    public void OnHostOwnerStatusClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+    public void OnHostOwnerInitializeClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+    public void OnHostOwnerTransferClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+    public void OnHostOwnerResumeClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+    public void OnCheckPeerHostClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnOpenServicesConsoleClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
-    public void OnPrepareServerClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+    /// <summary>Перед первоначальной подготовкой проверяет управление локальным PostgreSQL.</summary>
+    public async void OnPrepareServerClick(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is MainWindow window && await window.CheckPostgreSqlBeforeInitialPreparationAsync())
+            ForwardRoutedEvent(sender, e);
+    }
+    /// <summary>Перед первоначальной подготовкой проверяет управление локальным PostgreSQL.</summary>
+    public async void OnPrepareNewServerClick(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is MainWindow window && await window.CheckPostgreSqlBeforeInitialPreparationAsync())
+            ForwardRoutedEvent(sender, e);
+    }
     public void OnRefreshServerClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnOpenMaintenanceFolderClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnOpenWebFirewallClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+    /// <summary>
+    /// Передаёт настройку ограниченного Runtime firewall главному окну.
+    /// </summary>
+    public void OnOpenRuntimeFirewallClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnOpenFirewallAdvancedClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnCreateHttpsCertificateClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnOpenCertificateManagerClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
@@ -126,7 +154,6 @@ public class MaintenancePageControl : UserControl
     public void OnInstallAllClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnStartAllDeployClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnDeployAllClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
-    public void OnPrepareNewServerClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnPublishDeployServiceClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnInstallDeployServiceClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
     public void OnSaveTypedSettingsClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
@@ -235,4 +262,31 @@ public class MaintenancePageControl : UserControl
     {
         ForwardRoutedEvent(sender, e);
     }
+
+    /// <summary>
+    /// Передаёт выбор репозитория главному окну.
+    /// </summary>
+    public void OnChooseRepositoryClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+
+    /// <summary>Передаёт создание общего архива.</summary>
+    public void OnCreateDeploymentArchiveClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+
+    /// <summary>Передаёт выбор ZIP.</summary>
+    public void OnChooseDeploymentArchiveClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+
+    /// <summary>Передаёт выбор папки подготовки.</summary>
+    public void OnChooseDeploymentOutputClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+
+    /// <summary>Передаёт сохранение двух профилей.</summary>
+    public void OnSavePackageDeploymentClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+
+    /// <summary>Передаёт подготовку комплекта.</summary>
+    public void OnPrepareDeploymentPackageClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+
+    /// <summary>Передаёт доставку выбранному серверу.</summary>
+    public void OnSendDeploymentPackageClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+
+    /// <summary>Передаёт открытие папки комплекта.</summary>
+    public void OnOpenDeploymentOutputClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+
 }

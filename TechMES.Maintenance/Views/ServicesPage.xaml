@@ -1,4 +1,4 @@
-<views:MaintenancePageControl x:Class="TechMES.Maintenance.Views.ServicesPage"
+﻿<views:MaintenancePageControl x:Class="TechMES.Maintenance.Views.ServicesPage"
                               xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                               xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -48,6 +48,26 @@
                                Style="{StaticResource SectionTitleText}" />
                             <TextBlock Text="Статусы читаются из Windows Service Control Manager через sc.exe. Если службы еще не установлены, это нормально."
                                Style="{StaticResource MutedText}" />
+                            
+                            <WrapPanel Margin="0,10,0,0">
+                                <ui:Button Content="Установить и запустить TechMes Host"
+                                           IsEnabled="{Binding CanInstallHostService}"
+                                           Click="OnInstallHostServiceClick" Margin="0,0,12,6" />
+                                <TextBlock Text="{Binding HostServiceInstallStatus}" TextWrapping="Wrap" MaxWidth="650"
+                                           VerticalAlignment="Center" Style="{StaticResource MutedText}" />
+                            </WrapPanel>
+                            
+                            <ui:TextBox Text="{Binding HostServiceInstallRoot, UpdateSourceTrigger=PropertyChanged}"
+                                        IsEnabled="{Binding CanInstallHostService}" MaxWidth="650" HorizontalAlignment="Left" MinWidth="300" Margin="0,4,0,4" />
+                            <TextBlock Text="{Binding HostServiceInstallPath}" TextWrapping="Wrap" Style="{StaticResource MutedText}" />
+                            <ui:Button Content="Настроить отложенный автозапуск TechMES"
+                                       Click="OnConfigureServiceStartupClick"
+                                       HorizontalAlignment="Left"
+                                       Margin="0,10,0,4" />
+
+                            <TextBlock Text="Для установленных Runtime, Calc, WEB и Host. Применяется при следующей загрузке Windows."
+                                       TextWrapping="Wrap"
+                                       Style="{StaticResource MutedText}" />
                         </StackPanel>
                     </Grid>
                 </views:MaintenanceCard>
@@ -153,7 +173,7 @@
 
                 </views:MaintenanceCard>
                     
-                <views:MaintenanceSection Grid.Row="3"
+                <views:MaintenanceSection Grid.Row="2"
                           Header="Diagnostics"
                           Margin="0,8,0,0">
                     <ui:TextBox Text="{Binding DiagnosticsText}"
@@ -166,17 +186,6 @@
                              Padding="8" />
                 </views:MaintenanceSection>
             </Grid>
-        </TabItem>
-
-        <TabItem>
-            <TabItem.Header>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <ui:SymbolIcon Symbol="DocumentText24" Width="20" Height="20" Margin="0,0,8,0" />
-                    <TextBlock Text="Deploy" />
-                </StackPanel>
-            </TabItem.Header>
-            <views:DeployPage HorizontalAlignment="Stretch"
-                              VerticalAlignment="Stretch" />
         </TabItem>
     </TabControl>
 </views:MaintenancePageControl>
