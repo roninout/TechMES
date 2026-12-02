@@ -7,25 +7,27 @@ namespace TechMES.Maintenance.Services;
 
 internal sealed partial class PostgreSqlBackupService
 {
-    public sealed record Diagnostics(string Tools, string Readiness);
+    public sealed record DatabaseDiagnostic(string Name, bool Ready, string Status);
+    public sealed record Diagnostics(string Tools, string Folder, string Readiness, IReadOnlyList<DatabaseDiagnostic> Databases);
 
     public static async Task<Diagnostics> DiagnoseAsync(Settings settings, TypedAppSettingsViewModel runtime)
     {
-        var tools = "Утилиты PostgreSQL:";
+        string tools;
         var ready = true;
         try
         {
             var path = FindBinaries(settings.Binaries);
-            tools += " " + path;
             var versions = await Task.WhenAll(
                 CheckToolAsync(Path.Combine(path, "pg_dump.exe")),
                 CheckToolAsync(Path.Combine(path, "pg_restore.exe")));
-            tools += Environment.NewLine + string.Join(" · ", versions);
+            tools = string.Join(" · ", versions);
+            if (string.IsNullOrWhiteSpace(settings.Binaries))
+                tools = path + Environment.NewLine + tools;
         }
         catch (Exception ex)
         {
             ready = false;
-            tools += " " + ex.Message;
+            tools = ex.Message;
         }
 
         var checks = new List<string>();
@@ -39,17 +41,19 @@ internal sealed partial class PostgreSqlBackupService
             checks.Add(ex.Message);
         }
 
+        string folderStatus;
         try
         {
             await Task.Run(() => CheckFolder(settings.Folder));
-            checks.Add("Папка доступна на запись для текущей учётной записи.");
+            folderStatus = "Папка доступна на запись для текущей учётной записи.";
         }
         catch (Exception ex)
         {
             ready = false;
-            checks.Add("Папка: " + ex.Message);
+            folderStatus = ex.Message;
         }
 
+        DatabaseDiagnostic[] databases = [];
         if (settings.Databases.Length == 0)
         {
             checks.Add("Выберите базы для проверки подключения.");
@@ -60,8 +64,7 @@ internal sealed partial class PostgreSqlBackupService
             try
             {
                 var endpoints = GetEndpoints(runtime);
-                var databases = await Task.WhenAll(settings.Databases.Select(database => CheckDatabaseAsync(database, endpoints)));
-                checks.AddRange(databases.Select(database => database.Status));
+                databases = await Task.WhenAll(settings.Databases.Select(database => CheckDatabaseAsync(database, endpoints)));
                 ready &= databases.All(database => database.Ready);
             }
             catch (Exception ex)
@@ -72,9 +75,9 @@ internal sealed partial class PostgreSqlBackupService
         }
 
         if (ready)
-            checks.Insert(0, "Предварительные проверки пройдены.");
+            checks.Add("Предварительные проверки пройдены.");
 
-        return new Diagnostics(tools, string.Join(Environment.NewLine, checks));
+        return new Diagnostics(tools, folderStatus, string.Join(Environment.NewLine, checks), databases);
     }
 
     private static async Task<string> CheckToolAsync(string executable)
@@ -124,7 +127,7 @@ internal sealed partial class PostgreSqlBackupService
         file.WriteByte(0);
     }
 
-    private static async Task<(bool Ready, string Status)> CheckDatabaseAsync(string database, Endpoint[] endpoints)
+    private static async Task<DatabaseDiagnostic> CheckDatabaseAsync(string database, Endpoint[] endpoints)
     {
         var failures = new List<string>();
         foreach (var endpoint in endpoints)
@@ -151,7 +154,7 @@ internal sealed partial class PostgreSqlBackupService
                 await using var command = new NpgsqlCommand(
                     "SELECT NOT pg_is_in_recovery() AND current_setting('transaction_read_only') = 'off'", connection);
                 if (await command.ExecuteScalarAsync() is true)
-                    return (true, $"{database}: подключение к активному узлу {address}.");
+                    return new DatabaseDiagnostic(database, true, $"Подключение к активному узлу {address}.");
 
                 failures.Add($"{address}: только чтение");
             }
@@ -165,6 +168,6 @@ internal sealed partial class PostgreSqlBackupService
             }
         }
 
-        return (false, $"{database}: активный узел недоступен. {string.Join(" · ", failures)}");
+        return new DatabaseDiagnostic(database, false, $"Активный узел недоступен. {string.Join(" · ", failures)}");
     }
 }

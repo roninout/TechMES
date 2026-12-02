@@ -9,67 +9,126 @@
         <StackPanel Margin="0,10,4,0">
             <views:MaintenanceSection Header="Ежедневный backup PostgreSQL">
                 <StackPanel x:Name="Editor">
-                    <CheckBox x:Name="ScheduleEnabled" Content="Запускать каждый день" Margin="0,0,0,10" />
-                    <TextBlock Text="Папка хранения архивов TAR" Style="{StaticResource SettingsFieldLabel}" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Время запуска" Style="{StaticResource SettingsFieldLabel}" Margin="0,0,12,0" />
+                        <ui:TextBox x:Name="BackupTime" Grid.Column="1" Width="120" Text="02:00" MaxLength="5"
+                                    ToolTip="Местное время в формате HH:mm" AutomationProperties.Name="Время запуска, HH:mm" />
+                        <CheckBox x:Name="ScheduleEnabled" Grid.Column="2" Content="Запускать каждый день"
+                                  VerticalAlignment="Center" Margin="20,0,0,0"
+                                  ToolTip="Задание Windows запускается от SYSTEM. Этой учётной записи нужен доступ на запись в папку архивов." />
+                        <TextBlock x:Name="BackupStatus" Grid.Column="3" Style="{StaticResource SettingsHintText}"
+                                   VerticalAlignment="Center" TextAlignment="Right" Margin="16,0,0,0" />
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource TechMesBorderBrush}" Margin="0,16,0,12" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Папка хранения архивов TAR" Style="{StaticResource SettingsFieldLabel}" />
+                        <TextBlock x:Name="FolderStatus" Grid.Column="1" Style="{StaticResource SettingsHintText}"
+                                   VerticalAlignment="Center" TextAlignment="Right" Margin="12,0,0,0" />
+                    </Grid>
                     <DockPanel Margin="0,4,0,10">
                         <ui:Button DockPanel.Dock="Right" Content="Выбрать папку" Margin="8,0,0,0" Click="OnBrowseClick" />
-                        <ui:TextBox x:Name="BackupFolder" TextChanged="OnBackupInputChanged" />
+                        <ui:TextBox x:Name="BackupFolder" TextChanged="OnBackupInputChanged"
+                                    LostFocus="OnArchiveFolderLostFocus" AutomationProperties.Name="Папка хранения архивов TAR" />
                     </DockPanel>
-                    <TextBlock Text="Папка утилит PostgreSQL (пусто — автоматический поиск)" Style="{StaticResource SettingsFieldLabel}" />
-                    <DockPanel Margin="0,4,0,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="Папка утилит PostgreSQL" Style="{StaticResource SettingsFieldLabel}" />
+                        <TextBlock x:Name="ToolsStatus" Grid.Column="1" Style="{StaticResource SettingsHintText}"
+                                   VerticalAlignment="Center" TextAlignment="Right" Margin="12,0,0,0" />
+                    </Grid>
+                    <DockPanel Margin="0,4,0,0">
                         <ui:Button DockPanel.Dock="Right" Content="Выбрать папку" Margin="8,0,0,0" Click="OnBrowseToolsClick" />
-                        <ui:TextBox x:Name="ToolsFolder" TextChanged="OnBackupInputChanged" />
+                        <ui:TextBox x:Name="ToolsFolder" TextChanged="OnBackupInputChanged"
+                                    PlaceholderText="Автоматический поиск" AutomationProperties.Name="Папка утилит PostgreSQL"
+                                    ToolTip="При сохранении сетевые утилиты копируются на этот компьютер." />
                     </DockPanel>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                        <TextBlock Text="Время запуска (местное, HH:mm)" Style="{StaticResource SettingsFieldLabel}" Margin="0,0,12,0" />
-                        <ui:TextBox x:Name="BackupTime" Width="120" Text="02:00" MaxLength="5" />
-                    </StackPanel>
-                    <TextBlock Text="Базы для резервного копирования" Style="{StaticResource SettingsFieldLabel}" />
-                    <ItemsControl x:Name="DatabaseChecklist" Margin="0,4,0,10">
+
+                    <Border Height="1" Background="{DynamicResource TechMesBorderBrush}" Margin="0,16,0,12" />
+                    <TextBlock Text="Базы для резервного копирования" Style="{StaticResource SettingsFieldLabel}" HorizontalAlignment="Center" />
+                    <ItemsControl x:Name="DatabaseChecklist" Margin="0,6,0,0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}"
-                                          Click="OnBackupInputChanged" Margin="0,2">
-                                    <TextBlock Text="{Binding Name}" />
-                                </CheckBox>
+                                <Grid Margin="0,2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}"
+                                              Click="OnBackupInputChanged">
+                                        <TextBlock Text="{Binding Name}" />
+                                    </CheckBox>
+                                    <TextBlock Grid.Column="1" Text="{Binding ConnectionStatus}" Style="{StaticResource SettingsHintText}"
+                                               VerticalAlignment="Center" TextAlignment="Right" Margin="12,0,0,0" />
+                                </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock x:Name="ToolsStatus" Style="{StaticResource SettingsHintText}" />
-                    <TextBlock x:Name="ReadinessStatus" Style="{StaticResource SettingsHintText}" />
-                    <TextBlock Text="При сохранении сетевые утилиты копируются на этот компьютер. Задание Windows запускается от SYSTEM. Этой учётной записи нужен доступ на запись в папку архивов."
-                               Style="{StaticResource SettingsHintText}" />
-                    <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
-                        <ui:Button x:Name="CheckButton" Content="Проверить" Click="OnCheckClick" Margin="0,0,8,0" />
-                        <ui:Button Content="Create Backup" Click="OnCreateBackupClick" Margin="0,0,8,0" />
-                        <ui:Button Content="Сохранить" Click="OnSaveClick" />
-                    </WrapPanel>
-                    <TextBlock x:Name="BackupStatus" Style="{StaticResource SettingsHintText}" Margin="0,8,0,0" />
+
+                    <Border Height="1" Background="{DynamicResource TechMesBorderBrush}" Margin="0,14,0,12" />
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ui:Button Content="Сохранить" Click="OnSaveClick" HorizontalAlignment="Left" />
+                        <ui:Button x:Name="CheckButton" Grid.Column="1" Content="Проверить" Click="OnCheckClick" HorizontalAlignment="Center" />
+                        <ui:Button Grid.Column="2" Content="Create Backup" Click="OnCreateBackupClick" HorizontalAlignment="Right" />
+                    </Grid>
+                    <TextBlock x:Name="ReadinessStatus" Style="{StaticResource SettingsHintText}" Margin="0,8,0,0" />
                 </StackPanel>
             </views:MaintenanceSection>
 
             <views:MaintenanceSection Header="Архивы по базам" Margin="0,12,0,0">
                 <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="190" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <ListBox x:Name="ArchiveDatabases" DisplayMemberPath="Name" SelectionChanged="OnDatabaseSelected"
-                             MaxHeight="240" Margin="0,0,12,0" />
-                    <StackPanel Grid.Column="1">
-                        <DockPanel Margin="0,0,0,8">
-                            <ui:Button DockPanel.Dock="Right" Content="Обновить" Click="OnRefreshClick" />
-                            <TextBlock x:Name="ArchiveStatus" Style="{StaticResource SettingsHintText}" VerticalAlignment="Center" />
-                        </DockPanel>
-                        <ui:DataGrid x:Name="Archives" MaxHeight="280" FontSize="13" HeadersVisibility="Column"
-                                     IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" CanUserSortColumns="False">
-                            <ui:DataGrid.Columns>
-                                <DataGridTextColumn Header="Файл" Width="*" MinWidth="270" Binding="{Binding Name}" />
-                                <DataGridTextColumn Header="Дата и время" Width="160" Binding="{Binding LastWriteTime, StringFormat=dd.MM.yyyy HH:mm:ss}" />
-                                <DataGridTextColumn Header="Размер, МБ" Width="100" Binding="{Binding SizeMb, StringFormat=N1}" />
-                            </ui:DataGrid.Columns>
-                        </ui:DataGrid>
-                    </StackPanel>
+                    <ListBox x:Name="ArchiveDatabases" SelectionChanged="OnDatabaseSelected" VerticalAlignment="Top"
+                             MaxHeight="240" Margin="0,0,12,0" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <DockPanel>
+                                    <TextBlock DockPanel.Dock="Right" Text="{Binding ArchiveCount}" Margin="8,0,0,0" />
+                                    <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}" />
+                                </DockPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <ui:DataGrid x:Name="Archives" Grid.Column="1" MaxHeight="280" FontSize="13" HeadersVisibility="Column"
+                                 Background="{DynamicResource TechMesPanelBrush}" ColumnHeaderHeight="36" RowHeight="36"
+                                 ColumnHeaderStyle="{StaticResource TechMesFilterDataGridColumnHeaderStyle}"
+                                 GridLinesVisibility="Horizontal" HorizontalGridLinesBrush="{DynamicResource ControlElevationBorderBrush}"
+                                 IsReadOnly="True" AutoGenerateColumns="False" CanUserAddRows="False" CanUserSortColumns="False">
+                        <ui:DataGrid.Columns>
+                            <DataGridTextColumn Header="Файл" Width="*" MinWidth="270" Binding="{Binding Name}" />
+                            <DataGridTextColumn Header="Дата и время" Width="160" Binding="{Binding LastWriteTime, StringFormat=dd.MM.yyyy HH:mm:ss}" />
+                            <DataGridTextColumn Header="Размер, МБ" Width="100" Binding="{Binding SizeMb, StringFormat=N1}" />
+                        </ui:DataGrid.Columns>
+                    </ui:DataGrid>
+                    <DockPanel Grid.Row="1" Grid.Column="1" Margin="0,10,0,0">
+                        <ui:Button DockPanel.Dock="Right" Content="Обновить" Click="OnRefreshClick" />
+                        <TextBlock x:Name="ArchiveStatus" Style="{StaticResource SettingsHintText}" VerticalAlignment="Center" Margin="0,0,12,0" />
+                    </DockPanel>
                 </Grid>
             </views:MaintenanceSection>
             <TextBlock x:Name="LastRunStatus" Style="{StaticResource SettingsHintText}" />
