@@ -814,6 +814,16 @@
                 </TabItem.Header>
                 <ContentControl x:Name="HistoryContent" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" />
             </TabItem>
+
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <ui:SymbolIcon Symbol="Archive24" Style="{StaticResource TabIcon}" />
+                        <TextBlock Text="Backup" />
+                    </StackPanel>
+                </TabItem.Header>
+                <views:PostgreSqlBackupControl />
+            </TabItem>
         </TabControl>
 
         <TextBlock x:Name="ActionStatus" Grid.Row="2" Grid.ColumnSpan="2" Margin="2,8,2,0" Style="{StaticResource MutedText}" />
