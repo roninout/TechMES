@@ -16,14 +16,16 @@
                         <ui:TextBox x:Name="BackupFolder" />
                     </DockPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
-                        <TextBlock Text="Время запуска (местное, ЧЧ:ММ)" Style="{StaticResource SettingsFieldLabel}" Margin="0,0,12,0" />
-                        <ui:TextBox x:Name="BackupTime" Width="80" Text="02:00" MaxLength="5" />
+                        <TextBlock Text="Время запуска (местное, HH:mm)" Style="{StaticResource SettingsFieldLabel}" Margin="0,0,12,0" />
+                        <ui:TextBox x:Name="BackupTime" Width="120" Text="02:00" MaxLength="5" />
                     </StackPanel>
                     <TextBlock Text="Базы для резервного копирования" Style="{StaticResource SettingsFieldLabel}" />
                     <ItemsControl x:Name="DatabaseChecklist" Margin="0,4,0,10">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <CheckBox Content="{Binding Name}" IsChecked="{Binding IsChecked, Mode=TwoWay}" Margin="0,2" />
+                                <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}" Margin="0,2">
+                                    <TextBlock Text="{Binding Name}" />
+                                </CheckBox>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

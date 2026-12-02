@@ -68,7 +68,7 @@ internal sealed class PostgreSqlBackupService
             throw new InvalidOperationException("Запустите Maintenance от имени администратора для настройки задания.");
 
         if (!TimeOnly.TryParseExact(settings.Time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
-            throw new InvalidOperationException("Укажите время в формате ЧЧ:ММ.");
+            throw new InvalidOperationException("Укажите время в формате HH:mm.");
 
         if (settings.Enabled && (settings.Databases.Length == 0 || !Path.IsPathFullyQualified(settings.Folder)))
             throw new InvalidOperationException("Укажите абсолютный путь к папке и выберите хотя бы одну базу.");
