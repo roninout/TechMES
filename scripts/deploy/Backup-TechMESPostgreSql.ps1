@@ -29,8 +29,71 @@ function Read-PlanInput {
     [Console]::In.ReadToEnd() | ConvertFrom-Json
 }
 
+function Test-NetworkToolsFolder([string]$Folder) {
+    if ($Folder.StartsWith('\\')) { return $true }
+    $drive = [IO.DriveInfo]::new([IO.Path]::GetPathRoot($Folder))
+    return $drive.DriveType -eq [IO.DriveType]::Network
+}
+
+function Copy-PostgreSqlClientLocally([string]$Folder) {
+    $executables = @('pg_dump.exe', 'pg_restore.exe')
+    $paths = @($executables | ForEach-Object { Join-Path $Folder $_ })
+    $paths += @([IO.Directory]::EnumerateFiles($Folder) | Where-Object {
+        [IO.Path]::GetExtension($_) -in @('.dll', '.manifest')
+    })
+    $files = @(Get-FileHash -LiteralPath ($paths | Sort-Object) -Algorithm SHA256)
+    $manifest = ($files | ForEach-Object { "$([IO.Path]::GetFileName($_.Path)) $($_.Hash)" }) -join [Environment]::NewLine
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        $key = [BitConverter]::ToString($sha.ComputeHash($utf8.GetBytes($manifest))).Replace('-', '')
+    }
+    finally {
+        $sha.Dispose()
+    }
+
+    # Published client copies are immutable, so a running task can finish with its original files.
+    $destination = Join-Path $PSScriptRoot ("pg-client-" + $key)
+    if ([IO.Directory]::Exists($destination)) {
+        foreach ($exe in $executables) {
+            Invoke-PgTool (Join-Path $destination $exe) @('--version')
+        }
+        return $destination
+    }
+
+    $incoming = Join-Path $PSScriptRoot ("pg-client-incoming-" + [guid]::NewGuid().ToString('N'))
+    [IO.Directory]::CreateDirectory($incoming) | Out-Null
+    try {
+        foreach ($file in $files) {
+            $target = Join-Path $incoming ([IO.Path]::GetFileName($file.Path))
+            [IO.File]::Copy($file.Path, $target)
+            if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $file.Hash) {
+                throw "PostgreSQL client file changed during copying: $($file.Path)"
+            }
+        }
+        foreach ($exe in $executables) {
+            Invoke-PgTool (Join-Path $incoming $exe) @('--version')
+        }
+        [IO.Directory]::Move($incoming, $destination)
+    }
+    finally {
+        if ([IO.Directory]::Exists($incoming)) { [IO.Directory]::Delete($incoming, $true) }
+    }
+
+    return $destination
+}
+
 function Set-BackupTask {
     $plan = Read-PlanInput
+    if ($plan.Enabled -and (Test-NetworkToolsFolder $plan.Binaries)) {
+        try {
+            $localTools = Copy-PostgreSqlClientLocally $plan.Binaries
+            $plan | Add-Member -NotePropertyName ScheduledBinaries -NotePropertyValue $localTools
+        }
+        catch {
+            throw "Could not prepare a local PostgreSQL client from $($plan.Binaries): $($_.Exception.Message)"
+        }
+    }
+
     $clock = [datetime]::ParseExact($plan.Time, 'HH:mm', [Globalization.CultureInfo]::InvariantCulture)
     $powerShellPath = Join-Path $PSHOME 'powershell.exe'
     $scriptPath = Join-Path $PSScriptRoot 'Backup-TechMESPostgreSql.ps1'
@@ -64,19 +127,37 @@ function Set-BackupTask {
 function Invoke-PgTool([string]$Tool, [string[]]$Arguments) {
     # Windows PowerShell wraps native stderr in ErrorRecords. Trust the executable's exit code.
     $ErrorActionPreference = 'Continue'
-    $messages = @(& $Tool @Arguments 2>&1)
-    if ($LASTEXITCODE -ne 0) {
+    $global:LASTEXITCODE = $null
+    try {
+        $messages = @(& $Tool @Arguments 2>&1)
+    }
+    catch {
+        throw "Cannot start '$Tool': $($_.Exception.Message)"
+    }
+    if ($null -eq $global:LASTEXITCODE) {
+        throw "Cannot start '$Tool': $(($messages | ForEach-Object { "$_" }) -join ' ')"
+    }
+    if ($global:LASTEXITCODE -ne 0) {
         $detail = ($messages | ForEach-Object { "$_" }) -join ' '
-        throw "$(Split-Path $Tool -Leaf) ($LASTEXITCODE): $detail"
+        throw "$(Split-Path $Tool -Leaf) ($global:LASTEXITCODE): $detail"
     }
 }
 
 function Export-Database($Plan, $Entry, [string]$ArchiveName) {
     $targetDirectory = Join-Path $Plan.Folder $Entry.Directory
-    [IO.Directory]::CreateDirectory($targetDirectory) | Out-Null
-    $archivePath = Join-Path $targetDirectory $ArchiveName
-    if ([IO.File]::Exists($archivePath)) {
-        return 'archive already exists'
+    try {
+        [IO.Directory]::CreateDirectory($targetDirectory) | Out-Null
+        $archivePath = Join-Path $targetDirectory $ArchiveName
+        if ([IO.File]::Exists($archivePath)) {
+            return 'archive already exists'
+        }
+        $probePath = Join-Path $targetDirectory ('.' + [guid]::NewGuid().ToString('N') + '.tmp')
+        $probe = [IO.FileStream]::new($probePath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write,
+            [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose)
+        $probe.Dispose()
+    }
+    catch {
+        throw "Cannot write to archive folder '$targetDirectory': $($_.Exception.Message)"
     }
 
     $partial = Join-Path $targetDirectory ('.' + [guid]::NewGuid().ToString('N') + '.partial')
@@ -111,6 +192,7 @@ function Export-Database($Plan, $Entry, [string]$ArchiveName) {
 }
 
 $runLock = $null
+$mode = if ($Manual) { 'manual' } else { 'scheduled' }
 try {
     [Console]::OutputEncoding = $utf8
     Add-Type -AssemblyName System.Security
@@ -135,16 +217,21 @@ try {
     else {
         $plan = [IO.File]::ReadAllText($planPath) | ConvertFrom-Json
         if (-not $plan.Enabled) { exit 0 }
+        if ($plan.ScheduledBinaries) {
+            $plan.Binaries = $plan.ScheduledBinaries
+        }
         $key = [Convert]::FromBase64String($plan.Passfile)
         $passfileBytes = [Security.Cryptography.ProtectedData]::Unprotect(
             $key, $null, [Security.Cryptography.DataProtectionScope]::LocalMachine)
+    }
+    foreach ($exe in @('pg_dump.exe', 'pg_restore.exe')) {
+        Invoke-PgTool (Join-Path $plan.Binaries $exe) @('--version')
     }
     $passfilePath = Join-Path $PSScriptRoot ([guid]::NewGuid().ToString('N') + '.pgpass')
     $started = Get-Date
     $format = if ($Manual) { 'yyyy-MM-dd_HH-mm-ss-fff' } else { 'yyyy-MM-dd' }
     $archiveName = $started.ToString($format, [Globalization.CultureInfo]::InvariantCulture) + '.tar'
-    $mode = if ($Manual) { 'manual' } else { 'scheduled' }
-    $runLog = @("$($started.ToString('yyyy-MM-dd HH:mm:ss')) ($mode)")
+    $runLog = @("$($started.ToString('yyyy-MM-dd HH:mm:ss')) ($mode)", "Tools: $($plan.Binaries)")
     $failed = $false
     try {
         [IO.File]::WriteAllBytes($passfilePath, $passfileBytes)
@@ -170,7 +257,7 @@ try {
 catch {
     [Console]::Error.WriteLine($_.Exception.Message)
     if ($null -ne $runLock) {
-        Write-AtomicText $lastRunPath ("$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $($_.Exception.Message)")
+        Write-AtomicText $lastRunPath ("$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') ($mode) $($_.Exception.Message)")
     }
     exit 1
 }

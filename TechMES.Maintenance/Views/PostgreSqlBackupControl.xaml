@@ -37,7 +37,7 @@
                     </ItemsControl>
                     <TextBlock x:Name="ToolsStatus" Style="{StaticResource SettingsHintText}" />
                     <TextBlock x:Name="ReadinessStatus" Style="{StaticResource SettingsHintText}" />
-                    <TextBlock Text="Задание Windows запускается от SYSTEM. Проверьте, что эта учётная запись может записывать архивы в выбранную папку."
+                    <TextBlock Text="При сохранении сетевые утилиты копируются на этот компьютер. Задание Windows запускается от SYSTEM. Этой учётной записи нужен доступ на запись в папку архивов."
                                Style="{StaticResource SettingsHintText}" />
                     <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
                         <ui:Button x:Name="CheckButton" Content="Проверить" Click="OnCheckClick" Margin="0,0,8,0" />
