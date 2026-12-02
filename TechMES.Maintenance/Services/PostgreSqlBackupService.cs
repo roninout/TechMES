@@ -51,16 +51,40 @@ internal sealed partial class PostgreSqlBackupService
         if (!Path.IsPathFullyQualified(folder))
             return [];
 
-        var directory = new DirectoryInfo(Path.Combine(folder, DatabaseDirectory(database)));
-        if (!directory.Exists)
-            return [];
+        var legacyDirectory = LegacyDatabaseDirectory(database);
+        var archivePrefix = FileSystemDatabaseName(database, legacyDirectory);
 
-        return directory.EnumerateFiles("*.tar")
-            .Where(file => DateTime.TryParseExact(Path.GetFileNameWithoutExtension(file.Name),
-                ["yyyy-MM-dd", "yyyy-MM-dd_HH-mm-ss-fff"], CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
-            .OrderByDescending(file => file.Name, StringComparer.Ordinal)
+        return new[] { archivePrefix, legacyDirectory }
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Select(directory => new DirectoryInfo(Path.Combine(folder, directory)))
+            .Where(directory => directory.Exists)
+            .SelectMany(directory => directory.EnumerateFiles("*.tar"))
+            .Where(file => IsArchiveName(Path.GetFileNameWithoutExtension(file.Name), archivePrefix))
+            .OrderByDescending(file => file.LastWriteTimeUtc)
+            .ThenByDescending(file => file.Name, StringComparer.Ordinal)
             .Select(file => new Archive(file.Name, file.LastWriteTime, file.Length / (1024d * 1024d)))
             .ToArray();
+    }
+
+    private static bool IsArchiveName(string name, string archivePrefix)
+    {
+        var prefix = archivePrefix + "_";
+        if (!name.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            return DateTime.TryParseExact(name, ["yyyy-MM-dd", "yyyy-MM-dd_HH-mm-ss-fff"],
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
+        }
+
+        var stamp = name.AsSpan(prefix.Length);
+        var suffix = stamp.LastIndexOf('_');
+        if (suffix > 10 && int.TryParse(stamp[(suffix + 1)..], NumberStyles.None, CultureInfo.InvariantCulture, out var sequence)
+            && sequence >= 2)
+        {
+            stamp = stamp[..suffix];
+        }
+
+        return DateTime.TryParseExact(stamp, ["yyyy-MM-dd", "yyyy-MM-dd_HH-mm-ss", "yyyy-MM-dd_HH-mm-ss-fff"],
+            CultureInfo.InvariantCulture, DateTimeStyles.None, out _);
     }
 
     public static async Task SaveAsync(Settings settings, TypedAppSettingsViewModel runtime)
@@ -126,6 +150,13 @@ internal sealed partial class PostgreSqlBackupService
         var endpoints = validateBackup ? GetEndpoints(runtime) : [];
         var binaries = validateBackup ? FindBinaries(settings.Binaries) : settings.Binaries;
         var folder = settings.Folder.Length == 0 ? "" : Path.GetFullPath(settings.Folder);
+        var configuredDatabases = validateBackup ? ConfiguredDatabases(runtime) : [];
+        var caseCollisions = configuredDatabases.Concat(settings.Databases)
+            .Distinct(StringComparer.Ordinal)
+            .GroupBy(name => name, StringComparer.OrdinalIgnoreCase)
+            .Where(group => group.Count() > 1)
+            .Select(group => group.Key)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
         return JsonSerializer.Serialize(new
         {
@@ -134,7 +165,18 @@ internal sealed partial class PostgreSqlBackupService
             settings.Time,
             settings.Databases,
             Binaries = binaries,
-            Entries = settings.Databases.Select(name => new { Name = name, Directory = DatabaseDirectory(name) }).ToArray(),
+            Entries = settings.Databases.Select(name =>
+            {
+                var legacyDirectory = LegacyDatabaseDirectory(name);
+                var archivePrefix = FileSystemDatabaseName(name, legacyDirectory);
+                return new
+                {
+                    Name = name,
+                    Directory = caseCollisions.Contains(name) ? legacyDirectory : archivePrefix,
+                    ArchivePrefix = archivePrefix,
+                    LegacyDirectory = legacyDirectory
+                };
+            }).ToArray(),
             Endpoints = endpoints.Select(endpoint => new
             {
                 endpoint.Host, endpoint.Port, endpoint.Username, endpoint.RootCertificate,
@@ -247,7 +289,23 @@ internal sealed partial class PostgreSqlBackupService
         catch (ArgumentException) { throw new InvalidOperationException("Проверьте формат строки подключения Main DB."); }
     }
 
-    private static string DatabaseDirectory(string database)
+    private static string FileSystemDatabaseName(string database, string fallback)
+    {
+        if (database.Length == 0 || database[^1] is '.' or ' ' || database.Any(char.IsControl) ||
+            database.IndexOfAny(['<', '>', ':', '"', '/', '\\', '|', '?', '*']) >= 0 ||
+            ReservedWindowsName().IsMatch(database.Split('.', 2)[0].TrimEnd(' ')))
+        {
+            return fallback;
+        }
+
+        return database;
+    }
+
+    [GeneratedRegex(@"^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|COM[1-9¹²³]|LPT[1-9¹²³])$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ReservedWindowsName();
+
+    private static string LegacyDatabaseDirectory(string database)
     {
         var prefix = new string(database.Take(45).Select(character => char.IsAsciiLetterOrDigit(character) || character is '_' or '-' ? character : '_').ToArray());
         var hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(database)))[..16].ToLowerInvariant();

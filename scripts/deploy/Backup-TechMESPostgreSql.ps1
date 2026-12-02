@@ -35,6 +35,16 @@ function Test-NetworkToolsFolder([string]$Folder) {
     return $drive.DriveType -eq [IO.DriveType]::Network
 }
 
+function Get-ContentKey([string]$Text) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try {
+        return [BitConverter]::ToString($sha.ComputeHash($utf8.GetBytes($Text))).Replace('-', '')
+    }
+    finally {
+        $sha.Dispose()
+    }
+}
+
 function Copy-PostgreSqlClientLocally([string]$Folder) {
     $executables = @('pg_dump.exe', 'pg_restore.exe')
     $paths = @($executables | ForEach-Object { Join-Path $Folder $_ })
@@ -43,16 +53,9 @@ function Copy-PostgreSqlClientLocally([string]$Folder) {
     })
     $files = @(Get-FileHash -LiteralPath ($paths | Sort-Object) -Algorithm SHA256)
     $manifest = ($files | ForEach-Object { "$([IO.Path]::GetFileName($_.Path)) $($_.Hash)" }) -join [Environment]::NewLine
-    $sha = [Security.Cryptography.SHA256]::Create()
-    try {
-        $key = [BitConverter]::ToString($sha.ComputeHash($utf8.GetBytes($manifest))).Replace('-', '')
-    }
-    finally {
-        $sha.Dispose()
-    }
 
     # Published client copies are immutable, so a running task can finish with its original files.
-    $destination = Join-Path $PSScriptRoot ("pg-client-" + $key)
+    $destination = Join-Path $PSScriptRoot ("pg-client-" + (Get-ContentKey $manifest))
     if ([IO.Directory]::Exists($destination)) {
         foreach ($exe in $executables) {
             Invoke-PgTool (Join-Path $destination $exe) @('--version')
@@ -143,14 +146,58 @@ function Invoke-PgTool([string]$Tool, [string[]]$Arguments) {
     }
 }
 
-function Export-Database($Plan, $Entry, [string]$ArchiveName) {
+function Get-ArchivePath($Plan, $Entry, [string]$Directory, [datetime]$Started) {
+    $culture = [Globalization.CultureInfo]::InvariantCulture
+    $day = $Started.ToString('yyyy-MM-dd', $culture)
+
+    if (-not $Entry.ArchivePrefix) {
+        # A scheduled plan saved before this update can still run until it is saved again.
+        $stamp = if ($Manual) { $Started.ToString('yyyy-MM-dd_HH-mm-ss-fff', $culture) } else { $day }
+        $legacyPath = Join-Path $Directory ($stamp + '.tar')
+        if (-not [IO.File]::Exists($legacyPath)) { return $legacyPath }
+        return
+    }
+
+    $directoryKey = [IO.Path]::GetFullPath($Directory).TrimEnd([char[]]'\/').ToUpperInvariant()
+    $receipt = Join-Path $PSScriptRoot ('daily-' + (Get-ContentKey ($directoryKey + '|' + $Entry.Name)) + '.txt')
+    $reservedName = if ([IO.File]::Exists($receipt)) { [IO.File]::ReadAllText($receipt) } else { '' }
+    $datePrefix = "$($Entry.ArchivePrefix)_$day"
+
+    if (-not $Manual) {
+        if ($reservedName.StartsWith($datePrefix + '_', [StringComparison]::Ordinal) -and
+            [IO.Path]::GetFileName($reservedName) -ceq $reservedName -and
+            [IO.File]::Exists((Join-Path $Directory $reservedName))) {
+            return
+        }
+
+        $legacyDirectory = Join-Path $Plan.Folder $Entry.LegacyDirectory
+        if ([IO.File]::Exists((Join-Path $legacyDirectory ($day + '.tar'))) -or
+            [IO.File]::Exists((Join-Path $Directory ($day + '.tar'))) -or
+            [IO.File]::Exists((Join-Path $Directory ($datePrefix + '.tar')))) {
+            return
+        }
+    }
+
+    $stem = $datePrefix + '_' + $Started.ToString('HH-mm-ss', $culture)
+    $name = $stem + '.tar'
+    $sequence = 2
+    while ([IO.File]::Exists((Join-Path $Directory $name)) -or ($Manual -and $name -eq $reservedName)) {
+        $name = $stem + '_' + $sequence.ToString($culture) + '.tar'
+        $sequence++
+    }
+
+    # Reserve the scheduled name before creating the file. A retry checks that the archive exists.
+    if (-not $Manual) { Write-AtomicText $receipt $name }
+    return (Join-Path $Directory $name)
+}
+
+function Export-Database($Plan, $Entry, [datetime]$Started) {
     $targetDirectory = Join-Path $Plan.Folder $Entry.Directory
+    $archivePath = Get-ArchivePath $Plan $Entry $targetDirectory $Started
+    if (-not $archivePath) { return 'archive already exists' }
+
     try {
         [IO.Directory]::CreateDirectory($targetDirectory) | Out-Null
-        $archivePath = Join-Path $targetDirectory $ArchiveName
-        if ([IO.File]::Exists($archivePath)) {
-            return 'archive already exists'
-        }
         $probePath = Join-Path $targetDirectory ('.' + [guid]::NewGuid().ToString('N') + '.tmp')
         $probe = [IO.FileStream]::new($probePath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write,
             [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose)
@@ -177,7 +224,7 @@ function Export-Database($Plan, $Entry, [string]$ArchiveName) {
                 Invoke-PgTool (Join-Path $Plan.Binaries 'pg_dump.exe') @('--no-password', '--format=tar', "--file=$partial")
                 Invoke-PgTool (Join-Path $Plan.Binaries 'pg_restore.exe') @('--list', $partial)
                 [IO.File]::Move($partial, $archivePath)
-                return "saved $ArchiveName from $($endpoint.Host):$($endpoint.Port)"
+                return "saved $([IO.Path]::GetFileName($archivePath)) from $($endpoint.Host):$($endpoint.Port)"
             }
             catch {
                 $failures += "$($endpoint.Host):$($endpoint.Port) $($_.Exception.Message)"
@@ -229,8 +276,6 @@ try {
     }
     $passfilePath = Join-Path $PSScriptRoot ([guid]::NewGuid().ToString('N') + '.pgpass')
     $started = Get-Date
-    $format = if ($Manual) { 'yyyy-MM-dd_HH-mm-ss-fff' } else { 'yyyy-MM-dd' }
-    $archiveName = $started.ToString($format, [Globalization.CultureInfo]::InvariantCulture) + '.tar'
     $runLog = @("$($started.ToString('yyyy-MM-dd HH:mm:ss')) ($mode)", "Tools: $($plan.Binaries)")
     $failed = $false
     try {
@@ -239,7 +284,7 @@ try {
         Remove-Item Env:PGPASSWORD, Env:PGSERVICE, Env:PGHOSTADDR -ErrorAction SilentlyContinue
         foreach ($entry in $plan.Entries) {
             try {
-                $result = Export-Database $plan $entry $archiveName
+                $result = Export-Database $plan $entry $started
                 $runLog += "$($entry.Name): $result"
             }
             catch {
