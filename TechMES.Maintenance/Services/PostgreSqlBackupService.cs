@@ -6,13 +6,14 @@ using System.Security.Cryptography;
 using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Win32;
 using Npgsql;
 using TechMES.Maintenance.ViewModels;
 
 namespace TechMES.Maintenance.Services;
 
-internal sealed class PostgreSqlBackupService
+internal sealed partial class PostgreSqlBackupService
 {
     private const string ScriptName = "Backup-TechMESPostgreSql.ps1";
     private static string Storage => Path.Combine(
@@ -20,7 +21,7 @@ internal sealed class PostgreSqlBackupService
     private static string PlanPath => Path.Combine(Storage, "backup.json");
     public static string LastRunPath => Path.Combine(Storage, "last-run.log");
 
-    public sealed record Settings(bool Enabled, string Folder, string Time, string[] Databases);
+    public sealed record Settings(bool Enabled, string Folder, string Time, string[] Databases, string? Binaries = null);
     public sealed record Archive(string Name, DateTime LastWriteTime, double SizeMb);
 
     public static Settings? Load()
@@ -47,7 +48,7 @@ internal sealed class PostgreSqlBackupService
 
     public static IReadOnlyList<Archive> ListArchives(string folder, string database)
     {
-        if (string.IsNullOrWhiteSpace(folder))
+        if (!Path.IsPathFullyQualified(folder))
             return [];
 
         var directory = new DirectoryInfo(Path.Combine(folder, DatabaseDirectory(database)));
@@ -55,7 +56,8 @@ internal sealed class PostgreSqlBackupService
             return [];
 
         return directory.EnumerateFiles("*.tar")
-            .Where(file => DateOnly.TryParseExact(Path.GetFileNameWithoutExtension(file.Name), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            .Where(file => DateTime.TryParseExact(Path.GetFileNameWithoutExtension(file.Name),
+                ["yyyy-MM-dd", "yyyy-MM-dd_HH-mm-ss-fff"], CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
             .OrderByDescending(file => file.Name, StringComparer.Ordinal)
             .Select(file => new Archive(file.Name, file.LastWriteTime, file.Length / (1024d * 1024d)))
             .ToArray();
@@ -63,28 +65,40 @@ internal sealed class PostgreSqlBackupService
 
     public static async Task SaveAsync(Settings settings, TypedAppSettingsViewModel runtime)
     {
-        using var identity = WindowsIdentity.GetCurrent();
-        if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
-            throw new InvalidOperationException("Запустите Maintenance от имени администратора для настройки задания.");
+        RequireAdministrator();
 
         if (!TimeOnly.TryParseExact(settings.Time, "HH:mm", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
             throw new InvalidOperationException("Укажите время в формате HH:mm.");
 
-        if (settings.Enabled && (settings.Databases.Length == 0 || !Path.IsPathFullyQualified(settings.Folder)))
-            throw new InvalidOperationException("Укажите абсолютный путь к папке и выберите хотя бы одну базу.");
-
-        if (settings.Folder.Length > 0)
-        {
-            if (!Path.IsPathFullyQualified(settings.Folder))
-                throw new InvalidOperationException("Укажите абсолютный путь к папке.");
-            settings = settings with { Folder = Path.GetFullPath(settings.Folder) };
-        }
-
-        var endpoints = settings.Enabled ? GetEndpoints(runtime) : [];
-        var binaries = settings.Enabled ? FindBinaries() : "";
+        var plan = CreatePlan(settings, runtime, settings.Enabled);
 
         EnsurePrivateStorage();
         using var saveLock = new FileStream(Path.Combine(Storage, "save.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None);
+        await InvokeWorkerAsync(InstallWorker(), "-Register", plan, "Windows Task Scheduler не сохранил задание.");
+    }
+
+    public static async Task CreateBackupAsync(Settings settings, TypedAppSettingsViewModel runtime)
+    {
+        RequireAdministrator();
+        var plan = CreatePlan(settings, runtime, validateBackup: true);
+        EnsurePrivateStorage();
+
+        string worker;
+        using (new FileStream(Path.Combine(Storage, "save.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+            worker = InstallWorker();
+
+        await InvokeWorkerAsync(worker, "-Manual", plan, "Не удалось создать все архивы. См. результат последнего запуска.");
+    }
+
+    private static void RequireAdministrator()
+    {
+        using var identity = WindowsIdentity.GetCurrent();
+        if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
+            throw new InvalidOperationException("Запустите Maintenance от имени администратора.");
+    }
+
+    private static string InstallWorker()
+    {
         var packagedScript = Path.Combine(AppContext.BaseDirectory, "Tools", ScriptName);
         var installedScript = Path.Combine(Storage, ScriptName);
         var scriptCopy = Path.Combine(Storage, Guid.NewGuid().ToString("N") + ".ps1");
@@ -98,24 +112,47 @@ internal sealed class PostgreSqlBackupService
         {
             File.Delete(scriptCopy);
         }
+        return installedScript;
+    }
 
-        var plan = JsonSerializer.Serialize(new
+    private static string CreatePlan(Settings settings, TypedAppSettingsViewModel runtime, bool validateBackup)
+    {
+        if (validateBackup && (settings.Databases.Length == 0 || !Path.IsPathFullyQualified(settings.Folder)))
+            throw new InvalidOperationException("Укажите абсолютный путь к папке и выберите хотя бы одну базу.");
+
+        if (settings.Folder.Length > 0 && !Path.IsPathFullyQualified(settings.Folder))
+            throw new InvalidOperationException("Укажите абсолютный путь к папке.");
+
+        var endpoints = validateBackup ? GetEndpoints(runtime) : [];
+        var binaries = validateBackup ? FindBinaries(settings.Binaries) : settings.Binaries;
+        var folder = settings.Folder.Length == 0 ? "" : Path.GetFullPath(settings.Folder);
+
+        return JsonSerializer.Serialize(new
         {
             settings.Enabled,
-            settings.Folder,
+            Folder = folder,
             settings.Time,
             settings.Databases,
             Binaries = binaries,
             Entries = settings.Databases.Select(name => new { Name = name, Directory = DatabaseDirectory(name) }).ToArray(),
             Endpoints = endpoints.Select(endpoint => new
             {
-                endpoint.Host, endpoint.Port, endpoint.Username, endpoint.SslMode, endpoint.RootCertificate
+                endpoint.Host, endpoint.Port, endpoint.Username, endpoint.RootCertificate,
+                SslMode = endpoint.SslMode switch
+                {
+                    SslMode.VerifyCA => "verify-ca",
+                    SslMode.VerifyFull => "verify-full",
+                    _ => endpoint.SslMode.ToString().ToLowerInvariant()
+                }
             }).ToArray(),
             Passfile = string.Join("\n", endpoints.Where(endpoint => endpoint.Password.Length != 0).Select(endpoint =>
                 string.Join(":", EscapePassfile(endpoint.Host), endpoint.Port.ToString(CultureInfo.InvariantCulture), "*",
                     EscapePassfile(endpoint.Username), EscapePassfile(endpoint.Password))))
         });
+    }
 
+    private static async Task InvokeWorkerAsync(string script, string mode, string plan, string fallbackError)
+    {
         var start = new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), @"WindowsPowerShell\v1.0\powershell.exe"))
         {
             UseShellExecute = false,
@@ -127,7 +164,7 @@ internal sealed class PostgreSqlBackupService
             StandardErrorEncoding = Encoding.UTF8
         };
 
-        foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", installedScript, "-Register" })
+        foreach (var argument in new[] { "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", script, mode })
             start.ArgumentList.Add(argument);
 
         using var process = Process.Start(start) ?? throw new InvalidOperationException("Не удалось запустить Windows PowerShell.");
@@ -137,10 +174,10 @@ internal sealed class PostgreSqlBackupService
         await process.WaitForExitAsync();
         var error = (await errorTask).Trim();
         if (process.ExitCode != 0)
-            throw new InvalidOperationException(error.Length > 0 ? error : "Windows Task Scheduler не сохранил задание.");
+            throw new InvalidOperationException(error.Length > 0 ? error : fallbackError);
     }
 
-    private sealed record Endpoint(string Host, int Port, string Username, string Password, string SslMode, string? RootCertificate);
+    private sealed record Endpoint(string Host, int Port, string Username, string Password, SslMode SslMode, string? RootCertificate);
 
     private static Endpoint[] GetEndpoints(TypedAppSettingsViewModel runtime)
     {
@@ -156,12 +193,7 @@ internal sealed class PostgreSqlBackupService
 
         var endpoints = connections.SelectMany(connection => connection.Host!.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
                 .Select(hostName => new Endpoint(hostName, connection.Port, connection.Username!, connection.Password ?? "",
-                    connection.SslMode switch
-                    {
-                        SslMode.VerifyCA => "verify-ca",
-                        SslMode.VerifyFull => "verify-full",
-                        _ => connection.SslMode.ToString().ToLowerInvariant()
-                    }, connection.RootCertificate)))
+                    connection.SslMode, connection.RootCertificate)))
             .Distinct()
             .ToArray();
         if (endpoints.Length == 0 || endpoints.Any(endpoint => endpoint.Host == "*"))
@@ -169,11 +201,18 @@ internal sealed class PostgreSqlBackupService
         return endpoints;
     }
 
-    private static string FindBinaries()
+    private static string FindBinaries(string? configuredFolder)
     {
         static bool HasTools(string folder) => Path.IsPathFullyQualified(folder)
             && File.Exists(Path.Combine(folder, "pg_dump.exe"))
             && File.Exists(Path.Combine(folder, "pg_restore.exe"));
+
+        if (!string.IsNullOrWhiteSpace(configuredFolder))
+        {
+            if (HasTools(configuredFolder))
+                return Path.GetFullPath(configuredFolder);
+            throw new InvalidOperationException($"В папке {configuredFolder} не найдены обе утилиты pg_dump.exe и pg_restore.exe.");
+        }
 
         var standard = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "PostgreSQL", "18", "bin");
         if (HasTools(standard))
@@ -187,8 +226,20 @@ internal sealed class PostgreSqlBackupService
                 return registeredPath;
         }
 
-        throw new InvalidOperationException("Установите клиентские утилиты pg_dump и pg_restore PostgreSQL 18 на компьютере планировщика.");
+        using var service = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\postgresql-x64-18");
+        if (service?.GetValue("ImagePath") is string imagePath)
+        {
+            var match = ToolServicePath().Match(Environment.ExpandEnvironmentVariables(imagePath));
+            var serviceFolder = match.Success ? Path.GetDirectoryName(match.Groups["exe"].Value) : null;
+            if (serviceFolder is not null && HasTools(serviceFolder))
+                return serviceFolder;
+        }
+
+        throw new InvalidOperationException("Укажите папку bin, в которой находятся pg_dump.exe и pg_restore.exe PostgreSQL 18.");
     }
+
+    [GeneratedRegex("""^\s*(?:"(?<exe>[^"]+\.exe)"|(?<exe>.+?\.exe))(?:\s|$)""", RegexOptions.IgnoreCase)]
+    private static partial Regex ToolServicePath();
 
     private static NpgsqlConnectionStringBuilder ParseConnection(string connectionString)
     {

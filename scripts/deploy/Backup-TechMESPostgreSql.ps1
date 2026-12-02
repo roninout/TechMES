@@ -1,6 +1,6 @@
 # Windows PowerShell 5.1. Maintenance installs this script in its private ProgramData directory.
 [CmdletBinding()]
-param([switch]$Register)
+param([switch]$Register, [switch]$Manual)
 
 $ErrorActionPreference = 'Stop'
 $utf8 = New-Object System.Text.UTF8Encoding($false)
@@ -24,9 +24,13 @@ function Write-AtomicText([string]$Path, [string]$Text) {
     }
 }
 
-function Set-BackupTask {
+function Read-PlanInput {
     [Console]::InputEncoding = $utf8
-    $plan = [Console]::In.ReadToEnd() | ConvertFrom-Json
+    [Console]::In.ReadToEnd() | ConvertFrom-Json
+}
+
+function Set-BackupTask {
+    $plan = Read-PlanInput
     $clock = [datetime]::ParseExact($plan.Time, 'HH:mm', [Globalization.CultureInfo]::InvariantCulture)
     $powerShellPath = Join-Path $PSHOME 'powershell.exe'
     $scriptPath = Join-Path $PSScriptRoot 'Backup-TechMESPostgreSql.ps1'
@@ -67,10 +71,10 @@ function Invoke-PgTool([string]$Tool, [string[]]$Arguments) {
     }
 }
 
-function Export-Database($Plan, $Entry, [string]$Day) {
+function Export-Database($Plan, $Entry, [string]$ArchiveName) {
     $targetDirectory = Join-Path $Plan.Folder $Entry.Directory
     [IO.Directory]::CreateDirectory($targetDirectory) | Out-Null
-    $archivePath = Join-Path $targetDirectory ($Day + '.tar')
+    $archivePath = Join-Path $targetDirectory $ArchiveName
     if ([IO.File]::Exists($archivePath)) {
         return 'archive already exists'
     }
@@ -92,7 +96,7 @@ function Export-Database($Plan, $Entry, [string]$Day) {
                 Invoke-PgTool (Join-Path $Plan.Binaries 'pg_dump.exe') @('--no-password', '--format=tar', "--file=$partial")
                 Invoke-PgTool (Join-Path $Plan.Binaries 'pg_restore.exe') @('--list', $partial)
                 [IO.File]::Move($partial, $archivePath)
-                return "saved $($endpoint.Host):$($endpoint.Port)"
+                return "saved $ArchiveName from $($endpoint.Host):$($endpoint.Port)"
             }
             catch {
                 $failures += "$($endpoint.Host):$($endpoint.Port) $($_.Exception.Message)"
@@ -106,6 +110,7 @@ function Export-Database($Plan, $Entry, [string]$Day) {
     }
 }
 
+$runLock = $null
 try {
     [Console]::OutputEncoding = $utf8
     Add-Type -AssemblyName System.Security
@@ -114,16 +119,32 @@ try {
         exit 0
     }
 
-    $plan = [IO.File]::ReadAllText($planPath) | ConvertFrom-Json
-    if (-not $plan.Enabled) { exit 0 }
+    try {
+        $runLock = [IO.File]::Open((Join-Path $PSScriptRoot 'run.lock'),
+            [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None)
+    }
+    catch {
+        throw "Another backup may be running. Cannot acquire the backup lock: $($_.Exception.Message)"
+    }
 
-    $key = [Convert]::FromBase64String($plan.Passfile)
-    $passfileBytes = [Security.Cryptography.ProtectedData]::Unprotect(
-        $key, $null, [Security.Cryptography.DataProtectionScope]::LocalMachine)
+    if ($Manual) {
+        # Manual settings arrive on stdin and are not written into the scheduled plan.
+        $plan = Read-PlanInput
+        $passfileBytes = $utf8.GetBytes($plan.Passfile + [Environment]::NewLine)
+    }
+    else {
+        $plan = [IO.File]::ReadAllText($planPath) | ConvertFrom-Json
+        if (-not $plan.Enabled) { exit 0 }
+        $key = [Convert]::FromBase64String($plan.Passfile)
+        $passfileBytes = [Security.Cryptography.ProtectedData]::Unprotect(
+            $key, $null, [Security.Cryptography.DataProtectionScope]::LocalMachine)
+    }
     $passfilePath = Join-Path $PSScriptRoot ([guid]::NewGuid().ToString('N') + '.pgpass')
     $started = Get-Date
-    $day = $started.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture)
-    $runLog = @($started.ToString('yyyy-MM-dd HH:mm:ss'))
+    $format = if ($Manual) { 'yyyy-MM-dd_HH-mm-ss-fff' } else { 'yyyy-MM-dd' }
+    $archiveName = $started.ToString($format, [Globalization.CultureInfo]::InvariantCulture) + '.tar'
+    $mode = if ($Manual) { 'manual' } else { 'scheduled' }
+    $runLog = @("$($started.ToString('yyyy-MM-dd HH:mm:ss')) ($mode)")
     $failed = $false
     try {
         [IO.File]::WriteAllBytes($passfilePath, $passfileBytes)
@@ -131,7 +152,7 @@ try {
         Remove-Item Env:PGPASSWORD, Env:PGSERVICE, Env:PGHOSTADDR -ErrorAction SilentlyContinue
         foreach ($entry in $plan.Entries) {
             try {
-                $result = Export-Database $plan $entry $day
+                $result = Export-Database $plan $entry $archiveName
                 $runLog += "$($entry.Name): $result"
             }
             catch {
@@ -148,8 +169,11 @@ try {
 }
 catch {
     [Console]::Error.WriteLine($_.Exception.Message)
-    if (-not $Register) {
+    if ($null -ne $runLock) {
         Write-AtomicText $lastRunPath ("$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $($_.Exception.Message)")
     }
     exit 1
+}
+finally {
+    if ($null -ne $runLock) { $runLock.Dispose() }
 }

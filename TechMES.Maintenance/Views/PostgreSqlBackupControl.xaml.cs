@@ -9,8 +9,8 @@ namespace TechMES.Maintenance.Views;
 public partial class PostgreSqlBackupControl : UserControl
 {
     private bool _initialized;
-    private string _savedFolder = "";
     private int _archiveRequest;
+    private int _diagnosticsRequest;
 
     public PostgreSqlBackupControl() => InitializeComponent();
 
@@ -33,17 +33,19 @@ public partial class PostgreSqlBackupControl : UserControl
                 if (settings is not null)
                 {
                     ScheduleEnabled.IsChecked = settings.Enabled;
-                    BackupFolder.Text = _savedFolder = settings.Folder;
+                    BackupFolder.Text = settings.Folder;
                     BackupTime.Text = settings.Time;
+                    ToolsFolder.Text = settings.Binaries ?? "";
                 }
 
                 PopulateDatabases(window, settings?.Databases ?? []);
-                _initialized = true;
             }
             catch (Exception ex)
             {
                 BackupStatus.Text = ex.Message;
             }
+            _initialized = true;
+            await CheckReadinessAsync(window);
         }
 
         await RefreshAsync();
@@ -70,6 +72,83 @@ public partial class PostgreSqlBackupControl : UserControl
             BackupFolder.Text = dialog.FolderName;
     }
 
+    private void OnBrowseToolsClick(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFolderDialog { Title = "Папка bin с pg_dump.exe и pg_restore.exe" };
+        if (dialog.ShowDialog(Window.GetWindow(this)) == true)
+            ToolsFolder.Text = dialog.FolderName;
+    }
+
+    private void OnBackupInputChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_initialized)
+            return;
+
+        ++_diagnosticsRequest;
+        if (ReferenceEquals(sender, ToolsFolder) || !CheckButton.IsEnabled)
+            ToolsStatus.Text = "";
+        ReadinessStatus.Text = "Параметры изменены. Нажмите «Проверить», чтобы обновить диагностику.";
+    }
+
+    private async void OnCheckClick(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is MainWindow window)
+            await CheckReadinessAsync(window);
+    }
+
+    private async Task CheckReadinessAsync(MainWindow window)
+    {
+        var request = ++_diagnosticsRequest;
+        CheckButton.IsEnabled = false;
+        ToolsStatus.Text = "Проверка утилит, папки и подключения к PostgreSQL…";
+        ReadinessStatus.Text = "";
+        try
+        {
+            var result = await PostgreSqlBackupService.DiagnoseAsync(CurrentSettings(), window.TypedAppSettings);
+            if (request == _diagnosticsRequest)
+            {
+                ToolsStatus.Text = result.Tools;
+                ReadinessStatus.Text = result.Readiness;
+            }
+        }
+        catch (Exception ex)
+        {
+            if (request == _diagnosticsRequest)
+                ReadinessStatus.Text = ex.Message;
+        }
+        finally
+        {
+            CheckButton.IsEnabled = true;
+        }
+    }
+
+    private async void OnCreateBackupClick(object sender, RoutedEventArgs e)
+    {
+        if (Window.GetWindow(this) is not MainWindow window)
+            return;
+
+        Editor.IsEnabled = false;
+        BackupStatus.Text = "Создание резервных копий…";
+        try
+        {
+            await PostgreSqlBackupService.CreateBackupAsync(CurrentSettings(), window.TypedAppSettings);
+            BackupStatus.Text = "Ручное резервное копирование завершено.";
+        }
+        catch (Exception ex)
+        {
+            BackupStatus.Text = ex.Message;
+        }
+        finally
+        {
+            await RefreshAsync();
+            Editor.IsEnabled = true;
+        }
+    }
+
+    private PostgreSqlBackupService.Settings CurrentSettings() => new(
+        ScheduleEnabled.IsChecked == true, BackupFolder.Text.Trim(), BackupTime.Text.Trim(),
+        SelectedDatabases(), ToolsFolder.Text.Trim());
+
     private async void OnSaveClick(object sender, RoutedEventArgs e)
     {
         if (Window.GetWindow(this) is not MainWindow window)
@@ -79,12 +158,9 @@ public partial class PostgreSqlBackupControl : UserControl
         BackupStatus.Text = "Сохранение задания…";
         try
         {
-            var selected = SelectedDatabases();
-            var settings = new PostgreSqlBackupService.Settings(ScheduleEnabled.IsChecked == true,
-                BackupFolder.Text.Trim(), BackupTime.Text.Trim(), selected);
+            var settings = CurrentSettings();
             await PostgreSqlBackupService.SaveAsync(settings, window.TypedAppSettings);
-            _savedFolder = PostgreSqlBackupService.Load()!.Folder;
-            PopulateDatabases(window, selected);
+            PopulateDatabases(window, settings.Databases);
             BackupStatus.Text = settings.Enabled
                 ? $"Задание Windows сохранено. Ежедневно в {settings.Time}."
                 : "Ежедневное задание выключено.";
@@ -121,7 +197,7 @@ public partial class PostgreSqlBackupControl : UserControl
     {
         var request = ++_archiveRequest;
         var database = (ArchiveDatabases.SelectedItem as DatabaseChoice)?.Name;
-        var folder = _savedFolder;
+        var folder = BackupFolder.Text.Trim();
         Archives.ItemsSource = null;
         ArchiveStatus.Text = "Чтение архивов…";
 

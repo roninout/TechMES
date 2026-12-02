@@ -13,7 +13,12 @@
                     <TextBlock Text="Папка хранения архивов TAR" Style="{StaticResource SettingsFieldLabel}" />
                     <DockPanel Margin="0,4,0,10">
                         <ui:Button DockPanel.Dock="Right" Content="Выбрать папку" Margin="8,0,0,0" Click="OnBrowseClick" />
-                        <ui:TextBox x:Name="BackupFolder" />
+                        <ui:TextBox x:Name="BackupFolder" TextChanged="OnBackupInputChanged" />
+                    </DockPanel>
+                    <TextBlock Text="Папка утилит PostgreSQL (пусто — автоматический поиск)" Style="{StaticResource SettingsFieldLabel}" />
+                    <DockPanel Margin="0,4,0,10">
+                        <ui:Button DockPanel.Dock="Right" Content="Выбрать папку" Margin="8,0,0,0" Click="OnBrowseToolsClick" />
+                        <ui:TextBox x:Name="ToolsFolder" TextChanged="OnBackupInputChanged" />
                     </DockPanel>
                     <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
                         <TextBlock Text="Время запуска (местное, HH:mm)" Style="{StaticResource SettingsFieldLabel}" Margin="0,0,12,0" />
@@ -23,15 +28,23 @@
                     <ItemsControl x:Name="DatabaseChecklist" Margin="0,4,0,10">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}" Margin="0,2">
+                                <CheckBox IsChecked="{Binding IsChecked, Mode=TwoWay}" AutomationProperties.Name="{Binding Name}"
+                                          Click="OnBackupInputChanged" Margin="0,2">
                                     <TextBlock Text="{Binding Name}" />
                                 </CheckBox>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock Text="Windows Task Scheduler запускает задание на этом компьютере. Компоненты PostgreSQL 18 должны быть установлены, а папка должна быть доступна учётной записи SYSTEM."
+                    <TextBlock x:Name="ToolsStatus" Style="{StaticResource SettingsHintText}" />
+                    <TextBlock x:Name="ReadinessStatus" Style="{StaticResource SettingsHintText}" />
+                    <TextBlock Text="Задание Windows запускается от SYSTEM. Проверьте, что эта учётная запись может записывать архивы в выбранную папку."
                                Style="{StaticResource SettingsHintText}" />
-                    <ui:Button Content="Сохранить" Click="OnSaveClick" HorizontalAlignment="Right" Margin="0,8,0,0" />
+                    <WrapPanel HorizontalAlignment="Right" Margin="0,8,0,0">
+                        <ui:Button x:Name="CheckButton" Content="Проверить" Click="OnCheckClick" Margin="0,0,8,0" />
+                        <ui:Button Content="Create Backup" Click="OnCreateBackupClick" Margin="0,0,8,0" />
+                        <ui:Button Content="Сохранить" Click="OnSaveClick" />
+                    </WrapPanel>
+                    <TextBlock x:Name="BackupStatus" Style="{StaticResource SettingsHintText}" Margin="0,8,0,0" />
                 </StackPanel>
             </views:MaintenanceSection>
 
@@ -51,7 +64,7 @@
                         <ListView x:Name="Archives" MaxHeight="280" FontSize="13">
                             <ListView.View>
                                 <GridView>
-                                    <GridViewColumn Header="Файл" Width="145" DisplayMemberBinding="{Binding Name}" />
+                                    <GridViewColumn Header="Файл" Width="215" DisplayMemberBinding="{Binding Name}" />
                                     <GridViewColumn Header="Дата и время" Width="150" DisplayMemberBinding="{Binding LastWriteTime, StringFormat=dd.MM.yyyy HH:mm}" />
                                     <GridViewColumn Header="Размер, МБ" Width="100" DisplayMemberBinding="{Binding SizeMb, StringFormat=N1}" />
                                 </GridView>
@@ -60,7 +73,6 @@
                     </StackPanel>
                 </Grid>
             </views:MaintenanceSection>
-            <TextBlock x:Name="BackupStatus" Style="{StaticResource SettingsHintText}" Margin="0,8,0,0" />
             <TextBlock x:Name="LastRunStatus" Style="{StaticResource SettingsHintText}" />
         </StackPanel>
     </ScrollViewer>
