@@ -111,17 +111,23 @@
                 </StackPanel>
 
                 <StackPanel x:Name="AutomaticFailoverHelp" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource HelpStep}" Text="В этом примере Maintenance открыт на .11, который должен быть предпочтительным Primary. .12 — резервный узел. Используйте адреса своей пары." />
+
                     <TextBlock Style="{StaticResource HelpHeading}" Text="1. Проверьте пару" />
-                    <TextBlock Style="{StaticResource HelpStep}" Text="На шаге 2 выполните «Проверить пару». Оба контроллера должны отвечать по mTLS. После каждого применения политики повторяйте проверку перед следующей настройкой." />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Откройте «2. Check Replication» и нажмите «Проверить пару». Когда оба контроллера ответят по mTLS и проверка пройдёт, вернитесь в «4. Automatic Failover»." />
 
-                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Настройте аварийное автопереключение" />
-                    <TextBlock Style="{StaticResource HelpStep}" Text="Решение о повышении принимает Standby. Для перехода .11 → .12 выберите карточку .12, включите флажок и примените настройку. Для защиты в обоих направлениях настройте по очереди оба узла." />
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="2. Включите аварийное автопереключение на .12" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Выберите верхнюю карточку .12, поставьте верхний флажок «Включить аварийное автопереключение на выбранном узле» и нажмите «Экспорт настройки для выбранного узла…». Перенесите комплект на .12 и выполните команду из его инструкции с -Mode Failover." />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="В Maintenance на .11 откройте «1. Check Controllers», выберите карточку .12 и загрузите result.json из этого запуска. Затем снова нажмите «Проверить пару» на шаге 2." />
 
-                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Настройте автоматический возврат" />
-                    <TextBlock Style="{StaticResource HelpStep}" Text="Выберите предпочтительный Primary в списке и в верхней карточке. Снимите флажок автовозврата и примените политику на этом узле. Подтвердите результат и снова проверьте пару. Затем выберите карточку второго узла, оставьте тот же предпочтительный Primary в списке и включите автовозврат." />
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="3. Примените настройку на .11 со снятым флажком автовозврата" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Выберите .11 в верхней карточке и в списке «Предпочтительный Primary». Оставьте нижний флажок «Включить автовозврат» снятым и нажмите «Настроить автовозврат…». Настройка применяется локально. После применения снова нажмите «Проверить пару» на шаге 2." />
 
-                    <TextBlock Style="{StaticResource HelpHeading}" Text="4. Примените комплект для удалённого узла" />
-                    <TextBlock Style="{StaticResource HelpStep}" Text="Перенесите комплект на выбранный сервер и выполните команду из инструкции. Проверьте отчёт и загрузите result.json на шаге 1 с карточкой нужного узла. При применении настроек перезапускается служба контроллера." />
+                    <TextBlock Style="{StaticResource HelpHeading}" Text="4. Включите автовозврат на .12" />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Выберите верхнюю карточку .12. В списке «Предпочтительный Primary» оставьте .11. Поставьте нижний флажок «Включить автовозврат» и нажмите «Настроить автовозврат…». Перенесите новый комплект на .12 и выполните команду из его инструкции с -Mode Failback." />
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Загрузите новый result.json на шаге «1. Check Controllers» под карточкой .12 и снова нажмите «Проверить пару». После восстановления .11 и проверки готовности .12 сможет вернуть ему роль Primary." />
+
+                    <TextBlock Style="{StaticResource HelpStep}" Text="Верхний флажок на .11 нужен, если требуется аварийный переход с .12 на .11 при отказе PostgreSQL на .12. Для автовозврата достаточно настроек из шагов 3 и 4." />
                 </StackPanel>
 
                 <StackPanel x:Name="ServiceHelp" Visibility="Collapsed">
