@@ -271,6 +271,8 @@ public class MaintenancePageControl : UserControl
     /// <summary>Передаёт создание общего архива.</summary>
     public void OnCreateDeploymentArchiveClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
 
+    public void OnGenerateWebPageClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
+
     /// <summary>Передаёт выбор ZIP.</summary>
     public void OnChooseDeploymentArchiveClick(object sender, RoutedEventArgs e) => ForwardRoutedEvent(sender, e);
 

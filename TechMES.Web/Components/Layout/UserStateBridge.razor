@@ -15,7 +15,9 @@
         await UserState.EnsureLoadedAsync();
         if (_disposed) return;
 
-        ThemeService.SetTheme(UserState.Value.IsDarkTheme ? "standard-dark" : "standard");
+        var theme = MenuNavigation.ReadInitialTheme(Navigation.Uri)
+            ?? (UserState.Value.IsDarkTheme ? "standard-dark" : "standard");
+        ThemeService.SetTheme(theme);
         ThemeService.ThemeChanged += OnThemeChanged;
         Navigation.LocationChanged += OnLocationChanged;
         _ready = true;

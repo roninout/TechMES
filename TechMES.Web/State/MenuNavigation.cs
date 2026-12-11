@@ -2,6 +2,7 @@
 using Microsoft.AspNetCore.Components.Routing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Options;
+using TechMES.Contracts.Web;
 using TechMES.Web.Settings;
 
 namespace TechMES.Web.State;
@@ -39,7 +40,9 @@ public sealed class MenuNavigation(NavigationManager navigation, IOptionsMonitor
             if (profile == "full")
                 return MainMenuItems.All;
 
-            var allowed = settings.Profiles.FirstOrDefault(pair => pair.Key.Equals(profile, StringComparison.OrdinalIgnoreCase)).Value ?? [];
+            var allowed = profile.StartsWith(MainMenuItems.CustomPrefix, StringComparison.OrdinalIgnoreCase)
+                ? profile[MainMenuItems.CustomPrefix.Length..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                : settings.Profiles.FirstOrDefault(pair => pair.Key.Equals(profile, StringComparison.OrdinalIgnoreCase)).Value ?? [];
 
             return MainMenuItems.All.Where(item => allowed.Contains(item.Id, StringComparer.OrdinalIgnoreCase)).ToArray();
         }
@@ -61,26 +64,45 @@ public sealed class MenuNavigation(NavigationManager navigation, IOptionsMonitor
         if (string.Equals(requested, "full", StringComparison.OrdinalIgnoreCase))
             return "full";
 
+        if (requested?.StartsWith(MainMenuItems.CustomPrefix, StringComparison.OrdinalIgnoreCase) == true)
+            return requested;
+
         return settings.Profiles.Keys.FirstOrDefault(key => key.Equals(requested, StringComparison.OrdinalIgnoreCase)) ?? "full";
     }
 
-    /// <summary>
-    /// Добавляет текущий профиль к внутренней ссылке, сохраняя её параметры и fragment.
-    /// Явный menu в новой ссылке имеет приоритет. Внешние адреса не изменяются.
-    /// </summary>
+    /// <summary>Начальная тема окна WebPage. Без параметра действует сохранённый выбор пользователя.</summary>
+    public static string? ReadInitialTheme(string uri)
+    {
+        var query = QueryHelpers.ParseQuery(new System.Uri(uri).Query);
+        if (!query.TryGetValue("theme", out var values) || values.Count != 1)
+            return null;
+
+        return values[0]?.ToLowerInvariant() switch
+        {
+            "dark" => "standard-dark",
+            "light" => "standard",
+            _ => null
+        };
+    }
+
+    /// <summary>Переносит профиль меню и начальную тему во внутренние ссылки.</summary>
     public string GetUri(string uri)
     {
         var destination = navigation.ToAbsoluteUri(uri);
         var appBase = new System.Uri(navigation.BaseUri);
 
-        if (!appBase.IsBaseOf(destination) || QueryHelpers.ParseQuery(destination.Query).ContainsKey("menu"))
+        if (!appBase.IsBaseOf(destination))
             return uri;
 
-        // При работе без menu сохраняем прежние адреса без дополнительного параметра.
-        if (!QueryHelpers.ParseQuery(new System.Uri(navigation.Uri).Query).ContainsKey("menu"))
-            return uri;
+        var target = QueryHelpers.ParseQuery(destination.Query);
+        var current = QueryHelpers.ParseQuery(new System.Uri(navigation.Uri).Query);
+        if (!target.ContainsKey("menu") && current.ContainsKey("menu"))
+            uri = QueryHelpers.AddQueryString(uri, "menu", ProfileName);
 
-        return QueryHelpers.AddQueryString(uri, "menu", ProfileName);
+        if (!target.ContainsKey("theme") && ReadInitialTheme(navigation.Uri) is { } theme)
+            uri = QueryHelpers.AddQueryString(uri, "theme", theme == "standard-dark" ? "dark" : "light");
+
+        return uri;
     }
 
     /// <summary>
@@ -99,28 +121,4 @@ public sealed class MenuNavigation(NavigationManager navigation, IOptionsMonitor
     {
         return navigation.ToBaseRelativePath(uri);
     }
-}
-
-/// <summary>
-/// Определение пункта главного меню.
-/// Для Scan QR вместо ссылки вызывается существующий обработчик.
-/// </summary>
-public sealed record MainMenuItem(string Id, string Title, string Icon, string Path);
-
-/// <summary>
-/// Единый порядок и оформление пунктов верхнего меню.
-/// </summary>
-public static class MainMenuItems
-{
-    public static IReadOnlyList<MainMenuItem> All { get; } = Array.AsReadOnly<MainMenuItem>(
-    [
-        new("equipment", "Equipment", "precision_manufacturing", "/equipment"),
-        new("alarms", "Alarm", "notification_important", "/alarms"),
-        new("events", "Events", "event_note", "/events"),
-        new("soe", "SOE", "timeline", "/soe"),
-        new("calculations", "Calculations", "calculate", "/calculations"),
-        new("recipes", "Recipes", "menu_book", "/recipes"),
-        new("messages", "Messages", "mail", "/messages"),
-        new("scanqr", "Scan QR", "qr_code_scanner", "")
-    ]);
 }

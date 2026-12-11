@@ -14,10 +14,16 @@ public partial class MainWindow
 {
     private PreparedDeployment? _preparedDeployment;
     private string _packageDeploymentLog = "";
+    private string _webPageStatus = "";
     private static string PackageDeploymentProfilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "TechMES", "Maintenance", "package-deployment.json");
     public PackageDeploymentOptions PackageDeployment { get; } = LoadPackageDeployment();
     public string PreparedDeploymentFolder => _preparedDeployment?.Directory ?? "Комплект пока не подготовлен.";
     public string PackageDeploymentLog { get => _packageDeploymentLog; private set { _packageDeploymentLog = value; OnPropertyChanged(nameof(PackageDeploymentLog)); } }
+    public string WebPageStatus
+    {
+        get => _webPageStatus;
+        private set { _webPageStatus = value; OnPropertyChanged(nameof(WebPageStatus)); }
+    }
 
     /// <summary>Читает отдельные профили; повреждение файла требует явного исправления и сохранения.</summary>
     private static PackageDeploymentOptions LoadPackageDeployment()
@@ -87,6 +93,20 @@ public partial class MainWindow
     {
         try { SavePackageDeploymentProfiles(); AppendPackageDeploymentLog("Профили сохранены: " + PackageDeploymentProfilePath); }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Профили Deployment", MessageBoxButton.OK, MessageBoxImage.Error); }
+    }
+
+    private void OnGenerateWebPageClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            WebPageStatus = "Скрипт создан: " + WebPageScript.Write(PackageDeployment);
+            AppendPackageDeploymentLog(WebPageStatus);
+        }
+        catch (Exception ex)
+        {
+            WebPageStatus = ex.Message;
+            MessageBox.Show(this, ex.Message, "WebPage", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
     }
 
     /// <summary>Собирает общий архив в локальную папку Deployment.</summary>

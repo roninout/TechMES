@@ -43,6 +43,15 @@ function Test-ProtectedPath([string]$Relative) {
     return $name -match '^(appsettings.*\.json|maintenance\.settings\.json|user-state\.json)$' -or $name -match '\.(pfx|p12|pem|key)$' -or $Relative -match '(^|/)(logs|data|certs|backups)/'
 }
 
+function Get-WebPageHash($Profile) {
+    $property=$Profile.PSObject.Properties['WebPageSha256']
+    if ($property -and $null -ne $property.Value) {
+        if ($property.Value -isnot [string] -or $property.Value -notmatch '^[0-9A-Fa-f]{64}$') { throw 'Invalid WebPage fingerprint.' }
+        return $property.Value
+    }
+    return ''
+}
+
 # Gets the installation directory from the registered service image.
 function Get-ServiceFolder($Service, [string]$ExpectedExe) {
     $match=[regex]::Match($Service.PathName,'^\s*(?:"([^"\r\n]+\.exe)"|(.+?\.exe))(?:\s|$)','IgnoreCase')
@@ -364,7 +373,7 @@ function Invoke-LocalDeployment($Profile, [string]$PayloadRoot, $Caller) {
         }
         $seen=@{}
         foreach ($file in $part.Files) {
-            if ((Test-ProtectedPath $file.Path) -or $seen.ContainsKey($file.Path)) { throw "Protected or duplicate payload path: $($file.Path)" }
+            if ((Test-ProtectedPath $file.Path) -or $seen.ContainsKey($file.Path) -or ($key -eq 'web' -and $file.Path -ieq 'WebPage.ps1')) { throw "Protected or duplicate payload path: $($file.Path)" }
             $seen[$file.Path]=$true
             $from=Get-SafePath $source $file.Path
             $to=Get-SafePath $target $file.Path
@@ -386,6 +395,14 @@ function Invoke-LocalDeployment($Profile, [string]$PayloadRoot, $Caller) {
             $configs += @(Get-ChildItem -LiteralPath $target -Filter 'appsettings*.json' -File -Force | ForEach-Object { Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256 })
         }
     }
+    $webPageHash=Get-WebPageHash $Profile
+    if ($webPageHash) {
+        $from=Get-SafePath $PayloadRoot 'Launchers/WebPage.ps1'
+        $to=Get-SafePath $install 'Web/WebPage.ps1'
+        if (!(Test-Path -LiteralPath $from -PathType Leaf) -or (Get-FileHash -LiteralPath $from -Algorithm SHA256).Hash -ine $webPageHash) { throw 'WebPage.ps1 is missing or does not match the deployment profile.' }
+        if (Test-Path -LiteralPath $to -PathType Container) { throw "A directory blocks a payload file: $to" }
+        $entries += [pscustomobject]@{Source=$from;Target=$to;Hash=$webPageHash;Backup=(Get-SafePath $backup 'WebPage/WebPage.ps1');Existed=(Test-Path -LiteralPath $to -PathType Leaf);Touched=$false;Delete=$false;InitialSettings=$false}
+    }
     $jobs | Format-Table Key,Name,Folder,WasRunning -AutoSize | Out-Host
     if (!$Caller.ShouldProcess($env:COMPUTERNAME,"Deploy $($manifest.Id) to $install")) { return }
     New-Item -ItemType Directory -Path $backup -Force | Out-Null
@@ -399,6 +416,7 @@ function Invoke-LocalDeployment($Profile, [string]$PayloadRoot, $Caller) {
     }
     Write-Output "Backup: $backup"
     Invoke-UpdateTransaction $jobs $entries $configs $Profile.RuntimeStatusUrl
+    if ($webPageHash) { Write-Output "WebPage installed: $to" }
     Write-Output 'SUCCESS. Selected services are running. Existing appsettings files were preserved.'
 }
 
@@ -427,7 +445,7 @@ try {
     if ($profile.InstallRoot.Substring(3) -match '[<>:"|?*/\x00-\x1f]' -or @($profile.InstallRoot.Substring(3).Split('\') | Where-Object { !$_ -or $_ -in @('.','..') -or $_.EndsWith('.') -or $_.EndsWith(' ') }).Count -gt 0) { throw 'Invalid installation path.' }
     $uri=$null
     if (![Uri]::TryCreate($profile.RuntimeStatusUrl,[UriKind]::Absolute,[ref]$uri) -or !$uri.IsLoopback -or $uri.Scheme -notin @('http','https') -or $uri.UserInfo) { throw 'Runtime status URL must be local to this computer.' }
-    if (@($profile.Components).Count -eq 0) { throw 'Select at least one component.' }
+    if (@($profile.Components).Count -eq 0 -and !(Get-WebPageHash $profile)) { throw 'Select at least one component.' }
     if ($profile.ManifestSha256 -notmatch '^[A-Fa-f0-9]{64}$') { throw 'Invalid manifest fingerprint.' }
     $mutex=New-Object Threading.Mutex($false,'Global\TechMES.ServerUpdate')
     try { $locked=$mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $locked=$true }

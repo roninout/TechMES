@@ -85,7 +85,9 @@
                                                 <CheckBox Content="Calc" IsChecked="{Binding UpdateCalc}" Margin="0,0,20,0" />
                                                 <CheckBox Content="Web" IsChecked="{Binding UpdateWeb}" Margin="0,0,20,0" />
                                                 <CheckBox Content="Host" IsChecked="{Binding UpdateHost}" Margin="0,0,20,0" />
-                                                <CheckBox Content="Maintenance" IsChecked="{Binding UpdateMaintenance}" />
+                                                <CheckBox Content="Maintenance" IsChecked="{Binding UpdateMaintenance}" Margin="0,0,20,0" />
+                                                <CheckBox Content="WebPage" IsChecked="{Binding UpdateWebPage}"
+                                                          ToolTip="Генерирует WebPage.ps1 при подготовке комплекта и устанавливает его в папку Web." />
                                             </WrapPanel>
                                             <TextBlock Text="Если у службы отсутствует appsettings.json, установщик добавит стартовый файл из нового архива. Существующие настройки сохраняются. Для обновления Maintenance закройте её на целевом сервере перед запуском скрипта."
                                                        Style="{StaticResource SettingsHintText}" />
@@ -141,6 +143,48 @@
                 </StackPanel>
             </TabItem.Header>
             <views:DeployPage HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+        </TabItem>
+
+        <TabItem>
+            <TabItem.Header>
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <ui:SymbolIcon Symbol="WindowWrench24" Width="20" Height="20" Margin="0,0,8,0" />
+                    <TextBlock Text="WebPage" />
+                </StackPanel>
+            </TabItem.Header>
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <views:MaintenanceSection Header="Запуск Web из Plant SCADA" Margin="16">
+                    <StackPanel>
+                        <TextBlock Text="Адрес Web" />
+                        <ui:TextBox Text="{Binding PackageDeployment.WebPage.Address, UpdateSourceTrigger=PropertyChanged}" Margin="0,4,0,12" />
+
+                        <TextBlock Text="Начальная тема" />
+                        <ComboBox SelectedValue="{Binding PackageDeployment.WebPage.Theme, Mode=TwoWay}" SelectedValuePath="Tag"
+                                  Width="180" HorizontalAlignment="Left" Margin="0,4,0,12">
+                            <ComboBoxItem Tag="light" Content="Светлая" />
+                            <ComboBoxItem Tag="dark" Content="Тёмная" />
+                        </ComboBox>
+
+                        <TextBlock Text="Пункты главного меню" />
+                        <ItemsControl ItemsSource="{Binding PackageDeployment.WebPage.Menu}" Margin="0,6,0,12">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <CheckBox Content="{Binding Item.Title}" IsChecked="{Binding IsSelected, Mode=TwoWay}" Margin="0,0,20,8" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <ui:Button Content="Сгенерировать WebPage.ps1" Click="OnGenerateWebPageClick"
+                                   Style="{StaticResource DeploymentActionButton}" Width="240" />
+                        <TextBlock Text="Файл сохраняется в локальную папку для архивов и комплектов, указанную в Packages."
+                                   Style="{StaticResource SettingsHintText}" />
+                        <TextBlock Text="{Binding WebPageStatus}" TextWrapping="Wrap" Margin="0,8,0,0" />
+                    </StackPanel>
+                </views:MaintenanceSection>
+            </ScrollViewer>
         </TabItem>
     </TabControl>
 </views:MaintenancePageControl>

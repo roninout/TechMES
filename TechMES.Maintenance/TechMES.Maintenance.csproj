@@ -10,6 +10,7 @@
 
 	<ItemGroup>
 		<Resource Include="Resources\Icons\app.ico" />
+		<EmbeddedResource Include="..\scripts\deploy\WebPage.ps1" LogicalName="TechMES.Maintenance.WebPage.ps1" />
 		<None Update="maintenance.settings.json">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</None>

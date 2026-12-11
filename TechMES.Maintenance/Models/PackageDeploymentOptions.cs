@@ -11,6 +11,7 @@ public sealed class PackageDeploymentOptions
     public string OutputFolder { get; set; } = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "TechMESDeployments");
     public ServerDeploymentProfile Primary { get; set; } = new() { Name = "Primary", UpdateMaintenance = true };
     public ServerDeploymentProfile Secondary { get; set; } = new() { Name = "Secondary" };
+    public WebPageOptions WebPage { get; set; } = new();
 
     [JsonIgnore] public string LoadError { get; set; } = "";
     [JsonIgnore] public ServerDeploymentProfile[] Profiles => [Primary, Secondary];
@@ -51,6 +52,7 @@ public sealed class ServerDeploymentProfile
     /// <summary>Host обновляется отдельным выбором, чтобы старые профили не устанавливали новую службу неожиданно.</summary>
     public bool UpdateHost { get; set; }
     public bool UpdateMaintenance { get; set; }
+    public bool UpdateWebPage { get; set; }
 
     [JsonIgnore] public string[] Components => new[] { UpdateRuntime ? "runtime" : null, UpdateCalc ? "calc" : null, UpdateWeb ? "web" : null, UpdateHost ? "host" : null, UpdateMaintenance ? "maintenance" : null }.OfType<string>().ToArray();
 
@@ -62,7 +64,7 @@ public sealed class ServerDeploymentProfile
         var path = InstallRoot ?? "";
         if (!Regex.IsMatch(path, @"^[A-Za-z]:\\[^\\]") || path[3..].Split('\\').Any(part => part.Length == 0 || part is "." or ".." || part.EndsWith('.') || part.EndsWith(' ') || part.IndexOfAny([':', '<', '>', '"', '|', '?', '*', '/']) >= 0 || part.Any(char.IsControl)))
             throw new InvalidDataException($"{Name}: укажите путь установки, например D:\\TechMES, без завершающего слеша.");
-        if (Components.Length == 0)
+        if (Components.Length == 0 && !UpdateWebPage)
             throw new InvalidDataException($"{Name}: выберите хотя бы один компонент.");
         if (!Uri.TryCreate(RuntimeStatusUrl, UriKind.Absolute, out var uri) || !uri.IsLoopback || uri.Scheme is not ("http" or "https") || uri.UserInfo.Length != 0)
             throw new InvalidDataException($"{Name}: URL Runtime должен указывать на localhost этого сервера.");

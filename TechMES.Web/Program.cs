@@ -155,6 +155,8 @@ if (windowsAuthenticationEnabled)
 }
 app.UseAntiforgery();
 app.MapStaticAssets();
+app.MapGet("/favicon.ico", () => Results.Stream(
+    typeof(App).Assembly.GetManifestResourceStream("TechMES.Web.Favicon.ico")!, "image/x-icon")).AllowAnonymous();
 
 app.MapGet("/api/health", GetWebHealth);
 app.MapGet("/api/auth/me", GetCurrentAuthState);

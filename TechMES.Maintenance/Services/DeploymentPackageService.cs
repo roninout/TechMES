@@ -93,6 +93,11 @@ public sealed class DeploymentPackageService
         if (engine.Split(EmbeddedProfileMarker, StringSplitOptions.None).Length != 2)
             throw new InvalidDataException("Неподходящая версия Tools/Update-TechMESServer.ps1.");
 
+        var webPage = options.Profiles.Any(profile => profile.UpdateWebPage)
+            ? WebPageScript.Generate(options.WebPage)
+            : null;
+        var webPageHash = webPage is null ? null : Convert.ToHexString(SHA256.HashData(webPage));
+
         var directory = Path.Combine(options.OutputFolder, "TechMES_Deploy_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + "_" + Guid.NewGuid().ToString("N")[..6]);
         Directory.CreateDirectory(directory);
 
@@ -104,7 +109,7 @@ public sealed class DeploymentPackageService
             // Содержимое файлов и manifest копируется без перекодирования.
             using (var archive = ZipFile.Open(archivePath, ZipArchiveMode.Create))
             {
-                var replacedEntries = new[] { "Deploy-Primary.ps1", "Deploy-Secondary.ps1", "Update-TechMESServer.ps1" };
+                var replacedEntries = new[] { "Deploy-Primary.ps1", "Deploy-Secondary.ps1", "Update-TechMESServer.ps1", WebPageScript.PackageEntry };
 
                 foreach (var sourceEntry in source.Entries)
                 {
@@ -122,9 +127,22 @@ public sealed class DeploymentPackageService
                     input.CopyTo(output);
                 }
 
+                if (webPage is not null)
+                {
+                    using var output = archive.CreateEntry(WebPageScript.PackageEntry, CompressionLevel.Optimal).Open();
+                    output.Write(webPage);
+                }
+
                 foreach (var profile in options.Profiles)
                 {
-                    var json = JsonSerializer.Serialize(new { profile.Name, profile.ComputerName, profile.InstallRoot, profile.RuntimeStatusUrl, Components = profile.Components, ArchiveName = Path.GetFileName(archivePath), ManifestSha256 = manifestHash }, JsonOptions);
+                    var json = JsonSerializer.Serialize(new
+                    {
+                        profile.Name, profile.ComputerName, profile.InstallRoot, profile.RuntimeStatusUrl,
+                        Components = profile.Components,
+                        ArchiveName = Path.GetFileName(archivePath),
+                        ManifestSha256 = manifestHash,
+                        WebPageSha256 = profile.UpdateWebPage ? webPageHash : null
+                    }, JsonOptions);
                     var encoded = Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
                     var script = engine.Replace(EmbeddedProfileMarker, "$script:EmbeddedProfileBase64 = '" + encoded + "'", StringComparison.Ordinal);
                     var name = "Deploy-" + profile.Name + ".ps1";

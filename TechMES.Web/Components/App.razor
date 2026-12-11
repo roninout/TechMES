@@ -1,3 +1,5 @@
+@inject NavigationManager Navigation
+
 <!DOCTYPE html>
 <html lang="en">
 
@@ -5,10 +7,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <base href="/" />
+    <link rel="icon" href="favicon.ico" type="image/x-icon" />
 
     @* RadzenTheme регистрирует активную таблицу стилей и позволяет RadzenAppearanceToggle
        переключать стандартную светлую тему на ее темный вариант без перезагрузки страницы. *@
-    <RadzenTheme Theme="standard" />
+    <RadzenTheme Theme="@(MenuNavigation.ReadInitialTheme(Navigation.Uri) ?? "standard")" />
     <link rel="stylesheet" href="app.css" />
     <link rel="stylesheet" href="TechMES.Web.styles.css" />
 
