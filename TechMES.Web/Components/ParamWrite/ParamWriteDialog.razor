@@ -39,6 +39,9 @@
             {
                 <RadzenNumeric TValue="double?"
                                @bind-Value="_numericValue"
+                               Format="G"
+                               Culture="@CultureInfo.InvariantCulture"
+                               ConvertValue="ParseNumericInput"
                                Placeholder="New value..."
                                Style="width: 100%;" />
             }
@@ -219,6 +222,15 @@
     private static string FormatWriteNumber(double value)
     {
         return value.ToString("0.###############", CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Принимает обе формы десятичного разделителя при вводе.</summary>
+    private static double? ParseNumericInput(string value)
+    {
+        return double.TryParse(value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var number)
+            && double.IsFinite(number)
+                ? number
+                : null;
     }
 
     /// <summary>
