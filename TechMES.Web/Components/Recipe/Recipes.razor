@@ -561,12 +561,12 @@
         }
     }
 
-    /// <summary>Сохраняет точность без разделителей тысяч.</summary>
+    /// <summary>Показывает число с точкой и точностью колонки.</summary>
     private static string FormatValue(double value, RecipeParameterFormat format)
     {
         var digits = (int)format;
 
-        return value.ToString(digits is >= 1 and <= 4 ? $"F{digits}" : "G", CultureInfo.CurrentCulture);
+        return value.ToString(digits is >= 1 and <= 4 ? $"F{digits}" : "G", CultureInfo.InvariantCulture);
     }
 
     /// <summary>Отменяет запросы и закрывает принадлежащий странице диалог.</summary>

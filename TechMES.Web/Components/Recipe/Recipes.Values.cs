@@ -34,7 +34,7 @@ public partial class Recipes
         return IsReadablePlcValue(item, column.Kind) ? CompareRecipeValues(item!.Value!.Value, parameter.Value) : 0;
     }
 
-    private static string RecipeDifferenceTitle(double plc, double database) => $"PLC: {plc.ToString("G", CultureInfo.CurrentCulture)}; DB: {database.ToString("G", CultureInfo.CurrentCulture)}";
+    private static string RecipeDifferenceTitle(double plc, double database) => $"PLC: {plc.ToString("G", CultureInfo.InvariantCulture)}; DB: {database.ToString("G", CultureInfo.InvariantCulture)}";
 
     /// <summary>Сохраняет показанный PLC-снимок в выбранный рецепт после подтверждения.</summary>
     private async Task SavePlcValuesToDbAsync()
