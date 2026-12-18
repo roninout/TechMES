@@ -1,0 +1,25 @@
+.dashboard-pages {
+    padding: .75rem;
+}
+
+.dashboard-page-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .65rem;
+    margin-bottom: .65rem;
+}
+
+.dashboard-page-toolbar h1 {
+    margin: 0 auto 0 0;
+    font-size: 1.4rem;
+}
+
+.dashboard-page-toolbar select,
+.dashboard-page-toolbar input {
+    padding: .45rem;
+    color: var(--rz-text-color);
+    border: 1px solid var(--rz-base-400);
+    border-radius: var(--rz-border-radius);
+    background-color: var(--rz-base-background-color);
+}

@@ -122,6 +122,7 @@ builder.Services.AddScoped<CalcApiClient>();
 
 // Каталог и снимки рецептов из Runtime.Service.
 builder.Services.AddScoped<RecipeApiClient>();
+builder.Services.AddScoped<DashboardApiClient>();
 
 // Клиент для отображения состояния Runtime.Service в верхней панели WEB.
 builder.Services.AddScoped<RuntimeStatusApiClient>();

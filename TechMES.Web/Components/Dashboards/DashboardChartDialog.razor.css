@@ -1,0 +1,44 @@
+.dashboard-chart-settings fieldset,
+.dashboard-settings-fragment {
+    display: grid;
+    gap: .75rem;
+    margin: 0 0 .75rem;
+    padding: 0;
+    border: 0;
+}
+
+.dashboard-chart-settings label {
+    display: flex;
+    flex-direction: column;
+    gap: .25rem;
+}
+
+.dashboard-chart-settings input:not([type=checkbox]),
+.dashboard-chart-settings select {
+    padding: .35rem;
+    color: var(--rz-text-color);
+    border: 1px solid var(--rz-base-400);
+    border-radius: var(--rz-border-radius);
+    background: var(--rz-base-background-color);
+}
+
+.dashboard-settings-row,
+.dashboard-settings-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    gap: .55rem;
+}
+
+.dashboard-pen {
+    padding-top: .55rem;
+    border-top: 1px solid var(--rz-base-400);
+}
+
+.dashboard-settings-row input[type=number] {
+    width: 7rem;
+}
+
+.dashboard-settings-actions {
+    justify-content: end;
+}

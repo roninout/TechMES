@@ -96,6 +96,7 @@ builder.Services.AddHostedService<PlantScadaHealthWorker>();
 
 builder.Services.AddCtApiInfrastructure(builder.Configuration);
 builder.Services.AddRuntimeActivityProtection();
+builder.Services.AddSingleton<DashboardHistoryReads>();
 
 var messageStorageProvider = builder.Configuration["MessageStorage:Provider"] ?? "InMemory";
 
@@ -115,6 +116,7 @@ else
 builder.Services.AddPostgreSqlInfoInfrastructure(builder.Configuration);
 builder.Services.AddPostgreSqlEventLogInfrastructure(builder.Configuration);
 builder.Services.AddRecipeInfrastructure();
+builder.Services.AddSingleton<TechMES.Application.Dashboards.IDashboardPageStore, TechMES.Infrastructure.PostgreSql.Dashboards.PostgreSqlDashboardPageStore>();
 
 var equipmentCatalogProvider = builder.Configuration["EquipmentCatalog:Provider"] ?? "InMemory";
 

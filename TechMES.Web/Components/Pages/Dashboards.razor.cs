@@ -1,0 +1,219 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Components;
+using Microsoft.JSInterop;
+using Radzen;
+using TechMES.Contracts.Dashboards;
+using TechMES.Contracts.Security;
+using TechMES.Web.Clients;
+using TechMES.Web.Components.Dashboards;
+using TechMES.Web.State;
+
+namespace TechMES.Web.Components.Pages;
+
+public partial class Dashboards : IDisposable
+{
+    [Inject] private DashboardApiClient Api { get; set; } = default!;
+    [Inject] private MenuNavigation Navigation { get; set; } = default!;
+    [Inject] private DialogService Dialogs { get; set; } = default!;
+    [Inject] private CurrentUserRoles Roles { get; set; } = default!;
+
+    [Parameter] public Guid? Id { get; set; }
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private CancellationTokenSource? _load;
+    private DashboardPageSummary[] _catalog = [];
+    private DashboardPage? _page;
+    private DashboardPage? _draft;
+    private DashboardGrid? _grid;
+    private string _title = "";
+    private string? _error;
+    private bool _busy;
+    private bool CanEdit => Roles.HasRole(AppRoles.Engineer) || Roles.HasRole(AppRoles.Developer);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _load?.Cancel();
+        using var load = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
+        _load = load;
+        _draft = null;
+        _page = null;
+        _error = null;
+        _busy = true;
+
+        try
+        {
+            await Roles.EnsureLoadedAsync();
+            var catalog = await Api.ListAsync(load.Token);
+            var page = Id is Guid id ? await Api.GetAsync(id, load.Token) : null;
+            load.Token.ThrowIfCancellationRequested();
+
+            _catalog = catalog;
+            _page = page;
+        }
+        catch (OperationCanceledException) when (load.IsCancellationRequested)
+        {
+            // При переходе запрос предыдущей страницы больше не нужен.
+        }
+        catch (Exception error) when (IsRequestError(error) && !load.IsCancellationRequested)
+        {
+            _error = error.Message;
+        }
+        finally
+        {
+            if (ReferenceEquals(_load, load))
+            {
+                _busy = false;
+                _load = null;
+            }
+        }
+    }
+
+    private void SelectPage(ChangeEventArgs args) =>
+        Navigation.NavigateTo(Guid.TryParse(args.Value?.ToString(), out var id) ? $"/pages/{id:D}" : "/pages");
+
+    private void Create()
+    {
+        _draft = new DashboardPage(Guid.NewGuid(), 0, "", []);
+        _title = "";
+        _error = null;
+    }
+
+    private void BeginEdit()
+    {
+        _draft = _page;
+        _title = _page?.Title ?? "";
+        _error = null;
+    }
+
+    private void CancelEdit()
+    {
+        _draft = null;
+        _error = null;
+    }
+
+    private async Task AddChartAsync()
+    {
+        await EditLayoutAsync(async draft =>
+        {
+            if (draft.Tiles.Length >= DashboardPage.MaxTiles)
+            {
+                _error = $"This page already has {DashboardPage.MaxTiles} charts.";
+                return draft;
+            }
+
+            const int width = 6, height = 4;
+            // Сначала ищем свободное место рядом с существующими плитками.
+            for (var y = 0; y <= DashboardPage.Rows - height; y++)
+            {
+                for (var x = 0; x <= DashboardPage.Columns - width; x++)
+                {
+                    if (draft.Tiles.Any(tile => x < tile.X + tile.Width && x + width > tile.X &&
+                                               y < tile.Y + tile.Height && y + height > tile.Y))
+                    {
+                        continue;
+                    }
+
+                    var tile = new DashboardTile(Guid.NewGuid(), "", x, y, width, height,
+                        new DashboardTrend(60, true, null, null, [new DashboardPen("", "", "#4076ed", false)]));
+                    var added = await OpenChartAsync(tile);
+                    return added is null ? draft : draft with { Tiles = [..draft.Tiles, added] };
+                }
+            }
+
+            _error = "There is no free space for another chart.";
+            return draft;
+        });
+    }
+
+    private async Task EditChartAsync(DashboardTile tile)
+    {
+        await EditLayoutAsync(async draft =>
+        {
+            var updated = await OpenChartAsync(draft.Tiles.Single(item => item.Id == tile.Id));
+            return updated is null
+                ? draft
+                : draft with { Tiles = draft.Tiles.Select(item => item.Id == updated.Id ? updated : item).ToArray() };
+        });
+    }
+
+    private Task RemoveChartAsync(Guid id) =>
+        EditLayoutAsync(draft => Task.FromResult(draft with { Tiles = draft.Tiles.Where(tile => tile.Id != id).ToArray() }));
+
+    private async Task<DashboardTile?> OpenChartAsync(DashboardTile tile)
+    {
+        var result = await Dialogs.OpenAsync<DashboardChartDialog>("Chart settings",
+            new Dictionary<string, object?> { [nameof(DashboardChartDialog.Tile)] = tile },
+            new DialogOptions { Width = "min(880px, 96vw)" });
+        return result as DashboardTile;
+    }
+
+    private async Task EditLayoutAsync(Func<DashboardPage, Task<DashboardPage>> edit)
+    {
+        if (_busy || !CanEdit || _draft is not { } draft)
+            return;
+
+        _busy = true;
+        _error = null;
+        try
+        {
+            if (_grid is not null)
+                draft = draft with { Tiles = await _grid.ReadLayoutAsync() };
+
+            var updated = await edit(draft);
+            if (!_lifetime.IsCancellationRequested && _draft?.Id == draft.Id)
+                _draft = updated;
+        }
+        catch (JSException)
+        {
+            _error = "The chart layout could not be read. Reload Pages and try again.";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private Task SaveAsync() => EditLayoutAsync(async draft =>
+    {
+        var pending = draft with { Title = _title.Trim() };
+        if (DashboardPageValidation.Validate(pending) is { } error)
+        {
+            _error = error;
+            return pending;
+        }
+
+        try
+        {
+            var saved = await Api.SaveAsync(pending, _lifetime.Token);
+            if (_draft?.Id != draft.Id)
+                return pending;
+
+            _catalog = [.._catalog.Where(item => item.Id != saved.Id), new(saved.Id, saved.Title)];
+            _catalog = _catalog.OrderBy(item => item.Title, StringComparer.CurrentCultureIgnoreCase).ToArray();
+            _page = saved;
+            _draft = null;
+
+            if (Id != saved.Id)
+                Navigation.NavigateTo($"/pages/{saved.Id:D}");
+        }
+        catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
+        {
+            // Страница уже закрыта.
+        }
+        catch (Exception exception) when (IsRequestError(exception))
+        {
+            _error = exception.Message;
+        }
+
+        return pending;
+    });
+
+    private static bool IsRequestError(Exception error) =>
+        error is HttpRequestException or JsonException or InvalidDataException or OperationCanceledException;
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+}

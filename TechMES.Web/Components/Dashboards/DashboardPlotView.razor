@@ -1,0 +1,66 @@
+@using TechMES.Contracts.Dashboards
+
+@if (_points.Length == 0)
+{
+    <p role="status">@(_status ?? "Loading chart data…")</p>
+}
+else
+{
+    <div class="dashboard-plot-view">
+        @if (_status is not null)
+        {
+            <div class="dashboard-plot-status" role="status">@_status</div>
+        }
+        @switch (Kind)
+        {
+            case DashboardChartKind.Treemap:
+                <RadzenTreemap Data="@_points" TextProperty="Label" ValueProperty="Value"
+                               Colors="@_points.Select(point => point.Row.Color).ToArray()" Style="@ChartStyle" />
+                break;
+            case DashboardChartKind.Sankey:
+                <RadzenSankeyDiagram TItem="DashboardPlotPoint" Data="@_points" SourceProperty="Label"
+                                     TargetProperty="Group" ValueProperty="Value" Style="@ChartStyle" />
+                break;
+            case DashboardChartKind.Sparkline:
+                <RadzenSparkline Style="@ChartStyle">
+                    @DashboardPlotSeries.Render(Kind, _points, "")
+                </RadzenSparkline>
+                break;
+            case DashboardChartKind.Radar:
+            case DashboardChartKind.RadarColumn:
+                <RadzenSpiderChart Style="@ChartStyle">
+                    <RadzenSpiderLegend Visible="@Settings.ShowLegend" />
+                    @RenderGroups()
+                </RadzenSpiderChart>
+                break;
+            case DashboardChartKind.ArcGauge:
+                <RadzenArcGauge Style="@ChartStyle">
+                    <RadzenArcGaugeScale Min="@ScaleMinimum" Max="@ScaleMaximum">
+                        <RadzenArcGaugeScaleValue Value="@_points[0].Value" Fill="@_points[0].Row.Color" />
+                    </RadzenArcGaugeScale>
+                </RadzenArcGauge>
+                break;
+            case DashboardChartKind.RadialGauge:
+                <RadzenRadialGauge Style="@ChartStyle">
+                    <RadzenRadialGaugeScale Min="@ScaleMinimum" Max="@ScaleMaximum">
+                        <RadzenRadialGaugeScalePointer Value="@_points[0].Value" Fill="@_points[0].Row.Color" />
+                    </RadzenRadialGaugeScale>
+                </RadzenRadialGauge>
+                break;
+            case DashboardChartKind.LinearGauge:
+                <RadzenLinearGauge Style="@ChartStyle">
+                    <RadzenLinearGaugeScale Min="@ScaleMinimum" Max="@ScaleMaximum">
+                        <RadzenLinearGaugeScalePointer Value="@_points[0].Value" Fill="@_points[0].Row.Color" />
+                    </RadzenLinearGaugeScale>
+                </RadzenLinearGauge>
+                break;
+            default:
+                <RadzenChart Style="@ChartStyle">
+                    <RadzenLegend Visible="@Settings.ShowLegend" />
+                    <RadzenValueAxis Min="@Settings.Minimum" Max="@Settings.Maximum" />
+                    @RenderGroups()
+                </RadzenChart>
+                break;
+        }
+    </div>
+}

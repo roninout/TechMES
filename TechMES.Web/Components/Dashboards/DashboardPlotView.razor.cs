@@ -1,0 +1,121 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Components;
+using TechMES.Contracts.Dashboards;
+using TechMES.Contracts.Param;
+using TechMES.Web.Clients;
+
+namespace TechMES.Web.Components.Dashboards;
+
+public partial class DashboardPlotView : IAsyncDisposable
+{
+    [Inject] private ParamApiClient ParamApi { get; set; } = default!;
+
+    [Parameter, EditorRequired] public DashboardChartKind Kind { get; set; }
+    [Parameter, EditorRequired] public DashboardPlot Settings { get; set; } = default!;
+
+    private const string ChartStyle = "width:100%; height:100%; min-height:180px;";
+    private readonly CancellationTokenSource _lifetime = new();
+    private DashboardPlotPoint[] _points = [];
+    private string? _status;
+    private Task? _polling;
+    private double ScaleMinimum => Settings.Minimum ?? 0;
+    private double ScaleMaximum => Settings.Maximum ?? 100;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var token = _lifetime.Token;
+        await LoadAsync(token);
+        if (!token.IsCancellationRequested)
+            _polling = PollAsync(token);
+    }
+
+    private async Task PollAsync(CancellationToken ct)
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+
+        try
+        {
+            while (await timer.WaitForNextTickAsync(ct))
+            {
+                await InvokeAsync(async () =>
+                {
+                    await LoadAsync(ct);
+                    if (!ct.IsCancellationRequested)
+                        StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Закрытая плитка больше не обновляется.
+        }
+    }
+
+    private async Task LoadAsync(CancellationToken ct)
+    {
+        var end = DateTime.UtcNow;
+        // Соседние плитки и браузеры используют общие законченные минуты архива.
+        end = end.AddTicks(-(end.Ticks % TimeSpan.TicksPerMinute));
+        var start = end.AddMinutes(-Settings.PeriodMinutes);
+        var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        var tags = Settings.Rows.SelectMany(row => row.Tags).Distinct(StringComparer.OrdinalIgnoreCase);
+        var route = new TagTrendRoute();
+
+        try
+        {
+            foreach (var tag in tags)
+            {
+                var response = await ParamApi.GetTagTrendAsync(tag, start, end, route, ct, shareRead: true);
+                var samples = response.Points.Where(point => double.IsFinite(point.Value)).ToArray();
+                if (samples.Length > 0)
+                    values.Add(tag, Aggregate(samples));
+            }
+
+            ct.ThrowIfCancellationRequested();
+            var points = Settings.Rows.Where(row => row.Tags.All(values.ContainsKey))
+                .Select(row => new DashboardPlotPoint(row, row.Tags.Select(tag => values[tag]).ToArray()))
+                .Where(point => point.Values.All(double.IsFinite) && point.Fits(Kind)).ToArray();
+
+            _points = points;
+            _status = points.Length == Settings.Rows.Length ? null
+                : points.Length == 0 ? "No complete data in the selected archive period."
+                : $"Displayed {points.Length} of {Settings.Rows.Length} rows. Some rows have missing or invalid values.";
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Результат после удаления плитки не публикуется.
+        }
+        catch (Exception error) when (error is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException)
+        {
+            _status = _points.Length > 0 ? "Archive update failed. Displaying the last successful result."
+                : "The archive is busy or unavailable. Retrying in one minute.";
+        }
+    }
+
+    private double Aggregate(ParamTrendPointDto[] samples) => Settings.Aggregation switch
+    {
+        DashboardAggregation.Minimum => samples.Min(sample => sample.Value),
+        DashboardAggregation.Maximum => samples.Max(sample => sample.Value),
+        DashboardAggregation.Average => samples.Average(sample => sample.Value),
+        _ => samples.MaxBy(sample => sample.Time)!.Value
+    };
+
+    private RenderFragment RenderGroups() => builder =>
+    {
+        var groupBy = DashboardPlotTypes.Get(Kind).GroupLabel is not null;
+        foreach (var group in _points.GroupBy(point => groupBy ? point.Group : "", StringComparer.OrdinalIgnoreCase))
+        {
+            builder.AddContent(0, DashboardPlotSeries.Render(Kind, group.ToArray(),
+                string.IsNullOrWhiteSpace(group.Key) ? "Values" : group.Key));
+        }
+    };
+
+    public async ValueTask DisposeAsync()
+    {
+        await _lifetime.CancelAsync();
+        if (_polling is not null)
+            await _polling;
+
+        _lifetime.Dispose();
+    }
+}

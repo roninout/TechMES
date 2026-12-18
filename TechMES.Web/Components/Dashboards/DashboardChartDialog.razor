@@ -1,0 +1,191 @@
+@using TechMES.Contracts.Dashboards
+
+<div class="dashboard-chart-settings">
+    <fieldset disabled="@_checking">
+        <label>
+            Title
+            <input type="text" @bind="_title" maxlength="120" />
+        </label>
+        <label>
+            Chart type
+            <select @bind="_kind" @bind:after="ChangeKind">
+                @foreach (var kind in Enum.GetValues<DashboardChartKind>())
+                {
+                    <option value="@kind">@DashboardPlotTypes.Get(kind).Title</option>
+                }
+            </select>
+        </label>
+        @if (_kind == DashboardChartKind.Trend)
+        {
+            @TrendSettings
+        }
+        else
+        {
+            @PlotSettings
+        }
+    </fieldset>
+
+    @if (_error is not null)
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Warning" AllowClose="false">@_error</RadzenAlert>
+    }
+    @if (_checkResults.Count > 0)
+    {
+        <ul aria-live="polite">
+            @foreach (var item in _checkResults)
+            {
+                <li>@item</li>
+            }
+        </ul>
+    }
+
+    <div class="dashboard-settings-actions">
+        <RadzenButton Text="Check" Icon="fact_check" IsBusy="@_checking" Click="@CheckAsync" />
+        <RadzenButton Text="Save" Icon="save" Disabled="@_checking" Click="@Save" />
+        <RadzenButton Text="Cancel" Variant="Variant.Text" Click="@(() => Dialogs.Close())" />
+    </div>
+</div>
+
+@code {
+    private RenderFragment TrendSettings => @<div class="dashboard-settings-fragment">
+        <div class="dashboard-settings-row">
+            <label>
+                Period (minutes)
+                <input type="number" @bind="_periodMinutes" min="1" max="@DashboardTrend.MaxPeriodMinutes" />
+            </label>
+            <label>
+                <input type="checkbox" @bind="_autoScale" />
+                Automatic Y axis
+            </label>
+            @if (!_autoScale)
+            {
+                <label>
+                    Minimum
+                    <input type="number" step="any" @bind="_minimum" />
+                </label>
+                <label>
+                    Maximum
+                    <input type="number" step="any" @bind="_maximum" />
+                </label>
+            }
+        </div>
+
+        @foreach (var pen in _pens)
+        {
+            <div class="dashboard-settings-row dashboard-pen" @key="pen">
+                <label>
+                    Trend tag
+                    <input type="text" @bind="pen.Tag" maxlength="256" />
+                </label>
+                <label>
+                    Legend
+                    <input type="text" @bind="pen.Label" maxlength="120" />
+                </label>
+                <label>
+                    Color
+                    <input type="color" @bind="pen.Color" />
+                </label>
+                <label>
+                    Style
+                    <select @bind="pen.Style">
+                        <option>Line</option>
+                        <option>Area</option>
+                    </select>
+                </label>
+                <RadzenButton Icon="remove_circle_outline" aria-label="Remove pen" title="Remove pen"
+                              Variant="Variant.Text" ButtonStyle="ButtonStyle.Danger"
+                              Disabled="@(_pens.Count <= 1)" Click="@(() => _pens.Remove(pen))" />
+            </div>
+        }
+
+        <RadzenButton Text="Add pen" Icon="add" Variant="Variant.Text"
+                      Disabled="@(_pens.Count >= DashboardTrend.MaxPens)" Click="@AddPen" />
+    </div>;
+
+    private RenderFragment PlotSettings => @<div class="dashboard-settings-fragment">
+        <div class="dashboard-settings-row">
+            <label>
+                Archive period (minutes)
+                <input type="number" @bind="_plotPeriod" min="1" max="60" />
+            </label>
+            <label>
+                Value within period
+                <select @bind="_aggregation">
+                    @foreach (var aggregation in Enum.GetValues<DashboardAggregation>())
+                    {
+                        <option value="@aggregation">@aggregation</option>
+                    }
+                </select>
+            </label>
+            @if (PlotType.HasScale)
+            {
+                <label>
+                    Scale minimum
+                    <input type="number" step="any" @bind="_plotMinimum" />
+                </label>
+                <label>
+                    Scale maximum
+                    <input type="number" step="any" @bind="_plotMaximum" />
+                </label>
+            }
+            @if (ShowPlotLegend)
+            {
+                <label>
+                    <input type="checkbox" @bind="_showLegend" />
+                    Show legend
+                </label>
+            }
+        </div>
+
+        @foreach (var row in _rows.Take(PlotType.IsGauge ? 1 : _rows.Count))
+        {
+            <div class="dashboard-settings-row dashboard-pen" @key="row">
+                <label>
+                    @(_kind == DashboardChartKind.Sankey ? "Source node" : "Label")
+                    <input type="text" @bind="row.Label" maxlength="120" />
+                </label>
+                @if (PlotType.GroupLabel is { } group)
+                {
+                    <label>
+                        @group
+                        <input type="text" @bind="row.Group" maxlength="120" />
+                    </label>
+                }
+                @if (SupportsRowColor)
+                {
+                    <label>
+                        Color
+                        <input type="color" @bind="row.Color" />
+                    </label>
+                }
+                @if (PlotType.HasSummary)
+                {
+                    <label>
+                        <input type="checkbox" @bind="row.Summary" />
+                        Total
+                    </label>
+                }
+                @foreach (var fieldName in PlotType.Fields)
+                {
+                    <label>
+                        @($"{fieldName} tag")
+                        <input type="text" value="@row.Tags[fieldName]" maxlength="256"
+                               @onchange="args => row.Tags[fieldName] = args.Value?.ToString() ?? string.Empty" />
+                    </label>
+                }
+                @if (!PlotType.IsGauge)
+                {
+                    <RadzenButton Icon="remove_circle_outline" aria-label="Remove data row" title="Remove data row"
+                                  Variant="Variant.Text" ButtonStyle="ButtonStyle.Danger"
+                                  Disabled="@(_rows.Count <= 1)" Click="@(() => _rows.Remove(row))" />
+                }
+            </div>
+        }
+
+        @if (!PlotType.IsGauge)
+        {
+            <RadzenButton Text="Add row" Icon="add" Variant="Variant.Text"
+                          Disabled="@(_rows.Count >= DashboardPlot.MaxRows)" Click="@AddRow" />
+        }
+    </div>;
+}

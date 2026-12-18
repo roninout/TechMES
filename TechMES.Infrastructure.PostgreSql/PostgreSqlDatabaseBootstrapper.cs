@@ -21,6 +21,20 @@ public sealed class PostgreSqlDatabaseBootstrapper
 {
     private const string InvalidCatalogSqlState = "3D000";
 
+    private const string DashboardSchemaSql = """
+        SELECT pg_advisory_xact_lock(hashtext('techmes.dashboard_page.schema'));
+
+        CREATE TABLE IF NOT EXISTS public.dashboard_page
+        (
+            id         uuid PRIMARY KEY,
+            title      text NOT NULL CHECK (length(btrim(title)) BETWEEN 1 AND 120),
+            revision   bigint NOT NULL DEFAULT 1 CHECK (revision > 0),
+            tiles      jsonb NOT NULL CHECK (jsonb_typeof(tiles) = 'array'),
+            updated_by text NOT NULL,
+            updated_at timestamp with time zone NOT NULL DEFAULT now()
+        );
+        """;
+
     private readonly IConfiguration _configuration;
     private readonly ILogger<PostgreSqlDatabaseBootstrapper> _logger;
     private readonly MainDatabaseFailover _database;
@@ -156,6 +170,7 @@ public sealed class PostgreSqlDatabaseBootstrapper
         {
             await ExecuteSchemaAsync(connection, transaction, MainSchemaSql, cancellationToken);
             await ExecuteSchemaAsync(connection, transaction, CalcSchemaSql, cancellationToken);
+            await ExecuteSchemaAsync(connection, transaction, DashboardSchemaSql, cancellationToken);
 
             await EnsureCalcInputSourceReferenceSchemaAsync(connection, transaction, cancellationToken);
             await EnsureCalcStateDiagnosticsSchemaAsync(connection, transaction, cancellationToken);
@@ -169,7 +184,7 @@ public sealed class PostgreSqlDatabaseBootstrapper
             throw;
         }
 
-        _logger.LogInformation("PostgreSQL main TechMES and Calc schemas are ready.");
+        _logger.LogInformation("PostgreSQL main TechMES, Calc and Pages schemas are ready.");
     }
 
     /// <summary>

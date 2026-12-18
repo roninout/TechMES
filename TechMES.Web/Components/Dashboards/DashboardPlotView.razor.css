@@ -1,0 +1,9 @@
+.dashboard-plot-view {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.dashboard-plot-status {
+    padding: .2rem .45rem;
+}

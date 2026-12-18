@@ -31,6 +31,7 @@ public static class RuntimeEndpointRouteBuilderExtensions
         // Обязательная регистрация API рецептов, параметров и стадий.
         // Без неё WEB открывает страницу, но её запросы к Runtime возвращают HTTP 404.
         app.MapRecipeEndpoints();
+        app.MapDashboardEndpoints();
 
         return app;
     }

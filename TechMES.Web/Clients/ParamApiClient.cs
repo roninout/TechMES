@@ -169,10 +169,10 @@ public sealed class ParamApiClient
     public Task<ParamTrendResponse> GetTagTrendAsync(string tagName, DateTime fromUtc, DateTime toUtc, CancellationToken ct = default) =>
         GetTagTrendAsync(tagName, fromUtc, toUtc, null, ct);
 
-    internal async Task<ParamTrendResponse> GetTagTrendAsync(string tagName, DateTime fromUtc, DateTime toUtc, TagTrendRoute? route, CancellationToken ct)
+    internal async Task<ParamTrendResponse> GetTagTrendAsync(string tagName, DateTime fromUtc, DateTime toUtc, TagTrendRoute? route, CancellationToken ct, bool shareRead = false)
     {
         using var client = CreateClient();
-        var range = new ParamTagTrendRequest { TagName = tagName, FromUtc = fromUtc, ToUtc = toUtc };
+        var range = new ParamTagTrendRequest { TagName = tagName, FromUtc = fromUtc, ToUtc = toUtc, ShareRead = shareRead };
 
         for (var retry = false; ; retry = true)
         {

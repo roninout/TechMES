@@ -85,7 +85,7 @@ else if (_series.Any(series => series.Supported != false))
 
         @if (_series.Any(series => series.Points.Count > 0))
         {
-            <RadzenChart @ref="_chart" AllowZoom="true" AllowPan="true" ViewStart="@_viewStart" ViewEnd="@_viewEnd" ViewChange="@OnViewChanged" Style="@($"height:{Math.Clamp(Height, 160, 1200)}px; width:100%;")">
+            <RadzenChart @ref="_chart" AllowZoom="true" AllowPan="true" ViewStart="@_viewStart" ViewEnd="@_viewEnd" ViewChange="@OnViewChanged" Style="@ChartStyle">
                 @foreach (var series in _series.Where(series => series.Points.Count > 0))
                 {
                     @if (series.Options.Style == ScadaTrendStyle.Area)

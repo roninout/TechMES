@@ -113,7 +113,8 @@ public static class ParamEndpoints
     }
 
     /// <summary>Читает историю произвольного Output через общий источник Param trends.</summary>
-    private static async Task<IResult> GetTagTrendAsync(ParamTagTrendRequest request, IEquipmentParamProvider paramProvider, CancellationToken ct)
+    private static async Task<IResult> GetTagTrendAsync(ParamTagTrendRequest request, IEquipmentParamProvider paramProvider,
+        DashboardHistoryReads dashboardReads, CancellationToken ct)
     {
         var from = request.FromUtc.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(request.FromUtc, DateTimeKind.Utc) : request.FromUtc.ToUniversalTime();
         var to = request.ToUtc.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(request.ToUtc, DateTimeKind.Utc) : request.ToUtc.ToUniversalTime();
@@ -121,7 +122,21 @@ public static class ParamEndpoints
         if (string.IsNullOrWhiteSpace(request.TagName) || from >= to || to - from > TimeSpan.FromDays(1))
             return Results.BadRequest("A tag and a valid trend range of up to 24 hours are required.");
 
-        return Results.Ok(await paramProvider.GetTagTrendAsync(request.TagName.Trim(), from, to, ct));
+        var tag = request.TagName.Trim();
+        if (!request.ShareRead)
+            return Results.Ok(await paramProvider.GetTagTrendAsync(tag, from, to, ct));
+
+        if (tag.Length > 256 || to - from > TimeSpan.FromHours(1))
+            return Results.BadRequest("A shared history request supports up to one hour and a 256-character tag name.");
+
+        try
+        {
+            return Results.Ok(await dashboardReads.GetAsync(tag, from, to, ct));
+        }
+        catch (DashboardHistoryBusyException)
+        {
+            return Results.Problem("The Pages history queue is busy. Try again shortly.", statusCode: 429);
+        }
     }
 
     /// <summary>

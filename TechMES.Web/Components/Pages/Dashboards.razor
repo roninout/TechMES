@@ -1,0 +1,65 @@
+@page "/pages"
+@page "/pages/{Id:guid}"
+@using TechMES.Contracts.Dashboards
+@using TechMES.Web.Components.Dashboards
+
+<PageTitle>@(_page?.Title ?? "Pages")</PageTitle>
+<HeadContent>
+    <link rel="stylesheet" href="lib/gridstack/gridstack.min.css" />
+</HeadContent>
+
+<main class="dashboard-pages">
+    <div class="dashboard-page-toolbar">
+        @if (_draft is not null)
+        {
+            <label>
+                Page name
+                <InputText @bind-Value="_title" maxlength="120" disabled="@_busy" />
+            </label>
+            <RadzenButton Text="Add chart" Icon="add_chart" Click="@AddChartAsync" Disabled="@_busy" />
+            <RadzenButton Text="Save page" Icon="save" Click="@SaveAsync" Disabled="@_busy" />
+            <RadzenButton Text="Cancel" Click="@CancelEdit" Variant="Variant.Text" Disabled="@_busy" />
+        }
+        else
+        {
+            <h1>@(_page?.Title ?? "Pages")</h1>
+            @if (_catalog.Length > 0)
+            {
+                <label>
+                    <span class="rz-sr-only">Select page</span>
+                    <select value="@(Id?.ToString("D") ?? "")" @onchange="SelectPage" disabled="@_busy">
+                        <option value="">Select a page</option>
+                        @foreach (var page in _catalog)
+                        {
+                            <option value="@(page.Id.ToString("D"))">@(page.Title)</option>
+                        }
+                    </select>
+                </label>
+            }
+            @if (CanEdit)
+            {
+                <RadzenButton Text="New page" Icon="add" Click="@Create" Disabled="@_busy" />
+                @if (_page is not null)
+                {
+                    <RadzenButton Text="Edit page" Icon="edit" Click="@BeginEdit" Disabled="@_busy" />
+                }
+            }
+        }
+    </div>
+
+    @if (_error is not null)
+    {
+        <RadzenAlert AlertStyle="AlertStyle.Danger" AllowClose="false">@_error</RadzenAlert>
+    }
+    @if (_page is null && _draft is null && !_busy && _catalog.Length == 0 && _error is null)
+    {
+        <p>No pages have been created.</p>
+    }
+
+    @if ((_draft ?? _page) is { } current)
+    {
+        <DashboardGrid @key="(_draft is not null, current.Id)"
+                       @ref="_grid" Tiles="@current.Tiles" Editing="@(_draft is not null)"
+                       Edit="@EditChartAsync" Remove="@RemoveChartAsync" />
+    }
+</main>

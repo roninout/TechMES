@@ -1,0 +1,45 @@
+.dashboard-grid-scroll {
+    overflow-x: auto;
+}
+
+.grid-stack {
+    min-width: 660px;
+}
+
+.dashboard-tile {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--rz-base-400);
+    border-radius: var(--rz-border-radius);
+    background: var(--rz-base-background-color);
+}
+
+.dashboard-tile-header {
+    display: flex;
+    align-items: center;
+    gap: .3rem;
+    padding: .35rem .65rem;
+    border-bottom: 1px solid var(--rz-base-400);
+}
+
+.dashboard-tile-header h2 {
+    flex: 1;
+    overflow: hidden;
+    margin: 0;
+    font-size: 1rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dashboard-drag-handle {
+    cursor: grab;
+    touch-action: none;
+}
+
+.dashboard-tile-body {
+    flex: 1;
+    min-height: 0;
+    min-width: 0;
+    overflow: auto;
+    padding: .35rem .5rem;
+}

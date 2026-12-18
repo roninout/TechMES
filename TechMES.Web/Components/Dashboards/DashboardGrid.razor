@@ -1,0 +1,107 @@
+@using TechMES.Contracts.Dashboards
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+
+<div class="dashboard-grid-scroll">
+    <div @ref="_element" class="grid-stack">
+        @foreach (var tile in Tiles)
+        {
+            <div @key="tile.Id"
+                 class="grid-stack-item"
+                 gs-id="@tile.Id"
+                 gs-x="@tile.X" gs-y="@tile.Y" gs-w="@tile.Width" gs-h="@tile.Height"
+                 gs-min-w="@DashboardTile.MinimumWidth" gs-min-h="@DashboardTile.MinimumHeight">
+                <section class="grid-stack-item-content dashboard-tile">
+                    <header class="dashboard-tile-header">
+                        @if (Editing)
+                        {
+                            <span class="rzi dashboard-drag-handle" title="Drag to move" aria-hidden="true">drag_indicator</span>
+                        }
+                        <h2>@tile.Title</h2>
+                        @if (Editing)
+                        {
+                            <RadzenButton Icon="edit" Variant="Variant.Text" Size="ButtonSize.Small" title="Edit chart"
+                                          aria-label="Edit chart" Click="@(() => Edit.InvokeAsync(tile))" />
+                            <RadzenButton Icon="delete_outline" Variant="Variant.Text" Size="ButtonSize.Small"
+                                          ButtonStyle="ButtonStyle.Danger" title="Remove chart"
+                                          aria-label="Remove chart" Click="@(() => Remove.InvokeAsync(tile.Id))" />
+                        }
+                    </header>
+                    <div class="dashboard-tile-body">
+                        @if (tile.Kind == DashboardChartKind.Trend)
+                        {
+                            <DashboardTrendView Tile="@tile" />
+                        }
+                        else if (tile.Plot is { } plot)
+                        {
+                            <DashboardPlotView @key="(tile.Kind, plot)" Kind="@tile.Kind" Settings="@plot" />
+                        }
+                    </div>
+                </section>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DashboardTile[] Tiles { get; set; } = [];
+    [Parameter] public bool Editing { get; set; }
+    [Parameter] public EventCallback<DashboardTile> Edit { get; set; }
+    [Parameter] public EventCallback<Guid> Remove { get; set; }
+
+    private ElementReference _element;
+    private IJSObjectReference? _module;
+    private bool _sync = true;
+
+    protected override void OnParametersSet()
+    {
+        _sync = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_sync)
+            return;
+
+        _sync = false;
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./techmesDashboardGrid.js");
+        await _module.InvokeVoidAsync("sync", _element, new
+        {
+            Columns = DashboardPage.Columns,
+            Rows = DashboardPage.Rows,
+            Editing
+        });
+    }
+
+    public async Task<DashboardTile[]> ReadLayoutAsync()
+    {
+        if (_module is null)
+            return Tiles;
+
+        var layout = await _module.InvokeAsync<TilePlacement[]>("readLayout", _element);
+        var byId = layout.ToDictionary(item => item.Id);
+
+        // Добавление или удаление плитки завершает Blazor-рендер до синхронизации с GridStack.
+        return Tiles.Select(tile => byId.TryGetValue(tile.Id, out var position)
+            ? tile with { X = position.X, Y = position.Y, Width = position.Width, Height = position.Height }
+            : tile).ToArray();
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is null)
+            return;
+
+        try
+        {
+            await _module.InvokeVoidAsync("dispose", _element);
+            await _module.DisposeAsync();
+        }
+        catch (JSDisconnectedException)
+        {
+            // Вкладка или Blazor circuit уже закрыты.
+        }
+    }
+
+    private sealed record TilePlacement(Guid Id, int X, int Y, int Width, int Height);
+}

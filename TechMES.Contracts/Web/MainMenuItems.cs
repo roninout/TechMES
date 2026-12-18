@@ -21,6 +21,7 @@ public static class MainMenuItems
         new("soe", "SOE", "timeline", "/soe"),
         new("calculations", "Calculations", "calculate", "/calculations"),
         new("recipes", "Recipes", "menu_book", "/recipes"),
+        new("pages", "Pages", "dashboard", "/pages"),
         new("messages", "Messages", "mail", "/messages"),
         new("scanqr", "Scan QR", "qr_code_scanner", "")
     ]);

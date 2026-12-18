@@ -1,0 +1,29 @@
+@using TechMES.Contracts.Dashboards
+
+<div class="dashboard-trend-view">
+    <ScadaTrendChart @key="Tile.Trend.PeriodMinutes"
+                     Series="@_series"
+                     AutoScale="@Tile.Trend.AutoScale"
+                     Minimum="@Tile.Trend.Minimum"
+                     Maximum="@Tile.Trend.Maximum"
+                     HistoryWindowMinutes="@Tile.Trend.PeriodMinutes"
+                     FillContainer="true"
+                     ShowDataLabels="false" />
+</div>
+
+@code {
+    [Parameter, EditorRequired] public DashboardTile Tile { get; set; } = default!;
+
+    private ScadaTrendSeries[] _series = [];
+
+    protected override void OnParametersSet()
+    {
+        _series = Tile.Trend.Pens.Select(pen => new ScadaTrendSeries
+        {
+            TagName = pen.Tag,
+            Title = pen.Label,
+            Color = pen.Color,
+            Style = pen.Area ? ScadaTrendStyle.Area : ScadaTrendStyle.Line
+        }).ToArray();
+    }
+}

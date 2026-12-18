@@ -1,0 +1,58 @@
+using Microsoft.Extensions.Options;
+using TechMES.Application.Dashboards;
+using TechMES.Contracts.Dashboards;
+using TechMES.Contracts.Security;
+using TechMES.Infrastructure.PostgreSql.Connections;
+using TechMES.Runtime.Service.Runtime;
+
+namespace TechMES.Runtime.Service.Endpoints;
+
+public static class DashboardEndpoints
+{
+    public static void MapDashboardEndpoints(this IEndpointRouteBuilder app)
+    {
+        var group = app.MapGroup("/api/dashboards");
+        group.MapGet("", ListAsync);
+        group.MapGet("/{id:guid}", GetAsync);
+        group.MapPost("", SaveAsync);
+    }
+
+    private static Task<IResult> ListAsync(IDashboardPageStore store, ILoggerFactory logger, CancellationToken ct) =>
+        RunAsync(async () => Results.Ok(await store.ListAsync(ct)), logger, ct);
+
+    private static Task<IResult> GetAsync(Guid id, IDashboardPageStore store, ILoggerFactory logger, CancellationToken ct) =>
+        RunAsync(async () => await store.GetAsync(id, ct) is { } page ? Results.Ok(page) : Results.NotFound(), logger, ct);
+
+    private static Task<IResult> SaveAsync(
+        DashboardSaveRequest request, IDashboardPageStore store, IOptionsMonitor<RoleGroupOptions> roles,
+        ILoggerFactory logger, CancellationToken ct)
+    {
+        var actorRoles = roles.CurrentValue.Resolve(request.ActorGroups ?? []);
+        if (string.IsNullOrWhiteSpace(request.Actor) ||
+            (!actorRoles.Contains(AppRoles.Engineer) && !actorRoles.Contains(AppRoles.Developer)))
+        {
+            return Task.FromResult(Results.Problem("Editing Pages requires the Engineer or Developer role.", statusCode: 403));
+        }
+
+        if (DashboardPageValidation.Validate(request.Page) is { } error)
+            return Task.FromResult(Results.Problem(error, statusCode: 400));
+
+        return RunAsync(async () => await store.SaveAsync(request.Page, request.Actor, ct) is { } saved
+            ? Results.Ok(saved)
+            : Results.Problem("The page changed in another session. Reopen it before saving.", statusCode: 409), logger, ct);
+    }
+
+    private static async Task<IResult> RunAsync(Func<Task<IResult>> operation, ILoggerFactory logger, CancellationToken ct)
+    {
+        try
+        {
+            return await operation();
+        }
+        catch (Exception error) when (error is not (MainDatabaseWriteBlockedException or RuntimeNotActiveException)
+            && (error is not OperationCanceledException || !ct.IsCancellationRequested))
+        {
+            logger.CreateLogger(nameof(DashboardEndpoints)).LogError(error, "Dashboard MainDB request failed.");
+            return Results.Problem("Pages database request failed. Check MainDB and the Runtime log.", statusCode: 503);
+        }
+    }
+}

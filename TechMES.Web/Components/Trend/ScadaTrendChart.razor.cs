@@ -24,6 +24,12 @@ public partial class ScadaTrendChart : IAsyncDisposable
     [Parameter] public bool ShowDataLabels { get; set; } = true;
     [Parameter] public int Height { get; set; } = 360;
     [Parameter] public int? VisibleWindowMinutes { get; set; }
+    [Parameter] public int? HistoryWindowMinutes { get; set; }
+    [Parameter] public bool FillContainer { get; set; }
+
+    private string ChartStyle => FillContainer
+        ? "height:max(160px, calc(100cqh - 126px)); width:100%;"
+        : $"height:{Math.Clamp(Height, 160, 1200)}px; width:100%;";
 
     private readonly CancellationTokenSource _cts = new();
     private RadzenChart? _chart;
@@ -35,6 +41,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
     private DateTime _selectedDate, _dayFromUtc, _dayToUtc, _toUtc;
     private CancellationTokenSource? _loadCancellation;
     private bool _loading => _loadCancellation is not null;
+    private bool? _configuredAutoScale;
     private bool _disposed, _reloadChart, _live = true, _autoScale, _viewAdjusted;
     private int _version, _navigatorVersion, _windowMinutes;
     private double _viewStart, _viewEnd = 1;
@@ -79,7 +86,8 @@ public partial class ScadaTrendChart : IAsyncDisposable
     protected override void OnInitialized()
     {
         _autoScale = AutoScale;
-        _windowMinutes = Math.Clamp(VisibleWindowMinutes ?? ParamOptions.Value.TrendWindowMinutes, 1, 240);
+        _windowMinutes = HistoryWindowMinutes is int period ? Math.Clamp(period, 1, 1440)
+            : Math.Clamp(VisibleWindowMinutes ?? ParamOptions.Value.TrendWindowMinutes, 1, 240);
         BeginDay(DateTime.Today);
     }
 
@@ -100,6 +108,12 @@ public partial class ScadaTrendChart : IAsyncDisposable
             _series = [];
             _live = false;
             return;
+        }
+
+        if (_configuredAutoScale != AutoScale)
+        {
+            _configuredAutoScale = AutoScale;
+            _autoScale = AutoScale;
         }
 
         if (!_configuration.SequenceEqual(configuration))
@@ -182,7 +196,17 @@ public partial class ScadaTrendChart : IAsyncDisposable
                     if (_disposed || _loading || !_live || _configurationError.Length > 0 || !_series.Any(s => s.Supported != false)) return;
 
                     if (_selectedDate != DateTime.Today)
-                        BeginDay(DateTime.Today);
+                    {
+                        if (HistoryWindowMinutes.HasValue)
+                        {
+                            _selectedDate = DateTime.Today;
+                            (_dayFromUtc, _dayToUtc) = GetDayBounds(_selectedDate, TimeZoneInfo.Local);
+                        }
+                        else
+                        {
+                            BeginDay(DateTime.Today);
+                        }
+                    }
 
                     await LoadAsync(reset: _toUtc == default);
 
@@ -208,8 +232,19 @@ public partial class ScadaTrendChart : IAsyncDisposable
         var to = now < _dayToUtc ? now : _dayToUtc;
         var from = reset || _toUtc == default ? _dayFromUtc : _toUtc.AddSeconds(-5);
 
-        if (from < _dayFromUtc)
-            from = _dayFromUtc;
+        var cutoff = _dayFromUtc;
+        // Для плиток период ограничивает реально загружаемый архив, включая Live через полночь.
+        if (HistoryWindowMinutes.HasValue)
+        {
+            to = RoundDown(to, TimeSpan.TicksPerSecond * 5);
+            var periodEnd = _live ? to : _dayToUtc;
+            cutoff = _live ? periodEnd.AddMinutes(-_windowMinutes) : LaterOf(periodEnd.AddMinutes(-_windowMinutes), _dayFromUtc);
+            if (reset)
+                from = cutoff;
+        }
+
+        if (from < cutoff)
+            from = cutoff;
 
         var activeTag = "";
 
@@ -218,7 +253,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
             if (from >= to) return;
 
             var route = new TagTrendRoute();
-            var pending = _series.Select(series => new PendingSeries(series, reset, to)).ToArray();
+            var pending = _series.Select(series => new PendingSeries(series, reset, cutoff, to)).ToArray();
             var preview = false;
             var cursor = newestFirst ? to : from;
 
@@ -226,13 +261,22 @@ public partial class ScadaTrendChart : IAsyncDisposable
             {
                 var start = newestFirst ? cursor.AddMinutes(-RequestChunkMinutes) : cursor;
                 var end = newestFirst ? cursor : cursor.AddMinutes(RequestChunkMinutes);
+                if (HistoryWindowMinutes.HasValue)
+                {
+                    // Целые часы UTC дают двум плиткам общий архивный запрос.
+                    if (newestFirst)
+                        start = RoundDown(cursor.AddTicks(-1), TimeSpan.TicksPerHour);
+                    else
+                        end = RoundDown(cursor, TimeSpan.TicksPerHour).AddHours(1);
+                }
+
                 if (start < from) start = from;
                 if (end > to) end = to;
 
                 foreach (var item in pending.Where(item => item.Supported != false))
                 {
                     activeTag = item.Series.Tag;
-                    var response = await ParamApi.GetTagTrendAsync(activeTag, start, end, route, ct);
+                    var response = await ParamApi.GetTagTrendAsync(activeTag, start, end, route, ct, shareRead: HistoryWindowMinutes.HasValue);
                     ct.ThrowIfCancellationRequested();
                     item.Supported = response.Supported;
 
@@ -280,7 +324,9 @@ public partial class ScadaTrendChart : IAsyncDisposable
         catch (Exception) when (_disposed || version != _version) { }
         catch (Exception error)
         {
-            _live = false;
+            // Live на плитке повторяет чтение на следующем тике после временной перегрузки.
+            if (!HistoryWindowMinutes.HasValue || error is InvalidDataException)
+                _live = false;
 
             var reason = error is InvalidDataException ? "Too many trend samples." : error is OperationCanceledException ? "Trend request timed out." : "Trend data could not be loaded.";
             _message = $"{activeTag}: {reason} Select a date again or Live.";
@@ -291,6 +337,9 @@ public partial class ScadaTrendChart : IAsyncDisposable
                 _loadCancellation = null;
         }
     }
+
+    private static DateTime RoundDown(DateTime utc, long ticks) => utc.AddTicks(-(utc.Ticks % ticks));
+    private static DateTime LaterOf(DateTime first, DateTime second) => first > second ? first : second;
 
     private void PublishHistory(PendingSeries[] pending)
     {
@@ -536,12 +585,12 @@ public partial class ScadaTrendChart : IAsyncDisposable
         public List<TrendPoint> Navigator { get; set; } = [];
     }
 
-    private sealed class PendingSeries(SeriesState series, bool reset, DateTime to)
+    private sealed class PendingSeries(SeriesState series, bool reset, DateTime cutoff, DateTime to)
     {
         public SeriesState Series { get; } = series;
         public bool? Supported { get; set; } = reset ? series.Options.TrendAvailable : series.Supported;
         public Dictionary<DateTime, TrendPoint> Points { get; } = reset
             ? []
-            : series.History.Where(point => point.Time <= to).ToDictionary(point => point.Time);
+            : series.History.Where(point => point.Time >= cutoff && point.Time <= to).ToDictionary(point => point.Time);
     }
 }

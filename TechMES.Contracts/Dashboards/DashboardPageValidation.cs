@@ -1,0 +1,147 @@
+namespace TechMES.Contracts.Dashboards;
+
+public static class DashboardPageValidation
+{
+    public static string? Validate(DashboardPage? page)
+    {
+        if (page is null || page.Id == Guid.Empty || page.Revision < 0)
+            return "Invalid page identity or revision.";
+
+        if (string.IsNullOrWhiteSpace(page.Title) || page.Title.Length > 120)
+            return "Enter a page name (up to 120 characters).";
+
+        if (page.Tiles is null || page.Tiles.Length > DashboardPage.MaxTiles)
+            return $"A page supports up to {DashboardPage.MaxTiles} charts.";
+
+        var ids = new HashSet<Guid>();
+        var occupied = new bool[DashboardPage.Columns, DashboardPage.Rows];
+
+        foreach (var tile in page.Tiles)
+        {
+            if (tile is null || tile.Id == Guid.Empty || !ids.Add(tile.Id) || !FitsGrid(tile))
+                return "Invalid chart position, size, or identity.";
+
+            if (ValidateChart(tile) is { } error)
+                return $"{tile.Title}: {error}";
+
+            for (var y = tile.Y; y < tile.Y + tile.Height; y++)
+            {
+                for (var x = tile.X; x < tile.X + tile.Width; x++)
+                {
+                    if (occupied[x, y])
+                        return "Chart tiles cannot overlap.";
+
+                    occupied[x, y] = true;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    public static string? ValidateChart(DashboardTile tile)
+    {
+        if (string.IsNullOrWhiteSpace(tile.Title) || tile.Title.Length > 120)
+            return "Enter a chart title (up to 120 characters).";
+
+        if (!Enum.IsDefined(tile.Kind))
+            return "Unknown chart type.";
+
+        if (tile.Kind != DashboardChartKind.Trend)
+            return ValidatePlot(tile.Kind, tile.Plot);
+
+        var trend = tile.Trend;
+        if (trend is null || trend.PeriodMinutes is < 1 or > DashboardTrend.MaxPeriodMinutes)
+            return $"Enter a period from 1 to {DashboardTrend.MaxPeriodMinutes} minutes.";
+
+        if (!trend.AutoScale && !ValidScale(trend.Minimum, trend.Maximum, required: true))
+        {
+            return "Enter a finite minimum and maximum. The maximum must exceed the minimum.";
+        }
+
+        if (trend.Pens is null || trend.Pens.Length is < 1 or > DashboardTrend.MaxPens)
+            return $"Add between 1 and {DashboardTrend.MaxPens} trend tags.";
+
+        var tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var pen in trend.Pens)
+        {
+            if (pen is null || string.IsNullOrWhiteSpace(pen.Tag) || pen.Tag.Length > 256 || !tags.Add(pen.Tag.Trim()))
+                return "Enter unique tag names (up to 256 characters each).";
+
+            if (pen.Label is null || pen.Label.Length > 120 ||
+                !IsColor(pen.Color))
+            {
+                return "Enter a valid pen label and color.";
+            }
+        }
+
+        return null;
+    }
+
+    private static string? ValidatePlot(DashboardChartKind kind, DashboardPlot? plot)
+    {
+        var type = DashboardPlotTypes.Get(kind);
+        if (plot is null || plot.PeriodMinutes is < 1 or > 60 || !Enum.IsDefined(plot.Aggregation))
+            return "Enter an archive period from 1 to 60 minutes and choose an aggregation.";
+
+        if (plot.Rows is null || plot.Rows.Length is < 1 or > DashboardPlot.MaxRows ||
+            (type.IsGauge && plot.Rows.Length != 1))
+        {
+            return type.IsGauge ? "A gauge requires exactly one value." : $"Add 1 to {DashboardPlot.MaxRows} data rows.";
+        }
+
+        if (!ValidScale(plot.Minimum, plot.Maximum, type.IsGauge))
+            return "Enter a finite minimum and maximum. The maximum must exceed the minimum.";
+
+        var tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in plot.Rows)
+        {
+            if (row is null || string.IsNullOrWhiteSpace(row.Label) || row.Label.Length > 120 ||
+                row.Group is null || row.Group.Length > 120 || !IsColor(row.Color) ||
+                row.Tags is null || row.Tags.Length != type.Fields.Length)
+            {
+                return "Enter a label, a valid color, and the fields required by this chart.";
+            }
+
+            if (kind == DashboardChartKind.Sankey &&
+                (string.IsNullOrWhiteSpace(row.Group) || row.Label.Trim().Equals(row.Group.Trim(), StringComparison.OrdinalIgnoreCase)))
+            {
+                return "Every Sankey link requires distinct source and target nodes.";
+            }
+
+            foreach (var tag in row.Tags)
+            {
+                if (string.IsNullOrWhiteSpace(tag) || tag.Length > 256)
+                    return "Enter one tag for each data field (up to 256 characters).";
+
+                tags.Add(tag.Trim());
+            }
+        }
+
+        return tags.Count <= DashboardPlot.MaxTags ? null : $"A chart supports up to {DashboardPlot.MaxTags} distinct tags.";
+    }
+
+    private static bool ValidScale(double? minimum, double? maximum, bool required) =>
+        !required && minimum is null && maximum is null ||
+        minimum is double min && maximum is double max && double.IsFinite(min) && double.IsFinite(max) && min < max;
+
+    private static bool IsColor(string? color) =>
+        color is { Length: 7 } && color[0] == '#' && color.AsSpan(1).ContainsOnlyHexDigits();
+
+    private static bool FitsGrid(DashboardTile tile) =>
+        tile.Width is >= DashboardTile.MinimumWidth and <= DashboardPage.Columns &&
+        tile.Height is >= DashboardTile.MinimumHeight and <= DashboardPage.Rows &&
+        tile.X >= 0 && tile.X <= DashboardPage.Columns - tile.Width &&
+        tile.Y >= 0 && tile.Y <= DashboardPage.Rows - tile.Height;
+
+    private static bool ContainsOnlyHexDigits(this ReadOnlySpan<char> text)
+    {
+        foreach (var character in text)
+        {
+            if (!char.IsAsciiHexDigit(character))
+                return false;
+        }
+
+        return true;
+    }
+}

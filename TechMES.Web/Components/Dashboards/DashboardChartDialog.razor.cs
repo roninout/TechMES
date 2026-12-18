@@ -1,0 +1,210 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Components;
+using Radzen;
+using TechMES.Contracts.Dashboards;
+using TechMES.Contracts.Param;
+using TechMES.Web.Clients;
+
+namespace TechMES.Web.Components.Dashboards;
+
+public partial class DashboardChartDialog : IDisposable
+{
+    [Inject] private DialogService Dialogs { get; set; } = default!;
+    [Inject] private ParamApiClient ParamApi { get; set; } = default!;
+    [Parameter, EditorRequired] public DashboardTile Tile { get; set; } = default!;
+
+    private static readonly string[] PenColors = ["#4076ed", "#00a65a", "#e69500", "#e91e63", "#9263d9", "#00a8b5", "#795548", "#607d8b"];
+
+    private readonly CancellationTokenSource _lifetime = new();
+    private readonly List<PenInput> _pens = [];
+    private readonly List<PlotRowInput> _rows = [];
+    private DashboardChartKind _kind;
+    private DashboardAggregation _aggregation;
+    private int _plotPeriod = 5;
+    private double? _plotMinimum, _plotMaximum;
+    private bool _showLegend = true;
+    private DashboardPlotType PlotType => DashboardPlotTypes.Get(_kind);
+    private bool ShowPlotLegend => PlotType.HasScale && !PlotType.IsGauge ||
+        _kind is DashboardChartKind.Pie or DashboardChartKind.Donut or DashboardChartKind.Funnel or DashboardChartKind.Pyramid or
+        DashboardChartKind.Radar or DashboardChartKind.RadarColumn;
+    private bool SupportsRowColor => _kind is not (
+        DashboardChartKind.Heatmap or DashboardChartKind.Contour or DashboardChartKind.Waterfall or
+        DashboardChartKind.HorizontalWaterfall or DashboardChartKind.Sankey);
+
+    private readonly List<string> _checkResults = [];
+    private string _title = "";
+    private string? _error;
+    private int _periodMinutes;
+    private bool _autoScale, _checking;
+    private double? _minimum, _maximum;
+
+    protected override void OnInitialized()
+    {
+        _title = Tile.Title;
+        _periodMinutes = Tile.Trend.PeriodMinutes;
+        _autoScale = Tile.Trend.AutoScale;
+        _minimum = Tile.Trend.Minimum;
+        _maximum = Tile.Trend.Maximum;
+        _pens.AddRange(Tile.Trend.Pens.Select(pen => new PenInput(pen)));
+        _kind = Tile.Kind;
+
+        if (Tile.Plot is { } plot)
+        {
+            _plotPeriod = plot.PeriodMinutes;
+            _aggregation = plot.Aggregation;
+            _plotMinimum = plot.Minimum;
+            _plotMaximum = plot.Maximum;
+            _showLegend = plot.ShowLegend;
+            foreach (var row in plot.Rows)
+            {
+                var input = new PlotRowInput(row.Color) { Label = row.Label, Group = row.Group, Summary = row.Summary };
+                foreach (var (field, tag) in PlotType.Fields.Zip(row.Tags))
+                    input.Tags[field] = tag;
+
+                _rows.Add(input);
+            }
+        }
+
+        ChangeKind();
+    }
+
+    private void AddPen() =>
+        _pens.Add(new PenInput(new DashboardPen("", "", PenColors[_pens.Count], false)));
+
+    private void ChangeKind()
+    {
+        _error = null;
+        _checkResults.Clear();
+        if (_kind == DashboardChartKind.Trend)
+            return;
+
+        if (_rows.Count == 0)
+            AddRow();
+
+        if (PlotType.IsGauge)
+        {
+            _plotMinimum ??= 0;
+            _plotMaximum ??= 100;
+        }
+
+        foreach (var row in _rows)
+        {
+            foreach (var field in PlotType.Fields)
+                row.Tags.TryAdd(field, "");
+        }
+    }
+
+    private void AddRow()
+    {
+        var row = new PlotRowInput(PenColors[_rows.Count % PenColors.Length]);
+        foreach (var field in PlotType.Fields)
+            row.Tags.Add(field, "");
+
+        _rows.Add(row);
+    }
+
+    private DashboardTile GetDraft() => Tile with
+    {
+        Title = _title.Trim(),
+        Kind = _kind,
+        Plot = _kind == DashboardChartKind.Trend ? null : GetPlot(),
+        Trend = new DashboardTrend(_periodMinutes, _autoScale, _minimum, _maximum,
+            _pens.Select(pen => new DashboardPen(pen.Tag.Trim(), pen.Label.Trim(), pen.Color, pen.Style == "Area")).ToArray())
+    };
+
+    private DashboardPlot GetPlot() => new(_plotPeriod, _aggregation,
+        PlotType.HasScale ? _plotMinimum : null,
+        PlotType.HasScale ? _plotMaximum : null,
+        _showLegend,
+        _rows.Take(PlotType.IsGauge ? 1 : _rows.Count).Select(row => new DashboardPlotRow(
+            row.Label.Trim(), row.Group.Trim(), row.Color, PlotType.Fields.Select(field => row.Tags[field].Trim()).ToArray(),
+            PlotType.HasSummary && row.Summary)).ToArray());
+
+    private void Save()
+    {
+        var draft = GetDraft();
+        _error = DashboardPageValidation.ValidateChart(draft);
+        if (_error is null)
+            Dialogs.Close(draft);
+    }
+
+    private async Task CheckAsync()
+    {
+        var draft = GetDraft();
+        _checkResults.Clear();
+        _error = DashboardPageValidation.ValidateChart(draft);
+        if (_error is not null)
+            return;
+
+        _checking = true;
+        var ct = _lifetime.Token;
+
+        try
+        {
+            // Используем тот же вызов проверки, что и Calculations, и пробуем реальное чтение архива.
+            var now = DateTime.UtcNow;
+            var to = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMinute));
+            var minutes = Math.Min(5, draft.Plot?.PeriodMinutes ?? draft.Trend.PeriodMinutes);
+            var from = to.AddMinutes(-minutes);
+            var tags = draft.Plot is { } plot
+                ? plot.Rows.SelectMany(row => row.Tags).Distinct(StringComparer.OrdinalIgnoreCase)
+                : draft.Trend.Pens.Select(pen => pen.Tag);
+            var route = new TagTrendRoute();
+
+            foreach (var tag in tags)
+            {
+                var check = await ParamApi.CheckNumericTagAsync(new ParamTagCheckRequest
+                {
+                    TagName = tag,
+                    RequireTrend = true
+                }, ct);
+                if (!check.Found)
+                {
+                    _checkResults.Add($"{tag}: {check.Message ?? "Trend tag check failed."}");
+                    continue;
+                }
+
+                var history = await ParamApi.GetTagTrendAsync(tag, from, to, route, ct, shareRead: true);
+                var message = history.Points.Count > 0
+                    ? $"{history.Points.Count} archive samples in the last {minutes} complete minutes."
+                    : history.Message ?? "No archive samples in the check period.";
+                _checkResults.Add($"{tag}: {message}");
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Закрытие диалога отменяет оставшиеся проверки.
+        }
+        catch (Exception error) when (error is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException)
+        {
+            _error = "The trend check could not reach Runtime or the archive. Try again.";
+        }
+        finally
+        {
+            _checking = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _lifetime.Cancel();
+        _lifetime.Dispose();
+    }
+
+    private sealed class PlotRowInput(string color)
+    {
+        public string Label { get; set; } = "";
+        public string Group { get; set; } = "";
+        public string Color { get; set; } = color;
+        public bool Summary { get; set; }
+        public Dictionary<string, string> Tags { get; } = [];
+    }
+
+    private sealed class PenInput(DashboardPen pen)
+    {
+        public string Tag { get; set; } = pen.Tag;
+        public string Label { get; set; } = pen.Label;
+        public string Color { get; set; } = pen.Color;
+        public string Style { get; set; } = pen.Area ? "Area" : "Line";
+    }
+}

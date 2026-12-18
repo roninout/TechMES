@@ -1,0 +1,34 @@
+namespace TechMES.Contracts.Dashboards;
+
+/// <summary>Заголовок сохранённой страницы для списка Pages.</summary>
+public sealed record DashboardPageSummary(Guid Id, string Title);
+
+/// <summary>Страница и её плитки сохраняются как одна ревизия.</summary>
+public sealed record DashboardPage(Guid Id, long Revision, string Title, DashboardTile[] Tiles)
+{
+    public const int Columns = 12;
+    public const int Rows = 100;
+    public const int MaxTiles = 36;
+}
+
+public sealed record DashboardTile(
+    Guid Id, string Title, int X, int Y, int Width, int Height, DashboardTrend Trend)
+{
+    public DashboardChartKind Kind { get; init; }
+    public DashboardPlot? Plot { get; init; }
+
+    public const int MinimumWidth = 3;
+    public const int MinimumHeight = 3;
+}
+
+public sealed record DashboardTrend(
+    int PeriodMinutes, bool AutoScale, double? Minimum, double? Maximum, DashboardPen[] Pens)
+{
+    public const int MaxPens = 8;
+    public const int MaxPeriodMinutes = 1440;
+}
+
+public sealed record DashboardPen(string Tag, string Label, string Color, bool Area);
+
+/// <summary>Windows identity заполняет сервер Web по текущей сессии.</summary>
+public sealed record DashboardSaveRequest(DashboardPage Page, string? Actor, string[]? ActorGroups);
