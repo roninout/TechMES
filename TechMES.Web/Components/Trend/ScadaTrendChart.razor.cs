@@ -27,6 +27,9 @@ public partial class ScadaTrendChart : IAsyncDisposable
     [Parameter] public int? HistoryWindowMinutes { get; set; }
     [Parameter] public bool FillContainer { get; set; }
     [Parameter] public bool HideHistoryControls { get; set; }
+    [Parameter] public bool HideTrendlines { get; set; }
+
+    private bool ShowToolbar => !HideHistoryControls || !HideTrendlines || ShowScaleToggle;
 
     private string ChartStyle => FillContainer
         ? "position:absolute; inset:0; height:100%; width:100%;"

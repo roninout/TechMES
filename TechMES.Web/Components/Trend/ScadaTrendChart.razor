@@ -8,83 +8,92 @@ else if (_series.Any(series => series.Supported != false))
 {
     <div class="@(FillContainer ? "scada-trend scada-trend--tile" : "scada-trend")">
 
-        <div class="trend-toolbar">
-            <div class="trend-date-controls">
-                @if (!HideHistoryControls)
-                {
-                    <RadzenDatePicker TValue="DateTime" Value="@_selectedDate" Change="@OnDateChangedAsync" ShowInput="false" ShowTime="false" AllowClear="false" DateFormat="dd.MM.yyyy" Max="@DateTime.Today" Disabled="@_loading" />
-                    <span class="trend-date">@_selectedDate.ToString("dd.MM.yyyy")</span>
-                }
-
-                <RadzenButton class="trend-analysis-toggle" Icon="tune" Variant="Variant.Text" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small" Click="@ToggleAnalysis" title="Trendlines and statistics" aria-label="Trendlines and statistics" aria-expanded="@(_showAnalysis ? "true" : "false")" />
-
-                @if (ShowScaleToggle)
-                {
-                    @* Режим оси Y локален для графика; исходное значение задаёт вызывающая страница. *@
-                    <RadzenButton Icon="@(_autoScale ? "auto_graph" : "height")" Variant="Variant.Text" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small" Click="@ToggleScale" title="@(_autoScale ? "Y axis: automatic scale. Click for fixed scale." : "Y axis: fixed scale. Click for automatic scale.")" aria-label="@(_autoScale ? "Use fixed Y axis scale" : "Use automatic Y axis scale")" aria-pressed="@_autoScale" />
-                }
-            </div>
-
-            @if (_showAnalysis)
-            {
-                <div class="trend-analysis">
-                    @if (_series.Count > 1)
+        @if (ShowToolbar)
+        {
+            <div class="trend-toolbar">
+                <div class="trend-date-controls">
+                    @if (!HideHistoryControls)
                     {
-                        <div class="trend-analysis-group">
-                            <span class="trend-group-title">Series</span>
-                            <RadzenDropDown TValue="string" Data="@_series" TextProperty="Name" ValueProperty="Tag" @bind-Value="_analysisTag" @bind-Value:after="OnAnalysisChanged" MouseEnter="@(element => ShowOverlayTooltip(element, OverlayHint.Series))" MouseLeave="HideOverlayTooltip" Style="width:180px;" />
-                        </div>
+                        <RadzenDatePicker TValue="DateTime" Value="@_selectedDate" Change="@OnDateChangedAsync" ShowInput="false" ShowTime="false" AllowClear="false" DateFormat="dd.MM.yyyy" Max="@DateTime.Today" Disabled="@_loading" />
+                        <span class="trend-date">@_selectedDate.ToString("dd.MM.yyyy")</span>
                     }
 
-                    <div class="trend-analysis-group">
-                        <span class="trend-group-title">Regression overlays</span>
-                        <div class="trend-options">
-                            <label @ref="_linearAnchor" @onmouseenter="@(() => ShowOverlayTooltip(_linearAnchor, OverlayHint.Linear))" @onmouseleave="HideOverlayTooltip" @onfocusin="@(() => ShowOverlayTooltip(_linearAnchor, OverlayHint.Linear))" @onfocusout="HideOverlayTooltip">
-                                <RadzenCheckBox TValue="bool" @bind-Value="_linear" @bind-Value:after="OnAnalysisChanged" />
-                                Linear trend
-                            </label>
+                    @if (!HideTrendlines)
+                    {
+                        <RadzenButton class="trend-analysis-toggle" Icon="tune" Variant="Variant.Text" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small" Click="@ToggleAnalysis" title="Trendlines and statistics" aria-label="Trendlines and statistics" aria-expanded="@(_showAnalysis ? "true" : "false")" />
+                    }
 
-                            <label @ref="_polynomialAnchor" @onmouseenter="@(() => ShowOverlayTooltip(_polynomialAnchor, OverlayHint.Polynomial))" @onmouseleave="HideOverlayTooltip" @onfocusin="@(() => ShowOverlayTooltip(_polynomialAnchor, OverlayHint.Polynomial))" @onfocusout="HideOverlayTooltip">
-                                <RadzenCheckBox TValue="bool" @bind-Value="_polynomial" @bind-Value:after="OnAnalysisChanged" />
-                                Polynomial
-                            </label>
-
-                            <RadzenNumeric TValue="int" @bind-Value="_order" @bind-Value:after="OnAnalysisChanged" MouseEnter="@(element => ShowOverlayTooltip(element, OverlayHint.Order))" MouseLeave="HideOverlayTooltip" Min="1" Max="6" Style="width:65px;" aria-label="Polynomial order" />
-
-                            <label @ref="_movingAverageAnchor" @onmouseenter="@(() => ShowOverlayTooltip(_movingAverageAnchor, OverlayHint.MovingAverage))" @onmouseleave="HideOverlayTooltip" @onfocusin="@(() => ShowOverlayTooltip(_movingAverageAnchor, OverlayHint.MovingAverage))" @onfocusout="HideOverlayTooltip">
-                                <RadzenCheckBox TValue="bool" @bind-Value="_movingAverage" @bind-Value:after="OnAnalysisChanged" />
-                                Moving average
-                            </label>
-
-                            <RadzenNumeric TValue="int" @bind-Value="_period" @bind-Value:after="OnAnalysisChanged" MouseEnter="@(element => ShowOverlayTooltip(element, OverlayHint.Period))" MouseLeave="HideOverlayTooltip" Min="2" Max="200" Style="width:65px;" aria-label="Moving average period in displayed samples" />
-                        </div>
-                    </div>
-
-                    <div class="trend-analysis-group">
-                        <span class="trend-group-title">Statistical overlays</span>
-                        <div class="trend-options">
-                            <label @ref="_meanAnchor" @onmouseenter="@(() => ShowOverlayTooltip(_meanAnchor, OverlayHint.Mean))" @onmouseleave="HideOverlayTooltip" @onfocusin="@(() => ShowOverlayTooltip(_meanAnchor, OverlayHint.Mean))" @onfocusout="HideOverlayTooltip">
-                                <RadzenCheckBox TValue="bool" @bind-Value="_mean" @bind-Value:after="OnAnalysisChanged" />
-                                Mean
-                            </label>
-
-                            <label @ref="_medianAnchor" @onmouseenter="@(() => ShowOverlayTooltip(_medianAnchor, OverlayHint.Median))" @onmouseleave="HideOverlayTooltip" @onfocusin="@(() => ShowOverlayTooltip(_medianAnchor, OverlayHint.Median))" @onfocusout="HideOverlayTooltip">
-                                <RadzenCheckBox TValue="bool" @bind-Value="_median" @bind-Value:after="OnAnalysisChanged" />
-                                Median
-                            </label>
-
-                            <label @ref="_modeAnchor" @onmouseenter="@(() => ShowOverlayTooltip(_modeAnchor, OverlayHint.Mode))" @onmouseleave="HideOverlayTooltip" @onfocusin="@(() => ShowOverlayTooltip(_modeAnchor, OverlayHint.Mode))" @onfocusout="HideOverlayTooltip">
-                                <RadzenCheckBox TValue="bool" @bind-Value="_mode" @bind-Value:after="OnAnalysisChanged" />
-                                Mode
-                            </label>
-                        </div>
-                    </div>
-
+                    @if (ShowScaleToggle)
+                    {
+                        @* Режим оси Y локален для графика; исходное значение задаёт вызывающая страница. *@
+                        <RadzenButton Icon="@(_autoScale ? "auto_graph" : "height")" Variant="Variant.Text" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small" Click="@ToggleScale" title="@(_autoScale ? "Y axis: automatic scale. Click for fixed scale." : "Y axis: fixed scale. Click for automatic scale.")" aria-label="@(_autoScale ? "Use fixed Y axis scale" : "Use automatic Y axis scale")" aria-pressed="@_autoScale" />
+                    }
                 </div>
-            }
 
-            <RadzenButton class="trend-live" Text="Live" Icon="update" ButtonStyle="@(_live ? ButtonStyle.Success : ButtonStyle.Light)" Size="ButtonSize.Small" IsBusy="@_loading" BusyText="Loading..." Disabled="@_loading" Click="@GoLiveAsync" />
-        </div>
+                @if (!HideTrendlines && _showAnalysis)
+                {
+                    <div class="trend-analysis">
+                        @if (_series.Count > 1)
+                        {
+                            <div class="trend-analysis-group">
+                                <span class="trend-group-title">Series</span>
+                                <RadzenDropDown TValue="string" Data="@_series" TextProperty="Name" ValueProperty="Tag" @bind-Value="_analysisTag" @bind-Value:after="OnAnalysisChanged" MouseEnter="@(element => ShowOverlayTooltip(element, OverlayHint.Series))" MouseLeave="HideOverlayTooltip" Style="width:180px;" />
+                            </div>
+                        }
+
+                        <div class="trend-analysis-group">
+                            <span class="trend-group-title">Regression overlays</span>
+                            <div class="trend-options">
+                                <label @ref="_linearAnchor" @onmouseenter="@(() => ShowOverlayTooltip(_linearAnchor, OverlayHint.Linear))" @onmouseleave="HideOverlayTooltip" @onfocusin="@(() => ShowOverlayTooltip(_linearAnchor, OverlayHint.Linear))" @onfocusout="HideOverlayTooltip">
+                                    <RadzenCheckBox TValue="bool" @bind-Value="_linear" @bind-Value:after="OnAnalysisChanged" />
+                                    Linear trend
+                                </label>
+
+                                <label @ref="_polynomialAnchor" @onmouseenter="@(() => ShowOverlayTooltip(_polynomialAnchor, OverlayHint.Polynomial))" @onmouseleave="HideOverlayTooltip" @onfocusin="@(() => ShowOverlayTooltip(_polynomialAnchor, OverlayHint.Polynomial))" @onfocusout="HideOverlayTooltip">
+                                    <RadzenCheckBox TValue="bool" @bind-Value="_polynomial" @bind-Value:after="OnAnalysisChanged" />
+                                    Polynomial
+                                </label>
+
+                                <RadzenNumeric TValue="int" @bind-Value="_order" @bind-Value:after="OnAnalysisChanged" MouseEnter="@(element => ShowOverlayTooltip(element, OverlayHint.Order))" MouseLeave="HideOverlayTooltip" Min="1" Max="6" Style="width:65px;" aria-label="Polynomial order" />
+
+                                <label @ref="_movingAverageAnchor" @onmouseenter="@(() => ShowOverlayTooltip(_movingAverageAnchor, OverlayHint.MovingAverage))" @onmouseleave="HideOverlayTooltip" @onfocusin="@(() => ShowOverlayTooltip(_movingAverageAnchor, OverlayHint.MovingAverage))" @onfocusout="HideOverlayTooltip">
+                                    <RadzenCheckBox TValue="bool" @bind-Value="_movingAverage" @bind-Value:after="OnAnalysisChanged" />
+                                    Moving average
+                                </label>
+
+                                <RadzenNumeric TValue="int" @bind-Value="_period" @bind-Value:after="OnAnalysisChanged" MouseEnter="@(element => ShowOverlayTooltip(element, OverlayHint.Period))" MouseLeave="HideOverlayTooltip" Min="2" Max="200" Style="width:65px;" aria-label="Moving average period in displayed samples" />
+                            </div>
+                        </div>
+
+                        <div class="trend-analysis-group">
+                            <span class="trend-group-title">Statistical overlays</span>
+                            <div class="trend-options">
+                                <label @ref="_meanAnchor" @onmouseenter="@(() => ShowOverlayTooltip(_meanAnchor, OverlayHint.Mean))" @onmouseleave="HideOverlayTooltip" @onfocusin="@(() => ShowOverlayTooltip(_meanAnchor, OverlayHint.Mean))" @onfocusout="HideOverlayTooltip">
+                                    <RadzenCheckBox TValue="bool" @bind-Value="_mean" @bind-Value:after="OnAnalysisChanged" />
+                                    Mean
+                                </label>
+
+                                <label @ref="_medianAnchor" @onmouseenter="@(() => ShowOverlayTooltip(_medianAnchor, OverlayHint.Median))" @onmouseleave="HideOverlayTooltip" @onfocusin="@(() => ShowOverlayTooltip(_medianAnchor, OverlayHint.Median))" @onfocusout="HideOverlayTooltip">
+                                    <RadzenCheckBox TValue="bool" @bind-Value="_median" @bind-Value:after="OnAnalysisChanged" />
+                                    Median
+                                </label>
+
+                                <label @ref="_modeAnchor" @onmouseenter="@(() => ShowOverlayTooltip(_modeAnchor, OverlayHint.Mode))" @onmouseleave="HideOverlayTooltip" @onfocusin="@(() => ShowOverlayTooltip(_modeAnchor, OverlayHint.Mode))" @onfocusout="HideOverlayTooltip">
+                                    <RadzenCheckBox TValue="bool" @bind-Value="_mode" @bind-Value:after="OnAnalysisChanged" />
+                                    Mode
+                                </label>
+                            </div>
+                        </div>
+
+                    </div>
+                }
+
+                @if (!HideHistoryControls)
+                {
+                    <RadzenButton class="trend-live" Text="Live" Icon="update" ButtonStyle="@(_live ? ButtonStyle.Success : ButtonStyle.Light)" Size="ButtonSize.Small" IsBusy="@_loading" BusyText="Loading..." Disabled="@_loading" Click="@GoLiveAsync" />
+                }
+            </div>
+        }
 
         @if (_series.Any(series => series.Points.Count > 0))
         {
@@ -160,7 +169,7 @@ else if (_series.Any(series => series.Supported != false))
             <RadzenSeriesDataLabels Display="DataLabelDisplay.FirstLast" Appearance="DataLabelAppearance.Chip" Position="DataLabelPosition.Auto" FormatString="{0:0.###}" />
         }
 
-        @if (series.Tag == _analysisTag)
+        @if (!HideTrendlines && series.Tag == _analysisTag)
         {
             @if (_linear && series.Points.Count >= 2)
             {

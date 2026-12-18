@@ -24,8 +24,11 @@ public sealed record DashboardTile(
 public sealed record DashboardTrend(
     int PeriodMinutes, bool AutoScale, double? Minimum, double? Maximum, DashboardPen[] Pens)
 {
-    /// <summary>Скрывает календарь и нижний навигатор в плитке Pages.</summary>
+    /// <summary>Скрывает календарь, кнопку Live и навигатор истории в плитке Pages.</summary>
     public bool HideHistoryControls { get; init; }
+
+    /// <summary>Скрывает элементы анализа и дополнительные линии тренда в плитке Pages.</summary>
+    public bool HideTrendlines { get; init; }
 
     public const int MaxPens = 8;
     public const int MaxPeriodMinutes = 1440;

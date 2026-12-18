@@ -35,7 +35,7 @@ public partial class DashboardChartDialog : IDisposable
     private string _title = "";
     private string? _error;
     private int _periodMinutes;
-    private bool _autoScale, _hideHistoryControls, _checking;
+    private bool _autoScale, _hideHistoryControls, _hideTrendlines, _checking;
     private double? _minimum, _maximum;
 
     /// <summary>Переносит настройки сохранённой плитки в черновик диалога.</summary>
@@ -45,6 +45,7 @@ public partial class DashboardChartDialog : IDisposable
         _periodMinutes = Tile.Trend.PeriodMinutes;
         _autoScale = Tile.Trend.AutoScale;
         _hideHistoryControls = Tile.Trend.HideHistoryControls;
+        _hideTrendlines = Tile.Trend.HideTrendlines;
         _minimum = Tile.Trend.Minimum;
         _maximum = Tile.Trend.Maximum;
         _pens.AddRange(Tile.Trend.Pens.Select(pen => new PenInput(pen)));
@@ -108,7 +109,7 @@ public partial class DashboardChartDialog : IDisposable
         _rows.Add(row);
     }
 
-    /// <summary>Собирает плитку из полей диалога, включая режим календаря и навигатора.</summary>
+    /// <summary>Собирает плитку из полей диалога, включая видимость элементов тренда.</summary>
     private DashboardTile GetDraft() => Tile with
     {
         Title = _title.Trim(),
@@ -117,7 +118,8 @@ public partial class DashboardChartDialog : IDisposable
         Trend = new DashboardTrend(_periodMinutes, _autoScale, _minimum, _maximum,
             _pens.Select(pen => new DashboardPen(pen.Tag.Trim(), pen.Label.Trim(), pen.Color, pen.Style == "Area")).ToArray())
         {
-            HideHistoryControls = _hideHistoryControls
+            HideHistoryControls = _hideHistoryControls,
+            HideTrendlines = _hideTrendlines
         }
     };
 

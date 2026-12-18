@@ -59,7 +59,11 @@
             </label>
             <label>
                 <input type="checkbox" @bind="_hideHistoryControls" />
-                Hide calendar and history navigator
+                Hide calendar, history navigator and Live
+            </label>
+            <label>
+                <input type="checkbox" @bind="_hideTrendlines" />
+                Hide Trendlines
             </label>
             @if (!_autoScale)
             {
