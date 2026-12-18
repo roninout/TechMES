@@ -70,8 +70,8 @@ public partial class Dashboards : IDisposable
     }
 
     /// <summary>Открывает страницу, выбранную в каталоге.</summary>
-    private void SelectPage(ChangeEventArgs args) =>
-        Navigation.NavigateTo(Guid.TryParse(args.Value?.ToString(), out var id) ? $"/pages/{id:D}" : "/pages");
+    private void SelectPage(Guid? pageId) =>
+        Navigation.NavigateTo(pageId is Guid id ? $"/pages/{id:D}" : "/pages");
 
     /// <summary>Начинает редактирование новой страницы с пустой сеткой.</summary>
     private void Create()

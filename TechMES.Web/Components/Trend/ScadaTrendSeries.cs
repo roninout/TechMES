@@ -1,3 +1,5 @@
+using Radzen.Blazor;
+
 namespace TechMES.Web.Components.Trend;
 
 public enum ScadaTrendStyle { Line, Area }
@@ -11,5 +13,7 @@ public sealed record ScadaTrendSeries
     public string Unit { get; init; } = "";
     public ScadaTrendStyle Style { get; init; } = ScadaTrendStyle.Line;
     public double StrokeWidth { get; init; } = 2;
+    public LineType LineType { get; init; } = LineType.Solid;
+    public bool Smooth { get; init; }
     public bool? TrendAvailable { get; init; }
 }

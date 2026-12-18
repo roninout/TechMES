@@ -75,6 +75,9 @@ public static class DashboardPageValidation
             {
                 return "Enter a valid pen label and color.";
             }
+
+            if (!Enum.IsDefined(pen.LineStyle))
+                return "Choose a valid pen line style.";
         }
 
         return null;

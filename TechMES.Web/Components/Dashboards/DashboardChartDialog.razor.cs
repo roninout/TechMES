@@ -15,6 +15,10 @@ public partial class DashboardChartDialog : IDisposable
 
     private static readonly string[] PenColors = ["#4076ed", "#00a65a", "#e69500", "#e91e63", "#9263d9", "#00a8b5", "#795548", "#607d8b"];
 
+    private static readonly string[] PenTypes = ["Line", "Area"];
+    private static readonly DashboardPenLineStyle[] PenLineStyles = Enum.GetValues<DashboardPenLineStyle>();
+    private static readonly DashboardAggregation[] Aggregations = Enum.GetValues<DashboardAggregation>();
+
     private readonly CancellationTokenSource _lifetime = new();
     private readonly List<PenInput> _pens = [];
     private readonly List<PlotRowInput> _rows = [];
@@ -124,7 +128,11 @@ public partial class DashboardChartDialog : IDisposable
         Kind = _kind,
         Plot = _kind == DashboardChartKind.Trend ? null : GetPlot(),
         Trend = new DashboardTrend(_periodMinutes, _autoScale, _minimum, _maximum,
-            _pens.Select(pen => new DashboardPen(pen.Tag.Trim(), pen.Label.Trim(), pen.Color, pen.Style == "Area")).ToArray())
+            _pens.Select(pen => new DashboardPen(pen.Tag.Trim(), pen.Label.Trim(), pen.Color, pen.Type == "Area")
+            {
+                LineStyle = pen.LineStyle,
+                Smooth = pen.Smooth
+            }).ToArray())
         {
             HideHistoryControls = _hideHistoryControls,
             HideTrendlines = _hideTrendlines
@@ -228,6 +236,8 @@ public partial class DashboardChartDialog : IDisposable
         public string Tag { get; set; } = pen.Tag;
         public string Label { get; set; } = pen.Label;
         public string Color { get; set; } = pen.Color;
-        public string Style { get; set; } = pen.Area ? "Area" : "Line";
+        public string Type { get; set; } = pen.Area ? "Area" : "Line";
+        public DashboardPenLineStyle LineStyle { get; set; } = pen.LineStyle;
+        public bool Smooth { get; set; } = pen.Smooth;
     }
 }

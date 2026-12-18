@@ -2,17 +2,16 @@
 
 <div class="dashboard-chart-settings">
     <fieldset disabled="@_checking">
-        <label>
-            Title
-            <input type="text" @bind="_title" maxlength="120" />
-        </label>
+        <RadzenFormField Text="Title" Variant="Variant.Outlined" AllowFloatingLabel="false">
+            <RadzenTextBox @bind-Value="_title" MaxLength="120" Disabled="@_checking" aria-label="Title" />
+        </RadzenFormField>
+
         <div class="dashboard-settings-row">
-            <label>
-                Type
+            <RadzenFormField Text="Type" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-chart-choice">
                 <RadzenDropDown TValue="DashboardChartKind" Data="@DashboardChartCatalog.Families"
                                 Value="@SelectedFamily.DefaultKind" ValueChanged="@SelectKind" Disabled="@_checking"
                                 ValueProperty="@nameof(DashboardChartFamily.DefaultKind)" TextProperty="@nameof(DashboardChartFamily.Title)"
-                                class="dashboard-chart-choice" aria-label="Type">
+                                aria-label="Chart type">
                     <Template Context="item">
                         @FamilyLabel((DashboardChartFamily)item)
                     </Template>
@@ -20,18 +19,18 @@
                         @FamilyLabel((DashboardChartFamily)item)
                     </ValueTemplate>
                 </RadzenDropDown>
-            </label>
+            </RadzenFormField>
             @if (SelectedFamily.Styles.Count > 1)
             {
-                <label>
-                    Style
+                <RadzenFormField Text="Style" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-chart-choice">
                     <RadzenDropDown TValue="DashboardChartKind" Data="@SelectedFamily.Styles"
                                     Value="@_kind" ValueChanged="@SelectKind" Disabled="@_checking"
                                     ValueProperty="@nameof(DashboardChartStyle.Kind)" TextProperty="@nameof(DashboardChartStyle.Title)"
-                                    class="dashboard-chart-choice" aria-label="Style" />
-                </label>
+                                    aria-label="Chart style" />
+                </RadzenFormField>
             }
         </div>
+
         @if (_kind == DashboardChartKind.Trend)
         {
             @TrendSettings
@@ -72,143 +71,147 @@
 
     private RenderFragment TrendSettings => @<div class="dashboard-settings-fragment">
         <div class="dashboard-settings-row">
-            <label>
-                Period (minutes)
-                <input type="number" @bind="_periodMinutes" min="1" max="@DashboardTrend.MaxPeriodMinutes" />
-            </label>
-            <label>
-                <input type="checkbox" @bind="_autoScale" />
-                Automatic Y axis
-            </label>
-            <label>
-                <input type="checkbox" @bind="_hideHistoryControls" />
-                Hide calendar, history navigator and Live
-            </label>
-            <label>
-                <input type="checkbox" @bind="_hideTrendlines" />
-                Hide Trendlines
-            </label>
+            <RadzenFormField Text="Period" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-number-field">
+                <ChildContent>
+                    <RadzenNumeric TValue="int" @bind-Value="_periodMinutes" Min="1" Max="@DashboardTrend.MaxPeriodMinutes"
+                                   ShowUpDown="false" TextAlign="TextAlign.Right" Disabled="@_checking" aria-label="Period in minutes" />
+                </ChildContent>
+                <End>min</End>
+            </RadzenFormField>
+            <div class="dashboard-settings-check">
+                <RadzenCheckBox TValue="bool" @bind-Value="_autoScale" Name="DashboardAutoScale" Disabled="@_checking" />
+                <RadzenLabel Text="@(_autoScale ? "Auto Y axis" : "Manual Y axis")" Component="DashboardAutoScale" />
+            </div>
+            <div class="dashboard-settings-check" title="Calendar, history navigator and Live">
+                <RadzenCheckBox TValue="bool" @bind-Value="_hideHistoryControls" Name="DashboardHideNavigation" Disabled="@_checking" />
+                <RadzenLabel Text="Hide navigation" Component="DashboardHideNavigation" />
+            </div>
+            <div class="dashboard-settings-check">
+                <RadzenCheckBox TValue="bool" @bind-Value="_hideTrendlines" Name="DashboardHideTrendlines" Disabled="@_checking" />
+                <RadzenLabel Text="Hide Trendlines" Component="DashboardHideTrendlines" />
+            </div>
             @if (!_autoScale)
             {
-                <label>
-                    Minimum
-                    <input type="number" step="any" @bind="_minimum" />
-                </label>
-                <label>
-                    Maximum
-                    <input type="number" step="any" @bind="_maximum" />
-                </label>
+                <RadzenFormField Text="Min" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-number-field">
+                    <RadzenNumeric TValue="double?" @bind-Value="_minimum" ShowUpDown="false" TextAlign="TextAlign.Right"
+                                   Disabled="@_checking" aria-label="Y axis minimum" />
+                </RadzenFormField>
+                <RadzenFormField Text="Max" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-number-field">
+                    <RadzenNumeric TValue="double?" @bind-Value="_maximum" ShowUpDown="false" TextAlign="TextAlign.Right"
+                                   Disabled="@_checking" aria-label="Y axis maximum" />
+                </RadzenFormField>
             }
         </div>
 
-        @foreach (var pen in _pens)
+        @for (var index = 0; index < _pens.Count; index++)
         {
-            <div class="dashboard-settings-row dashboard-pen" @key="pen">
-                <label>
-                    Trend tag
-                    <input type="text" @bind="pen.Tag" maxlength="256" />
-                </label>
-                <label>
-                    Legend
-                    <input type="text" @bind="pen.Label" maxlength="120" />
-                </label>
-                <label>
-                    Color
-                    <DashboardColorPicker @bind-Value="pen.Color" Label="Pen color" Disabled="@_checking" />
-                </label>
-                <label>
-                    Style
-                    <select @bind="pen.Style">
-                        <option>Line</option>
-                        <option>Area</option>
-                    </select>
-                </label>
-                <RadzenButton Icon="remove_circle_outline" aria-label="Remove pen" title="Remove pen"
+            var pen = _pens[index];
+            var number = index + 1;
+            var smoothName = $"DashboardPenSmooth{number}";
+
+            <div class="dashboard-settings-row dashboard-pen dashboard-trend-pen" @key="pen">
+                <span class="dashboard-pen-number">@number</span>
+                <RadzenFormField Text="Trend tag" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-pen-tag">
+                    <RadzenTextBox @bind-Value="pen.Tag" MaxLength="256" Disabled="@_checking" aria-label="Trend tag" />
+                </RadzenFormField>
+                <RadzenFormField Text="Legend" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-pen-legend">
+                    <RadzenTextBox @bind-Value="pen.Label" MaxLength="120" Disabled="@_checking" aria-label="Legend" />
+                </RadzenFormField>
+                <DashboardColorPicker @bind-Value="pen.Color" Label="Pen color" Disabled="@_checking" />
+                <RadzenFormField Text="Type" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-pen-choice">
+                    <RadzenDropDown TValue="string" @bind-Value="pen.Type" Data="@PenTypes" Disabled="@_checking" aria-label="Pen type" />
+                </RadzenFormField>
+                <RadzenFormField Text="Style" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-pen-choice">
+                    <RadzenDropDown TValue="DashboardPenLineStyle" @bind-Value="pen.LineStyle" Data="@PenLineStyles"
+                                    Disabled="@_checking" aria-label="Pen line style" />
+                </RadzenFormField>
+                <div class="dashboard-settings-check">
+                    <RadzenCheckBox TValue="bool" @bind-Value="pen.Smooth" Name="@smoothName" Disabled="@_checking" />
+                    <RadzenLabel Text="Smooth" Component="@smoothName" />
+                </div>
+                <RadzenButton Icon="remove_circle_outline" aria-label="@($"Remove pen {number}")" title="Remove pen"
                               Variant="Variant.Text" ButtonStyle="ButtonStyle.Danger"
-                              Disabled="@(_pens.Count <= 1)" Click="@(() => _pens.Remove(pen))" />
+                              class="dashboard-remove-row" Disabled="@(_checking || _pens.Count <= 1)"
+                              Click="@(() => _pens.Remove(pen))" />
             </div>
         }
 
         <RadzenButton Text="Add pen" Icon="add" Variant="Variant.Text"
-                      Disabled="@(_pens.Count >= DashboardTrend.MaxPens)" Click="@AddPen" />
+                      Disabled="@(_checking || _pens.Count >= DashboardTrend.MaxPens)" Click="@AddPen" />
     </div>;
 
     private RenderFragment PlotSettings => @<div class="dashboard-settings-fragment">
         <div class="dashboard-settings-row">
-            <label>
-                Archive period (minutes)
-                <input type="number" @bind="_plotPeriod" min="1" max="60" />
-            </label>
-            <label>
-                Value within period
-                <select @bind="_aggregation">
-                    @foreach (var aggregation in Enum.GetValues<DashboardAggregation>())
-                    {
-                        <option value="@aggregation">@aggregation</option>
-                    }
-                </select>
-            </label>
+            <RadzenFormField Text="Archive period" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-number-field">
+                <ChildContent>
+                    <RadzenNumeric TValue="int" @bind-Value="_plotPeriod" Min="1" Max="60" ShowUpDown="false"
+                                   TextAlign="TextAlign.Right" Disabled="@_checking" aria-label="Archive period in minutes" />
+                </ChildContent>
+                <End>min</End>
+            </RadzenFormField>
+            <RadzenFormField Text="Value within period" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-chart-choice">
+                <RadzenDropDown TValue="DashboardAggregation" @bind-Value="_aggregation" Data="@Aggregations"
+                                Disabled="@_checking" aria-label="Value within period" />
+            </RadzenFormField>
             @if (PlotType.HasScale)
             {
-                <label>
-                    Scale minimum
-                    <input type="number" step="any" @bind="_plotMinimum" />
-                </label>
-                <label>
-                    Scale maximum
-                    <input type="number" step="any" @bind="_plotMaximum" />
-                </label>
+                <RadzenFormField Text="Scale min" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-number-field">
+                    <RadzenNumeric TValue="double?" @bind-Value="_plotMinimum" ShowUpDown="false" TextAlign="TextAlign.Right"
+                                   Disabled="@_checking" aria-label="Scale minimum" />
+                </RadzenFormField>
+                <RadzenFormField Text="Scale max" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-number-field">
+                    <RadzenNumeric TValue="double?" @bind-Value="_plotMaximum" ShowUpDown="false" TextAlign="TextAlign.Right"
+                                   Disabled="@_checking" aria-label="Scale maximum" />
+                </RadzenFormField>
             }
             @if (ShowPlotLegend)
             {
-                <label>
-                    <input type="checkbox" @bind="_showLegend" />
-                    Show legend
-                </label>
+                <div class="dashboard-settings-check">
+                    <RadzenCheckBox TValue="bool" @bind-Value="_showLegend" Name="DashboardShowLegend" Disabled="@_checking" />
+                    <RadzenLabel Text="Show legend" Component="DashboardShowLegend" />
+                </div>
             }
         </div>
 
-        @foreach (var row in _rows.Take(PlotType.IsGauge ? 1 : _rows.Count))
+        @for (var index = 0; index < _rows.Count && (!PlotType.IsGauge || index == 0); index++)
         {
+            var row = _rows[index];
+            var label = _kind == DashboardChartKind.Sankey ? "Source node" : "Label";
+            var totalName = $"DashboardTotal{index}";
+
             <div class="dashboard-settings-row dashboard-pen" @key="row">
-                <label>
-                    @(_kind == DashboardChartKind.Sankey ? "Source node" : "Label")
-                    <input type="text" @bind="row.Label" maxlength="120" />
-                </label>
+                <RadzenFormField Text="@label" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-plot-field">
+                    <RadzenTextBox @bind-Value="row.Label" MaxLength="120" Disabled="@_checking" aria-label="@label" />
+                </RadzenFormField>
                 @if (PlotType.GroupLabel is { } group)
                 {
-                    <label>
-                        @group
-                        <input type="text" @bind="row.Group" maxlength="120" />
-                    </label>
+                    <RadzenFormField Text="@group" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-plot-field">
+                        <RadzenTextBox @bind-Value="row.Group" MaxLength="120" Disabled="@_checking" aria-label="@group" />
+                    </RadzenFormField>
                 }
                 @if (SupportsRowColor)
                 {
-                    <label>
-                        Color
-                        <DashboardColorPicker @bind-Value="row.Color" Label="Series color" Disabled="@_checking" />
-                    </label>
+                    <DashboardColorPicker @bind-Value="row.Color" Label="Series color" Disabled="@_checking" />
                 }
                 @if (PlotType.HasSummary)
                 {
-                    <label>
-                        <input type="checkbox" @bind="row.Summary" />
-                        Total
-                    </label>
+                    <div class="dashboard-settings-check">
+                        <RadzenCheckBox TValue="bool" @bind-Value="row.Summary" Name="@totalName" Disabled="@_checking" />
+                        <RadzenLabel Text="Total" Component="@totalName" />
+                    </div>
                 }
                 @foreach (var fieldName in PlotType.Fields)
                 {
-                    <label>
-                        @($"{fieldName} tag")
-                        <input type="text" value="@row.Tags[fieldName]" maxlength="256"
-                               @onchange="args => row.Tags[fieldName] = args.Value?.ToString() ?? string.Empty" />
-                    </label>
+                    var fieldLabel = $"{fieldName} tag";
+                    <RadzenFormField Text="@fieldLabel" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-plot-field">
+                        <RadzenTextBox @bind-Value="row.Tags[fieldName]" MaxLength="256" Disabled="@_checking" aria-label="@fieldLabel" />
+                    </RadzenFormField>
                 }
                 @if (!PlotType.IsGauge)
                 {
                     <RadzenButton Icon="remove_circle_outline" aria-label="Remove data row" title="Remove data row"
-                                  Variant="Variant.Text" ButtonStyle="ButtonStyle.Danger"
-                                  Disabled="@(_rows.Count <= 1)" Click="@(() => _rows.Remove(row))" />
+                                  Variant="Variant.Text" ButtonStyle="ButtonStyle.Danger" class="dashboard-remove-row"
+                                  Disabled="@(_checking || _rows.Count <= 1)" Click="@(() => _rows.Remove(row))" />
                 }
             </div>
         }
@@ -216,7 +219,7 @@
         @if (!PlotType.IsGauge)
         {
             <RadzenButton Text="Add row" Icon="add" Variant="Variant.Text"
-                          Disabled="@(_rows.Count >= DashboardPlot.MaxRows)" Click="@AddRow" />
+                          Disabled="@(_checking || _rows.Count >= DashboardPlot.MaxRows)" Click="@AddRow" />
         }
     </div>;
 }

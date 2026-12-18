@@ -103,11 +103,11 @@ else if (_series.Any(series => series.Supported != false))
                     {
                         @if (series.Options.Style == ScadaTrendStyle.Area)
                         {
-                            <RadzenAreaSeries @key="series.Tag" TItem="TrendPoint" Data="@series.Points" CategoryProperty="Time" ValueProperty="Value" Title="@series.Name" Stroke="@series.Color" StrokeWidth="@series.Options.StrokeWidth" Fill="@series.Color" FillMode="FillMode.Gradient" GradientStartOpacity="0.35" GradientEndOpacity="0.03" TooltipTemplate="@PointTooltip(series)" ChildContent="@Decorations(series)" />
+                            <RadzenAreaSeries @key="series.Tag" TItem="TrendPoint" Data="@series.Points" CategoryProperty="Time" ValueProperty="Value" Title="@series.Name" Stroke="@series.Color" StrokeWidth="@series.Options.StrokeWidth" LineType="@series.Options.LineType" Smooth="@series.Options.Smooth" Fill="@series.Color" FillMode="FillMode.Gradient" GradientStartOpacity="0.35" GradientEndOpacity="0.03" TooltipTemplate="@PointTooltip(series)" ChildContent="@Decorations(series)" />
                         }
                         else
                         {
-                            <RadzenLineSeries @key="series.Tag" TItem="TrendPoint" Data="@series.Points" CategoryProperty="Time" ValueProperty="Value" Title="@series.Name" Stroke="@series.Color" StrokeWidth="@series.Options.StrokeWidth" TooltipTemplate="@PointTooltip(series)" ChildContent="@Decorations(series)" />
+                            <RadzenLineSeries @key="series.Tag" TItem="TrendPoint" Data="@series.Points" CategoryProperty="Time" ValueProperty="Value" Title="@series.Name" Stroke="@series.Color" StrokeWidth="@series.Options.StrokeWidth" LineType="@series.Options.LineType" Smooth="@series.Options.Smooth" TooltipTemplate="@PointTooltip(series)" ChildContent="@Decorations(series)" />
                         }
                     }
 
@@ -130,7 +130,7 @@ else if (_series.Any(series => series.Supported != false))
                     <RadzenRangeNavigator @key="_navigatorVersion" Start="@_viewStart" End="@_viewEnd" StartChanged="@OnNavigatorStartChanged" EndChanged="@OnNavigatorEndChanged" ShowHandleLabels="true" HandleLabelFormatter="@FormatNavigatorTime" Style="height:80px; width:100%;">
                         @foreach (var series in _series.Where(series => series.Navigator.Count > 0))
                         {
-                            <RadzenRangeNavigatorLineSeries @key="series.Tag" TItem="TrendPoint" Data="@series.Navigator" CategoryProperty="Time" ValueProperty="Value" Stroke="@series.Color" Fill="@series.Color" FillOpacity="0.12" />
+                            <RadzenRangeNavigatorLineSeries @key="series.Tag" TItem="TrendPoint" Data="@series.Navigator" CategoryProperty="Time" ValueProperty="Value" Stroke="@series.Color" Smooth="@series.Options.Smooth" Fill="@series.Color" FillOpacity="0.12" />
                         }
                     </RadzenRangeNavigator>
                 </div>

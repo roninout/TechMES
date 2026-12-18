@@ -34,7 +34,13 @@ public sealed record DashboardTrend(
     public const int MaxPeriodMinutes = 1440;
 }
 
-public sealed record DashboardPen(string Tag, string Label, string Color, bool Area);
+public enum DashboardPenLineStyle { Solid, Dashed, Dotted }
+
+public sealed record DashboardPen(string Tag, string Label, string Color, bool Area)
+{
+    public DashboardPenLineStyle LineStyle { get; init; } = DashboardPenLineStyle.Solid;
+    public bool Smooth { get; init; }
+}
 
 /// <summary>Windows identity заполняет сервер Web по текущей сессии.</summary>
 public sealed record DashboardSaveRequest(DashboardPage Page, string? Actor, string[]? ActorGroups);

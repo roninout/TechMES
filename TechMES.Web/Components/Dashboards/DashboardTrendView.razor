@@ -26,7 +26,14 @@
             TagName = pen.Tag,
             Title = pen.Label,
             Color = pen.Color,
-            Style = pen.Area ? ScadaTrendStyle.Area : ScadaTrendStyle.Line
+            Style = pen.Area ? ScadaTrendStyle.Area : ScadaTrendStyle.Line,
+            LineType = pen.LineStyle switch
+            {
+                DashboardPenLineStyle.Dashed => LineType.Dashed,
+                DashboardPenLineStyle.Dotted => LineType.Dotted,
+                _ => LineType.Solid
+            },
+            Smooth = pen.Smooth
         }).ToArray();
     }
 }

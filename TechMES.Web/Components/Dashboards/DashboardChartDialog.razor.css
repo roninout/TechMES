@@ -1,25 +1,16 @@
+.dashboard-chart-settings {
+    /* Outlined FormField добавляет рамку вокруг стандартного элемента Radzen. */
+    --dashboard-field-height: calc(var(--rz-input-height) + 2px);
+}
+
 .dashboard-chart-settings fieldset,
 .dashboard-settings-fragment {
     display: grid;
+    min-width: 0;
     gap: .75rem;
     margin: 0 0 .75rem;
     padding: 0;
     border: 0;
-}
-
-.dashboard-chart-settings label {
-    display: flex;
-    flex-direction: column;
-    gap: .25rem;
-}
-
-.dashboard-chart-settings input:not([type=checkbox]),
-.dashboard-chart-settings select {
-    padding: .35rem;
-    color: var(--rz-text-color);
-    border: 1px solid var(--rz-base-400);
-    border-radius: var(--rz-border-radius);
-    background: var(--rz-base-background-color);
 }
 
 .dashboard-settings-row,
@@ -31,24 +22,57 @@
 }
 
 .dashboard-pen {
-    padding-top: .55rem;
+    padding-top: .75rem;
     border-top: 1px solid var(--rz-base-400);
 }
 
-.dashboard-settings-row input[type=number] {
-    width: 7rem;
+.dashboard-pen-number {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.25rem;
 }
 
-.dashboard-settings-actions {
-    justify-content: end;
+.dashboard-settings-row ::deep .dashboard-number-field {
+    width: 8rem;
 }
 
 .dashboard-settings-row ::deep .dashboard-chart-choice {
-    min-width: 13rem;
+    width: min(100%, 15rem);
 }
 
+.dashboard-trend-pen ::deep .dashboard-pen-tag,
+.dashboard-trend-pen ::deep .dashboard-pen-legend {
+    flex: 1;
+    min-width: 8rem;
+}
+
+.dashboard-trend-pen ::deep .dashboard-pen-choice {
+    width: 7rem;
+}
+
+.dashboard-settings-row ::deep .dashboard-plot-field {
+    width: 10rem;
+}
+
+.dashboard-settings-check,
 .dashboard-family-label {
     display: inline-flex;
     align-items: center;
     gap: .5rem;
+}
+
+.dashboard-settings-check,
+.dashboard-pen-number,
+.dashboard-settings-row ::deep .rz-colorpicker,
+.dashboard-settings-row ::deep .dashboard-remove-row {
+    min-height: var(--dashboard-field-height);
+}
+
+.dashboard-settings-row ::deep .dashboard-remove-row {
+    margin-inline-start: auto;
+}
+
+.dashboard-settings-actions {
+    justify-content: end;
 }
