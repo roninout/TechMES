@@ -2,7 +2,7 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-<div class="dashboard-grid-scroll">
+<div class="dashboard-grid-scroll" tabindex="0" role="region" aria-label="Dashboard grid">
     <div @ref="_element" class="grid-stack">
         @foreach (var tile in Tiles)
         {

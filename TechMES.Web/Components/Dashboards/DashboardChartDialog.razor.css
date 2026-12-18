@@ -42,3 +42,13 @@
 .dashboard-settings-actions {
     justify-content: end;
 }
+
+.dashboard-settings-row ::deep .dashboard-chart-choice {
+    min-width: 13rem;
+}
+
+.dashboard-family-label {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+}

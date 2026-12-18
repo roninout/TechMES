@@ -1,0 +1,44 @@
+@using System.Globalization
+@using Radzen.Blazor.Rendering
+
+<RadzenColorPicker Value="@PickerValue" ValueChanged="@SetColorAsync" Disabled="@Disabled"
+                   aria-label="@Label"
+                   ShowHSV="true" ShowRGBA="true" ShowColors="true"
+                   ShowButton="false" ShowArrow="false" PopupRenderMode="PopupRenderMode.OnDemand" />
+
+@code {
+    [Parameter, EditorRequired] public string Value { get; set; } = "";
+    [Parameter] public EventCallback<string> ValueChanged { get; set; }
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+    [Parameter] public bool Disabled { get; set; }
+
+    private string PickerValue => ToPickerColor(Value);
+
+    /// <summary>Передаёт цвет с прозрачностью в формате RGBA, который читает Radzen.</summary>
+    private static string ToPickerColor(string value)
+    {
+        if (value.Length != 9 ||
+            !byte.TryParse(value.AsSpan(7), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var alpha) ||
+            RGB.Parse(value) is not { } rgb)
+        {
+            return value;
+        }
+
+        rgb.Alpha = alpha / 255d;
+        return rgb.ToCSS();
+    }
+
+    /// <summary>Нормализует цвет из Radzen до шестнадцатеричного RGB или RGBA для MainDB.</summary>
+    private Task SetColorAsync(string value)
+    {
+        if (RGB.Parse(value) is not { } rgb)
+            return Task.CompletedTask;
+
+        rgb.Red = Math.Clamp(rgb.Red, 0, 255);
+        rgb.Green = Math.Clamp(rgb.Green, 0, 255);
+        rgb.Blue = Math.Clamp(rgb.Blue, 0, 255);
+        var alpha = (byte)Math.Round(Math.Clamp(rgb.Alpha, 0, 1) * 255);
+        var hex = rgb.ToHex();
+        return ValueChanged.InvokeAsync(alpha == byte.MaxValue ? $"#{hex}" : $"#{hex}{alpha:X2}");
+    }
+}

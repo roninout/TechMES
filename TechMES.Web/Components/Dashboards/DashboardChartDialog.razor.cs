@@ -23,6 +23,7 @@ public partial class DashboardChartDialog : IDisposable
     private int _plotPeriod = 5;
     private double? _plotMinimum, _plotMaximum;
     private bool _showLegend = true;
+    private DashboardChartFamily SelectedFamily => DashboardChartCatalog.GetFamily(_kind);
     private DashboardPlotType PlotType => DashboardPlotTypes.Get(_kind);
     private bool ShowPlotLegend => PlotType.HasScale && !PlotType.IsGauge ||
         _kind is DashboardChartKind.Pie or DashboardChartKind.Donut or DashboardChartKind.Funnel or DashboardChartKind.Pyramid or
@@ -74,6 +75,13 @@ public partial class DashboardChartDialog : IDisposable
     /// <summary>Добавляет перо тренда со следующим цветом из палитры.</summary>
     private void AddPen() =>
         _pens.Add(new PenInput(new DashboardPen("", "", PenColors[_pens.Count], false)));
+
+    /// <summary>Выбирает конкретный вариант из Type или Style и обновляет поля диалога.</summary>
+    private void SelectKind(DashboardChartKind kind)
+    {
+        _kind = kind;
+        ChangeKind();
+    }
 
     /// <summary>Подготавливает поля выбранного графика и сбрасывает результаты прежней проверки.</summary>
     private void ChangeKind()

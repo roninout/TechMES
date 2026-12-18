@@ -129,9 +129,9 @@ public static class DashboardPageValidation
         !required && minimum is null && maximum is null ||
         minimum is double min && maximum is double max && double.IsFinite(min) && double.IsFinite(max) && min < max;
 
-    /// <summary>Проверяет, что цвет задан шестью шестнадцатеричными цифрами после знака #.</summary>
+    /// <summary>Проверяет формат #RRGGBB или #RRGGBBAA.</summary>
     private static bool IsColor(string? color) =>
-        color is { Length: 7 } && color[0] == '#' && color.AsSpan(1).ContainsOnlyHexDigits();
+        color is { Length: 7 or 9 } && color[0] == '#' && color.AsSpan(1).ContainsOnlyHexDigits();
 
     /// <summary>Проверяет минимальный размер плитки и её границы в сетке.</summary>
     private static bool FitsGrid(DashboardTile tile) =>
@@ -140,7 +140,7 @@ public static class DashboardPageValidation
         tile.X >= 0 && tile.X <= DashboardPage.Columns - tile.Width &&
         tile.Y >= 0 && tile.Y <= DashboardPage.Rows - tile.Height;
 
-    /// <summary>Проверяет каждый символ RGB-значения без выделения новой строки.</summary>
+    /// <summary>Проверяет каждый символ RGB или RGBA без выделения новой строки.</summary>
     private static bool ContainsOnlyHexDigits(this ReadOnlySpan<char> text)
     {
         foreach (var character in text)

@@ -1,5 +1,8 @@
 .dashboard-grid-scroll {
-    overflow-x: auto;
+    /* Прокручиваем сетку в рабочей области, оставляя панель Pages на месте. */
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: auto;
 }
 
 .grid-stack {

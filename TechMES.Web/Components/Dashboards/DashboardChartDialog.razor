@@ -6,15 +6,32 @@
             Title
             <input type="text" @bind="_title" maxlength="120" />
         </label>
-        <label>
-            Chart type
-            <select @bind="_kind" @bind:after="ChangeKind">
-                @foreach (var kind in Enum.GetValues<DashboardChartKind>())
-                {
-                    <option value="@kind">@DashboardPlotTypes.Get(kind).Title</option>
-                }
-            </select>
-        </label>
+        <div class="dashboard-settings-row">
+            <label>
+                Type
+                <RadzenDropDown TValue="DashboardChartKind" Data="@DashboardChartCatalog.Families"
+                                Value="@SelectedFamily.DefaultKind" ValueChanged="@SelectKind" Disabled="@_checking"
+                                ValueProperty="@nameof(DashboardChartFamily.DefaultKind)" TextProperty="@nameof(DashboardChartFamily.Title)"
+                                class="dashboard-chart-choice" aria-label="Type">
+                    <Template Context="item">
+                        @FamilyLabel((DashboardChartFamily)item)
+                    </Template>
+                    <ValueTemplate Context="item">
+                        @FamilyLabel((DashboardChartFamily)item)
+                    </ValueTemplate>
+                </RadzenDropDown>
+            </label>
+            @if (SelectedFamily.Styles.Count > 1)
+            {
+                <label>
+                    Style
+                    <RadzenDropDown TValue="DashboardChartKind" Data="@SelectedFamily.Styles"
+                                    Value="@_kind" ValueChanged="@SelectKind" Disabled="@_checking"
+                                    ValueProperty="@nameof(DashboardChartStyle.Kind)" TextProperty="@nameof(DashboardChartStyle.Title)"
+                                    class="dashboard-chart-choice" aria-label="Style" />
+                </label>
+            }
+        </div>
         @if (_kind == DashboardChartKind.Trend)
         {
             @TrendSettings
@@ -47,6 +64,12 @@
 </div>
 
 @code {
+    /// <summary>Показывает один и тот же значок в списке типов и в выбранном значении.</summary>
+    private static RenderFragment FamilyLabel(DashboardChartFamily family) => @<span class="dashboard-family-label">
+        <span class="rzi notranslate" aria-hidden="true">@family.Icon</span>
+        <span>@family.Title</span>
+    </span>;
+
     private RenderFragment TrendSettings => @<div class="dashboard-settings-fragment">
         <div class="dashboard-settings-row">
             <label>
@@ -91,7 +114,7 @@
                 </label>
                 <label>
                     Color
-                    <input type="color" @bind="pen.Color" />
+                    <DashboardColorPicker @bind-Value="pen.Color" Label="Pen color" Disabled="@_checking" />
                 </label>
                 <label>
                     Style
@@ -163,7 +186,7 @@
                 {
                     <label>
                         Color
-                        <input type="color" @bind="row.Color" />
+                        <DashboardColorPicker @bind-Value="row.Color" Label="Series color" Disabled="@_checking" />
                     </label>
                 }
                 @if (PlotType.HasSummary)
