@@ -2,6 +2,7 @@ namespace TechMES.Contracts.Dashboards;
 
 public static class DashboardPageValidation
 {
+    /// <summary>Проверяет заголовок, ревизию и расположение плиток на сетке.</summary>
     public static string? Validate(DashboardPage? page)
     {
         if (page is null || page.Id == Guid.Empty || page.Revision < 0)
@@ -39,6 +40,7 @@ public static class DashboardPageValidation
         return null;
     }
 
+    /// <summary>Проверяет настройки плитки по правилам выбранного типа графика.</summary>
     public static string? ValidateChart(DashboardTile tile)
     {
         if (string.IsNullOrWhiteSpace(tile.Title) || tile.Title.Length > 120)
@@ -78,6 +80,7 @@ public static class DashboardPageValidation
         return null;
     }
 
+    /// <summary>Проверяет состав рядов, привязки тегов и шкалу графика без временной оси.</summary>
     private static string? ValidatePlot(DashboardChartKind kind, DashboardPlot? plot)
     {
         var type = DashboardPlotTypes.Get(kind);
@@ -121,19 +124,23 @@ public static class DashboardPageValidation
         return tags.Count <= DashboardPlot.MaxTags ? null : $"A chart supports up to {DashboardPlot.MaxTags} distinct tags.";
     }
 
+    /// <summary>Проверяет порядок конечных границ или допускает автоматическую шкалу.</summary>
     private static bool ValidScale(double? minimum, double? maximum, bool required) =>
         !required && minimum is null && maximum is null ||
         minimum is double min && maximum is double max && double.IsFinite(min) && double.IsFinite(max) && min < max;
 
+    /// <summary>Проверяет, что цвет задан шестью шестнадцатеричными цифрами после знака #.</summary>
     private static bool IsColor(string? color) =>
         color is { Length: 7 } && color[0] == '#' && color.AsSpan(1).ContainsOnlyHexDigits();
 
+    /// <summary>Проверяет минимальный размер плитки и её границы в сетке.</summary>
     private static bool FitsGrid(DashboardTile tile) =>
         tile.Width is >= DashboardTile.MinimumWidth and <= DashboardPage.Columns &&
         tile.Height is >= DashboardTile.MinimumHeight and <= DashboardPage.Rows &&
         tile.X >= 0 && tile.X <= DashboardPage.Columns - tile.Width &&
         tile.Y >= 0 && tile.Y <= DashboardPage.Rows - tile.Height;
 
+    /// <summary>Проверяет каждый символ RGB-значения без выделения новой строки.</summary>
     private static bool ContainsOnlyHexDigits(this ReadOnlySpan<char> text)
     {
         foreach (var character in text)

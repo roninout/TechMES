@@ -7,6 +7,7 @@
                      Minimum="@Tile.Trend.Minimum"
                      Maximum="@Tile.Trend.Maximum"
                      HistoryWindowMinutes="@Tile.Trend.PeriodMinutes"
+                     HideHistoryControls="@Tile.Trend.HideHistoryControls"
                      FillContainer="true"
                      ShowDataLabels="false" />
 </div>
@@ -16,6 +17,7 @@
 
     private ScadaTrendSeries[] _series = [];
 
+    /// <summary>Преобразует сохранённые перья плитки в серии общего графика SCADA.</summary>
     protected override void OnParametersSet()
     {
         _series = Tile.Trend.Pens.Select(pen => new ScadaTrendSeries

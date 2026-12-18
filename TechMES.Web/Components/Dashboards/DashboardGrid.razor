@@ -53,11 +53,13 @@
     private IJSObjectReference? _module;
     private bool _sync = true;
 
+    /// <summary>Помечает сетку для синхронизации после обновления DOM плиток.</summary>
     protected override void OnParametersSet()
     {
         _sync = true;
     }
 
+    /// <summary>Подключает GridStack к отрисованной сетке и синхронизирует её плитки.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (!_sync)
@@ -73,6 +75,7 @@
         });
     }
 
+    /// <summary>Дополняет настройки плиток актуальными координатами и размерами из браузера.</summary>
     public async Task<DashboardTile[]> ReadLayoutAsync()
     {
         if (_module is null)
@@ -87,6 +90,7 @@
             : tile).ToArray();
     }
 
+    /// <summary>Освобождает экземпляр GridStack и ссылку на JavaScript-модуль.</summary>
     public async ValueTask DisposeAsync()
     {
         if (_module is null)

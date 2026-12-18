@@ -13,6 +13,7 @@ public sealed class DashboardHistoryReadsTests
     private static readonly DateTime From = new(2026, 12, 16, 10, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime To = From.AddMinutes(15);
 
+    /// <summary>Проверяет объединение десяти запросов и повторное использование результата.</summary>
     [Fact]
     public async Task TenConcurrentViewersShareOneArchiveReadAndReuseTheResult()
     {
@@ -34,6 +35,7 @@ public sealed class DashboardHistoryReadsTests
         Assert.Equal(1, provider.ReadCount);
     }
 
+    /// <summary>Проверяет независимую отмену запроса одного подписчика.</summary>
     [Fact]
     public async Task CancelingOneViewerKeepsTheArchiveReadForOtherViewers()
     {
@@ -53,6 +55,7 @@ public sealed class DashboardHistoryReadsTests
         Assert.Equal(1, provider.ReadCount);
     }
 
+    /// <summary>Проверяет последовательность чтения разных порций и предел очереди.</summary>
     [Fact]
     public async Task DistinctRangesWaitTheirTurnAndQueueRejectsExcessWork()
     {
@@ -78,6 +81,7 @@ public sealed class DashboardHistoryReadsTests
         Assert.Equal(48, provider.ReadCount);
     }
 
+    /// <summary>Проверяет изоляцию кэша между активациями Runtime.</summary>
     [Fact]
     public async Task NewRuntimeActivationDoesNotReusePreviousHistoryCache()
     {
@@ -98,6 +102,7 @@ public sealed class DashboardHistoryReadsTests
         Assert.Equal(2, provider.ReadCount);
     }
 
+    /// <summary>Поднимает активное состояние Runtime для теста.</summary>
     private static RuntimeActivityState CreateActiveRuntime()
     {
         var activity = new RuntimeActivityState(Options.Create(new RuntimeOptions()), NullLogger<RuntimeActivityState>.Instance);
@@ -105,6 +110,7 @@ public sealed class DashboardHistoryReadsTests
         return activity;
     }
 
+    /// <summary>Завершает штатный переход Runtime в активное состояние.</summary>
     private static void Activate(RuntimeActivityState activity)
     {
         using var lease = activity.BeginActivation();
@@ -118,6 +124,7 @@ public sealed class DashboardHistoryReadsTests
         public int ReadCount => Volatile.Read(ref _readCount);
         public TaskCompletionSource AllowCompletion { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
+        /// <summary>Регистрирует вызов архива и ждёт разрешения теста вернуть точку.</summary>
         public async Task<ParamTrendResponse> GetTagTrendAsync(string tagName, DateTime fromUtc, DateTime toUtc, CancellationToken ct)
         {
             Interlocked.Increment(ref _readCount);
@@ -125,14 +132,31 @@ public sealed class DashboardHistoryReadsTests
             return new ParamTrendResponse { Supported = true, Points = [new ParamTrendPointDto { Time = toUtc, Value = 1 }] };
         }
 
+        /// <inheritdoc />
         public Task<ParamSnapshotResponse> GetSnapshotAsync(EquipmentDto equipment, CancellationToken ct) => throw new NotSupportedException();
+
+        /// <inheritdoc />
         public Task<ParamTrendResponse> GetTrendAsync(EquipmentDto equipment, int windowMinutes, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct) => throw new NotSupportedException();
+
+        /// <inheritdoc />
         public Task<ParamTagCheckResponse> CheckNumericTagAsync(string tagName, bool requireTrend, CancellationToken ct) => throw new NotSupportedException();
+
+        /// <inheritdoc />
         public Task<ParamTuneRuntimeResponse> GetTuneRuntimeAsync(EquipmentDto equipment, ParamTuneSettingsResponse settings, int windowMinutes, DateTime? fromUtc, DateTime? toUtc, CancellationToken ct) => throw new NotSupportedException();
+
+        /// <inheritdoc />
         public Task<ParamPlcRefsResponse> GetPlcRefsAsync(EquipmentDto equipment, CancellationToken ct) => throw new NotSupportedException();
+
+        /// <inheritdoc />
         public Task<ParamDiDoRefsResponse> GetDiDoRefsAsync(EquipmentDto equipment, IReadOnlyList<EquipmentDto> catalog, CancellationToken ct) => throw new NotSupportedException();
+
+        /// <inheritdoc />
         public Task<ParamDryRunResponse> GetDryRunAsync(EquipmentDto equipment, IReadOnlyList<EquipmentDto> catalog, CancellationToken ct) => throw new NotSupportedException();
+
+        /// <inheritdoc />
         public Task<ParamAtvRefResponse> GetAtvRefAsync(EquipmentDto equipment, IReadOnlyList<EquipmentDto> catalog, CancellationToken ct) => throw new NotSupportedException();
+
+        /// <inheritdoc />
         public Task<ParamWriteResponse> WriteAsync(EquipmentDto equipment, ParamWriteRequest request, CancellationToken ct) => throw new NotSupportedException();
     }
 }

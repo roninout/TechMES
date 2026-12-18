@@ -21,6 +21,7 @@ public partial class DashboardPlotView : IAsyncDisposable
     private double ScaleMinimum => Settings.Minimum ?? 0;
     private double ScaleMaximum => Settings.Maximum ?? 100;
 
+    /// <summary>Загружает данные графика и запускает периодическое обновление.</summary>
     protected override async Task OnInitializedAsync()
     {
         var token = _lifetime.Token;
@@ -29,6 +30,7 @@ public partial class DashboardPlotView : IAsyncDisposable
             _polling = PollAsync(token);
     }
 
+    /// <summary>Обновляет архивные значения раз в минуту до закрытия плитки.</summary>
     private async Task PollAsync(CancellationToken ct)
     {
         using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
@@ -51,6 +53,7 @@ public partial class DashboardPlotView : IAsyncDisposable
         }
     }
 
+    /// <summary>Читает уникальные теги за выбранный период и собирает точки из доступных полей.</summary>
     private async Task LoadAsync(CancellationToken ct)
     {
         var end = DateTime.UtcNow;
@@ -92,6 +95,7 @@ public partial class DashboardPlotView : IAsyncDisposable
         }
     }
 
+    /// <summary>Сворачивает выборку одного тега по режиму агрегации из настроек.</summary>
     private double Aggregate(ParamTrendPointDto[] samples) => Settings.Aggregation switch
     {
         DashboardAggregation.Minimum => samples.Min(sample => sample.Value),
@@ -100,6 +104,7 @@ public partial class DashboardPlotView : IAsyncDisposable
         _ => samples.MaxBy(sample => sample.Time)!.Value
     };
 
+    /// <summary>Рисует отдельную серию для каждой группы строк, если график поддерживает группировку.</summary>
     private RenderFragment RenderGroups() => builder =>
     {
         var groupBy = DashboardPlotTypes.Get(Kind).GroupLabel is not null;
@@ -110,6 +115,7 @@ public partial class DashboardPlotView : IAsyncDisposable
         }
     };
 
+    /// <summary>Отменяет чтение и дожидается завершения цикла обновления.</summary>
     public async ValueTask DisposeAsync()
     {
         await _lifetime.CancelAsync();

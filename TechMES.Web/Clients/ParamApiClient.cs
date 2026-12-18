@@ -169,6 +169,7 @@ public sealed class ParamApiClient
     public Task<ParamTrendResponse> GetTagTrendAsync(string tagName, DateTime fromUtc, DateTime toUtc, CancellationToken ct = default) =>
         GetTagTrendAsync(tagName, fromUtc, toUtc, null, ct);
 
+    /// <summary>Читает порцию истории с возможностью совместного чтения и повторного выбора активного Runtime.</summary>
     internal async Task<ParamTrendResponse> GetTagTrendAsync(string tagName, DateTime fromUtc, DateTime toUtc, TagTrendRoute? route, CancellationToken ct, bool shareRead = false)
     {
         using var client = CreateClient();

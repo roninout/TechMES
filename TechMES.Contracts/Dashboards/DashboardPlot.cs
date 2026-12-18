@@ -72,6 +72,7 @@ public sealed record DashboardPlotType(
 
 public static class DashboardPlotTypes
 {
+    /// <summary>Возвращает поля и возможности графика для редактора и серверной проверки.</summary>
     public static DashboardPlotType Get(DashboardChartKind kind) => kind switch
     {
         DashboardChartKind.Trend => new("Trend", []),
@@ -116,9 +117,18 @@ public static class DashboardPlotTypes
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
+    /// <summary>Описывает категориальный график со значением и группировкой по сериям.</summary>
     private static DashboardPlotType Category(string title) => new(title, ["Value"], "Series");
+
+    /// <summary>Описывает доли положительного значения без настраиваемой шкалы.</summary>
     private static DashboardPlotType Composition(string title) => new(title, ["Value"], HasScale: false, PositiveValue: true);
+
+    /// <summary>Описывает серию, в которой каждый ряд задаёт нижнюю и верхнюю границы.</summary>
     private static DashboardPlotType Interval(string title) => new(title, ["Minimum", "Maximum"], "Series");
+
+    /// <summary>Описывает четыре значения для свечей и OHLC.</summary>
     private static DashboardPlotType Financial(string title) => new(title, ["Open", "High", "Low", "Close"], "Series");
+
+    /// <summary>Описывает индикатор одного значения с обязательной шкалой.</summary>
     private static DashboardPlotType Gauge(string title) => new(title, ["Value"], IsGauge: true);
 }

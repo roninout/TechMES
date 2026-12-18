@@ -8,6 +8,7 @@ namespace TechMES.Web.Components.Dashboards;
 /// <summary>Соединяет типы Radzen с полями соответствующей строки редактора.</summary>
 internal static class DashboardPlotSeries
 {
+    /// <summary>Создаёт серию Radzen и передаёт ей данные и общие поля.</summary>
     public static RenderFragment Render(DashboardChartKind kind, DashboardPlotPoint[] points, string group) => builder =>
     {
         var component = Component(kind);
@@ -23,6 +24,7 @@ internal static class DashboardPlotSeries
         builder.CloseComponent();
     };
 
+    /// <summary>Сопоставляет тип графика с компонентом серии Radzen.</summary>
     private static Type Component(DashboardChartKind kind) => kind switch
     {
         DashboardChartKind.Line or DashboardChartKind.Sparkline => typeof(RadzenLineSeries<DashboardPlotPoint>),
@@ -60,6 +62,7 @@ internal static class DashboardPlotSeries
         _ => throw new ArgumentOutOfRangeException(nameof(kind))
     };
 
+    /// <summary>Передаёт в серию Radzen поля, специфичные для её типа.</summary>
     private static void AddSpecificParameters(
         RenderTreeBuilder builder, DashboardChartKind kind, string color, DashboardPlotPoint[] points)
     {

@@ -12,6 +12,7 @@ public sealed class PostgreSqlDashboardPageStore(MainDatabaseFailover database) 
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    /// <inheritdoc />
     public async Task<IReadOnlyList<DashboardPageSummary>> ListAsync(CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
@@ -29,6 +30,7 @@ public sealed class PostgreSqlDashboardPageStore(MainDatabaseFailover database) 
         return pages;
     }
 
+    /// <inheritdoc />
     public async Task<DashboardPage?> GetAsync(Guid id, CancellationToken ct)
     {
         await using var connection = await database.OpenAsync(ct);
@@ -49,6 +51,7 @@ public sealed class PostgreSqlDashboardPageStore(MainDatabaseFailover database) 
         return new DashboardPage(id, reader.GetInt64(0), reader.GetString(1), tiles);
     }
 
+    /// <inheritdoc />
     public async Task<DashboardPage?> SaveAsync(DashboardPage page, string actor, CancellationToken ct)
     {
         // Сравнение ревизии и сохранение выполняются одним SQL-оператором.

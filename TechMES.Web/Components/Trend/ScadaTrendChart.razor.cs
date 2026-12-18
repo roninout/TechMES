@@ -26,9 +26,10 @@ public partial class ScadaTrendChart : IAsyncDisposable
     [Parameter] public int? VisibleWindowMinutes { get; set; }
     [Parameter] public int? HistoryWindowMinutes { get; set; }
     [Parameter] public bool FillContainer { get; set; }
+    [Parameter] public bool HideHistoryControls { get; set; }
 
     private string ChartStyle => FillContainer
-        ? "height:max(160px, calc(100cqh - 126px)); width:100%;"
+        ? "position:absolute; inset:0; height:100%; width:100%;"
         : $"height:{Math.Clamp(Height, 160, 1200)}px; width:100%;";
 
     private readonly CancellationTokenSource _cts = new();
@@ -75,8 +76,14 @@ public partial class ScadaTrendChart : IAsyncDisposable
         }
     }
     private bool HasFixedScale => !_autoScale && Minimum.HasValue && Maximum.HasValue && double.IsFinite(Minimum.Value) && double.IsFinite(Maximum.Value) && Minimum.Value < Maximum.Value;
+
+    /// <summary>Нормализует время точки архива, считая значения без смещения временем UTC.</summary>
     private static DateTime AsUtc(DateTime value) => value.Kind == DateTimeKind.Unspecified ? DateTime.SpecifyKind(value, DateTimeKind.Utc) : value.ToUniversalTime();
+
+    /// <summary>Показывает локальное время на основной оси X.</summary>
     private static string FormatAxisTime(object value) => value is DateTime time ? AsUtc(time).ToLocalTime().ToString("HH:mm") : "";
+
+    /// <summary>Подписывает границы навигатора локальными датой и временем.</summary>
     private static string FormatNavigatorTime(object value) => value is DateTime time ? AsUtc(time).ToLocalTime().ToString("dd.MM HH:mm") : "";
 
     /// <summary>
@@ -91,6 +98,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
         BeginDay(DateTime.Today);
     }
 
+    /// <summary>Проверяет конфигурацию серий и перезагружает архив при её изменении.</summary>
     protected override async Task OnParametersSetAsync()
     {
         var configuration = Series.Select(s => s with { TagName = s.TagName.Trim() }).ToArray();
@@ -135,12 +143,14 @@ public partial class ScadaTrendChart : IAsyncDisposable
         }
     }
 
+    /// <summary>Переводит границы выбранных локальных суток в UTC.</summary>
     private static (DateTime From, DateTime To) GetDayBounds(DateTime date, TimeZoneInfo zone)
     {
         var midnight = DateTime.SpecifyKind(date.Date, DateTimeKind.Unspecified);
         return (TimeZoneInfo.ConvertTimeToUtc(midnight, zone), TimeZoneInfo.ConvertTimeToUtc(midnight.AddDays(1), zone));
     }
 
+    /// <summary>Сбрасывает накопленные точки и диапазон при переходе на другую дату.</summary>
     private void BeginDay(DateTime date)
     {
         CancelLoad();
@@ -164,6 +174,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
         }
     }
 
+    /// <summary>Загружает историю выбранной даты, сохраняя Live для текущего дня.</summary>
     private async Task OnDateChangedAsync(DateTime? date)
     {
         if (_loading || _disposed || !date.HasValue || date.Value.Date > DateTime.Today) return;
@@ -173,6 +184,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
         await LoadAsync(reset: true);
     }
 
+    /// <summary>Возвращает график к текущему времени и возобновляет чтение.</summary>
     private async Task GoLiveAsync()
     {
         if (_loading || _disposed) return;
@@ -185,6 +197,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
         await LoadAsync(reset: _toUtc == default);
     }
 
+    /// <summary>Подгружает новые точки активного графика и обрабатывает переход через полночь.</summary>
     private async Task PollAsync()
     {
         try
@@ -218,6 +231,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
         catch (OperationCanceledException) when (_cts.IsCancellationRequested) { }
     }
 
+    /// <summary>Читает историю порциями и публикует данные только для актуального диапазона.</summary>
     private async Task LoadAsync(bool reset = false)
     {
         if (_loading || _disposed || _configurationError.Length > 0 || _series.Count == 0) return;
@@ -338,9 +352,13 @@ public partial class ScadaTrendChart : IAsyncDisposable
         }
     }
 
+    /// <summary>Округляет UTC вниз до начала заданного интервала.</summary>
     private static DateTime RoundDown(DateTime utc, long ticks) => utc.AddTicks(-(utc.Ticks % ticks));
+
+    /// <summary>Возвращает более позднюю границу диапазона.</summary>
     private static DateTime LaterOf(DateTime first, DateTime second) => first > second ? first : second;
 
+    /// <summary>Применяет считанные порции, пересчитывает обзор и восстанавливает видимый диапазон.</summary>
     private void PublishHistory(PendingSeries[] pending)
     {
         var visible = VisibleRange();
@@ -363,6 +381,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
         _message = "";
     }
 
+    /// <summary>Отменяет чтение архива для предыдущего диапазона.</summary>
     private void CancelLoad()
     {
         var load = _loadCancellation;
@@ -385,6 +404,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
 
     private ElementReference _linearAnchor, _polynomialAnchor, _movingAverageAnchor, _meanAnchor, _medianAnchor, _modeAnchor;
 
+    /// <summary>Переключает панель анализа и запрашивает перерисовку графика.</summary>
     private void ToggleAnalysis()
     {
         _showAnalysis = !_showAnalysis;
@@ -404,6 +424,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
         _reloadChart = true;
     }
 
+    /// <summary>Перерисовывает статистические линии после обновления их настроек.</summary>
     private void OnAnalysisChanged()
     {
         // Перерисовываем после регистрации/удаления overlays в новом дереве компонентов.
@@ -411,6 +432,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
         _reloadChart = true;
     }
 
+    /// <summary>Открывает пояснение для выбранного элемента панели анализа.</summary>
     private void ShowOverlayTooltip(ElementReference element, OverlayHint hint)
     {
         var text = hint switch
@@ -430,26 +452,31 @@ public partial class ScadaTrendChart : IAsyncDisposable
         OverlayTooltips.Open(element, text, new TooltipOptions { Position = TooltipPosition.Bottom, Delay = 350, Duration = null, Style = "max-width:340px; white-space:normal;" });
     }
 
+    /// <summary>Закрывает подсказку панели анализа.</summary>
     private void HideOverlayTooltip() => OverlayTooltips.Close();
 
+    /// <summary>Приостанавливает обновление, пока пользователь просматривает выбранный диапазон.</summary>
     private void PauseLive()
     {
         _live = false;
         _viewAdjusted = true;
     }
 
+    /// <summary>Запоминает левую границу навигатора до применения обеих границ.</summary>
     private void OnNavigatorStartChanged(double value)
     {
         _navigatorStart = value;
         PauseLive();
     }
 
+    /// <summary>Применяет границы навигатора к главному графику.</summary>
     private void OnNavigatorEndChanged(double value)
     {
         OnViewChanged(new ChartViewChangeEventArgs { ViewStart = _navigatorStart ?? _viewStart, ViewEnd = value });
         _navigatorStart = null;
     }
 
+    /// <summary>Обновляет видимый диапазон после масштабирования или навигации.</summary>
     private void OnViewChanged(ChartViewChangeEventArgs args)
     {
         if (Math.Abs(args.ViewStart - _viewStart) < 0.000001 && Math.Abs(args.ViewEnd - _viewEnd) < 0.000001) return;
@@ -461,6 +488,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
         RefreshChartPoints();
     }
 
+    /// <summary>Переводит выбранные даты в нормализованные границы Radzen.</summary>
     private void SetVisibleRange(DateTime from, DateTime to)
     {
         var ticks = (AxisTo - AxisFrom).Ticks;
@@ -476,6 +504,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
         _viewEnd = Math.Clamp((double)(to - AxisFrom).Ticks / ticks, _viewStart, 1);
     }
 
+    /// <summary>Возвращает фактическое время начала и конца видимого диапазона.</summary>
     private (DateTime From, DateTime To) VisibleRange()
     {
         var (start, end) = TimeBounds;
@@ -483,6 +512,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
         return (start.AddTicks((long)(ticks * _viewStart)), start.AddTicks((long)(ticks * _viewEnd)));
     }
 
+    /// <summary>Обновляет отображаемые точки и сохраняет соседние отсчёты на границах окна.</summary>
     private void RefreshChartPoints()
     {
         var (from, to) = VisibleRange();
@@ -510,6 +540,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
         _reloadChart = true;
     }
 
+    /// <summary>Уменьшает выборку с сохранением крайних точек и локальных экстремумов.</summary>
     private static List<TrendPoint> ReducePoints(List<TrendPoint> source, int limit)
     {
         if (source.Count <= limit)
@@ -545,6 +576,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
         return result;
     }
 
+    /// <summary>Перерисовывает Radzen Chart после обновления дерева серий.</summary>
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
         if (_reloadChart && _chart is not null && !_disposed)
@@ -554,6 +586,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
         }
     }
 
+    /// <summary>Останавливает таймер и завершает фоновые операции графика.</summary>
     public async ValueTask DisposeAsync()
     {
         _disposed = true;

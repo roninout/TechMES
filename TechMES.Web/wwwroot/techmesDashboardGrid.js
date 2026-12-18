@@ -4,6 +4,7 @@ import './lib/gridstack/gridstack-all.js';
 
 const grids = new WeakMap();
 
+/** Синхронизирует сетку с плитками, которые отрисовал Blazor. */
 export function sync(element, options) {
     let grid = grids.get(element);
     if (!grid) {
@@ -37,17 +38,21 @@ export function sync(element, options) {
     grid.batchUpdate(false);
 }
 
+/** Возвращает координаты и размеры плиток для сохранения страницы. */
 export function readLayout(element) {
     const grid = grids.get(element);
     if (!grid) {
         return [];
     }
 
-    return grid.save(false).map(({ id, x, y, w, h }) => ({
-        id, x, y, width: w, height: h
-    }));
+    // Экспорт GridStack может опустить размеры, совпадающие с минимумом плитки.
+    return grid.getGridItems()
+        .map(item => item.gridstackNode)
+        .filter(node => node)
+        .map(({ id, x, y, w, h }) => ({ id, x, y, width: w, height: h }));
 }
 
+/** Освобождает экземпляр GridStack и его обработчики. */
 export function dispose(element) {
     grids.get(element)?.destroy(false);
     grids.delete(element);

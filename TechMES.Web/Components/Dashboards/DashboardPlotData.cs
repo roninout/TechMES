@@ -14,6 +14,7 @@ internal sealed record DashboardPlotPoint(DashboardPlotRow Row, double[] Values)
     public double Fifth => Values[4];
     public bool Summary => Row.Summary;
 
+    /// <summary>Проверяет согласованность значений точки по правилам выбранного графика.</summary>
     public bool Fits(DashboardChartKind kind)
     {
         if (DashboardPlotTypes.Get(kind).PositiveValue)

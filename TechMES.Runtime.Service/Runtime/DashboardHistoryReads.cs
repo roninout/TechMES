@@ -28,6 +28,7 @@ public sealed class DashboardHistoryReads(IEquipmentParamProvider provider, Runt
     private readonly Dictionary<HistoryKey, SharedRead> _pending = [];
     private readonly MemoryCache _cache = new(new MemoryCacheOptions { SizeLimit = CachedPointLimit });
 
+    /// <summary>Возвращает порцию архива из кэша или присоединяет клиента к общему чтению.</summary>
     public async Task<ParamTrendResponse> GetAsync(string tag, DateTime from, DateTime to, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
@@ -83,6 +84,7 @@ public sealed class DashboardHistoryReads(IEquipmentParamProvider provider, Runt
         }
     }
 
+    /// <summary>Дожидается очереди и читает порцию в пределах текущей активации Runtime.</summary>
     private async Task ReadAsync(HistoryKey key, string tag, SharedRead work)
     {
         try
@@ -132,6 +134,7 @@ public sealed class DashboardHistoryReads(IEquipmentParamProvider provider, Runt
         }
     }
 
+    /// <summary>Сохраняет успешные данные в кэш и передаёт результат всем ожидающим клиентам.</summary>
     private void Complete(HistoryKey key, SharedRead work, ParamTrendResponse result)
     {
         lock (_gate)
@@ -152,9 +155,11 @@ public sealed class DashboardHistoryReads(IEquipmentParamProvider provider, Runt
         }
     }
 
+    /// <summary>Удаляет именно эту операцию; вызов требует блокировки очереди.</summary>
     private bool RemoveCompleted(HistoryKey key, SharedRead work) =>
         _pending.TryGetValue(key, out var pending) && ReferenceEquals(pending, work) && _pending.Remove(key);
 
+    /// <summary>Освобождает кэш порций и семафор чтения.</summary>
     public void Dispose()
     {
         _cache.Dispose();

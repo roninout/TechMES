@@ -35,14 +35,16 @@ public partial class DashboardChartDialog : IDisposable
     private string _title = "";
     private string? _error;
     private int _periodMinutes;
-    private bool _autoScale, _checking;
+    private bool _autoScale, _hideHistoryControls, _checking;
     private double? _minimum, _maximum;
 
+    /// <summary>Переносит настройки сохранённой плитки в черновик диалога.</summary>
     protected override void OnInitialized()
     {
         _title = Tile.Title;
         _periodMinutes = Tile.Trend.PeriodMinutes;
         _autoScale = Tile.Trend.AutoScale;
+        _hideHistoryControls = Tile.Trend.HideHistoryControls;
         _minimum = Tile.Trend.Minimum;
         _maximum = Tile.Trend.Maximum;
         _pens.AddRange(Tile.Trend.Pens.Select(pen => new PenInput(pen)));
@@ -68,9 +70,11 @@ public partial class DashboardChartDialog : IDisposable
         ChangeKind();
     }
 
+    /// <summary>Добавляет перо тренда со следующим цветом из палитры.</summary>
     private void AddPen() =>
         _pens.Add(new PenInput(new DashboardPen("", "", PenColors[_pens.Count], false)));
 
+    /// <summary>Подготавливает поля выбранного графика и сбрасывает результаты прежней проверки.</summary>
     private void ChangeKind()
     {
         _error = null;
@@ -94,6 +98,7 @@ public partial class DashboardChartDialog : IDisposable
         }
     }
 
+    /// <summary>Добавляет строку с полями привязки тегов для выбранного типа графика.</summary>
     private void AddRow()
     {
         var row = new PlotRowInput(PenColors[_rows.Count % PenColors.Length]);
@@ -103,6 +108,7 @@ public partial class DashboardChartDialog : IDisposable
         _rows.Add(row);
     }
 
+    /// <summary>Собирает плитку из полей диалога, включая режим календаря и навигатора.</summary>
     private DashboardTile GetDraft() => Tile with
     {
         Title = _title.Trim(),
@@ -110,8 +116,12 @@ public partial class DashboardChartDialog : IDisposable
         Plot = _kind == DashboardChartKind.Trend ? null : GetPlot(),
         Trend = new DashboardTrend(_periodMinutes, _autoScale, _minimum, _maximum,
             _pens.Select(pen => new DashboardPen(pen.Tag.Trim(), pen.Label.Trim(), pen.Color, pen.Style == "Area")).ToArray())
+        {
+            HideHistoryControls = _hideHistoryControls
+        }
     };
 
+    /// <summary>Сохраняет поля и шкалу, которые поддерживает выбранный тип графика.</summary>
     private DashboardPlot GetPlot() => new(_plotPeriod, _aggregation,
         PlotType.HasScale ? _plotMinimum : null,
         PlotType.HasScale ? _plotMaximum : null,
@@ -120,6 +130,7 @@ public partial class DashboardChartDialog : IDisposable
             row.Label.Trim(), row.Group.Trim(), row.Color, PlotType.Fields.Select(field => row.Tags[field].Trim()).ToArray(),
             PlotType.HasSummary && row.Summary)).ToArray());
 
+    /// <summary>Проверяет плитку и возвращает настройки в черновик страницы.</summary>
     private void Save()
     {
         var draft = GetDraft();
@@ -128,6 +139,7 @@ public partial class DashboardChartDialog : IDisposable
             Dialogs.Close(draft);
     }
 
+    /// <summary>Проверяет привязки тегов через Runtime и пробует прочитать архивные точки.</summary>
     private async Task CheckAsync()
     {
         var draft = GetDraft();
@@ -185,6 +197,7 @@ public partial class DashboardChartDialog : IDisposable
         }
     }
 
+    /// <summary>Отменяет незавершённый Check при закрытии диалога.</summary>
     public void Dispose()
     {
         _lifetime.Cancel();

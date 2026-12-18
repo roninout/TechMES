@@ -24,6 +24,9 @@ public sealed record DashboardTile(
 public sealed record DashboardTrend(
     int PeriodMinutes, bool AutoScale, double? Minimum, double? Maximum, DashboardPen[] Pens)
 {
+    /// <summary>Скрывает календарь и нижний навигатор в плитке Pages.</summary>
+    public bool HideHistoryControls { get; init; }
+
     public const int MaxPens = 8;
     public const int MaxPeriodMinutes = 1440;
 }

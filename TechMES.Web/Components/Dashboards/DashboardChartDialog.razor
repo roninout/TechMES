@@ -57,6 +57,10 @@
                 <input type="checkbox" @bind="_autoScale" />
                 Automatic Y axis
             </label>
+            <label>
+                <input type="checkbox" @bind="_hideHistoryControls" />
+                Hide calendar and history navigator
+            </label>
             @if (!_autoScale)
             {
                 <label>

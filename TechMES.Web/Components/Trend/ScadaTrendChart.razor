@@ -6,12 +6,15 @@
 }
 else if (_series.Any(series => series.Supported != false))
 {
-    <div class="scada-trend">
+    <div class="@(FillContainer ? "scada-trend scada-trend--tile" : "scada-trend")">
 
         <div class="trend-toolbar">
             <div class="trend-date-controls">
-                <RadzenDatePicker TValue="DateTime" Value="@_selectedDate" Change="@OnDateChangedAsync" ShowInput="false" ShowTime="false" AllowClear="false" DateFormat="dd.MM.yyyy" Max="@DateTime.Today" Disabled="@_loading" />
-                <span class="trend-date">@_selectedDate.ToString("dd.MM.yyyy")</span>
+                @if (!HideHistoryControls)
+                {
+                    <RadzenDatePicker TValue="DateTime" Value="@_selectedDate" Change="@OnDateChangedAsync" ShowInput="false" ShowTime="false" AllowClear="false" DateFormat="dd.MM.yyyy" Max="@DateTime.Today" Disabled="@_loading" />
+                    <span class="trend-date">@_selectedDate.ToString("dd.MM.yyyy")</span>
+                }
 
                 <RadzenButton class="trend-analysis-toggle" Icon="tune" Variant="Variant.Text" ButtonStyle="ButtonStyle.Secondary" Size="ButtonSize.Small" Click="@ToggleAnalysis" title="Trendlines and statistics" aria-label="Trendlines and statistics" aria-expanded="@(_showAnalysis ? "true" : "false")" />
 
@@ -85,32 +88,34 @@ else if (_series.Any(series => series.Supported != false))
 
         @if (_series.Any(series => series.Points.Count > 0))
         {
-            <RadzenChart @ref="_chart" AllowZoom="true" AllowPan="true" ViewStart="@_viewStart" ViewEnd="@_viewEnd" ViewChange="@OnViewChanged" Style="@ChartStyle">
-                @foreach (var series in _series.Where(series => series.Points.Count > 0))
-                {
-                    @if (series.Options.Style == ScadaTrendStyle.Area)
+            <div class="trend-plot">
+                <RadzenChart @ref="_chart" AllowZoom="true" AllowPan="true" ViewStart="@_viewStart" ViewEnd="@_viewEnd" ViewChange="@OnViewChanged" Style="@ChartStyle">
+                    @foreach (var series in _series.Where(series => series.Points.Count > 0))
                     {
-                        <RadzenAreaSeries @key="series.Tag" TItem="TrendPoint" Data="@series.Points" CategoryProperty="Time" ValueProperty="Value" Title="@series.Name" Stroke="@series.Color" StrokeWidth="@series.Options.StrokeWidth" Fill="@series.Color" FillMode="FillMode.Gradient" GradientStartOpacity="0.35" GradientEndOpacity="0.03" TooltipTemplate="@PointTooltip(series)" ChildContent="@Decorations(series)" />
+                        @if (series.Options.Style == ScadaTrendStyle.Area)
+                        {
+                            <RadzenAreaSeries @key="series.Tag" TItem="TrendPoint" Data="@series.Points" CategoryProperty="Time" ValueProperty="Value" Title="@series.Name" Stroke="@series.Color" StrokeWidth="@series.Options.StrokeWidth" Fill="@series.Color" FillMode="FillMode.Gradient" GradientStartOpacity="0.35" GradientEndOpacity="0.03" TooltipTemplate="@PointTooltip(series)" ChildContent="@Decorations(series)" />
+                        }
+                        else
+                        {
+                            <RadzenLineSeries @key="series.Tag" TItem="TrendPoint" Data="@series.Points" CategoryProperty="Time" ValueProperty="Value" Title="@series.Name" Stroke="@series.Color" StrokeWidth="@series.Options.StrokeWidth" TooltipTemplate="@PointTooltip(series)" ChildContent="@Decorations(series)" />
+                        }
                     }
-                    else
-                    {
-                        <RadzenLineSeries @key="series.Tag" TItem="TrendPoint" Data="@series.Points" CategoryProperty="Time" ValueProperty="Value" Title="@series.Name" Stroke="@series.Color" StrokeWidth="@series.Options.StrokeWidth" TooltipTemplate="@PointTooltip(series)" ChildContent="@Decorations(series)" />
-                    }
-                }
 
-                <RadzenCategoryAxis Min="@AxisFrom" Max="@AxisTo" Formatter="@FormatAxisTime" Padding="0">
-                    <RadzenGridLines Visible="true" />
-                </RadzenCategoryAxis>
+                    <RadzenCategoryAxis Min="@AxisFrom" Max="@AxisTo" Formatter="@FormatAxisTime" Padding="0">
+                        <RadzenGridLines Visible="true" />
+                    </RadzenCategoryAxis>
 
-                <RadzenValueAxis Min="@(HasFixedScale ? Minimum : null)" Max="@(HasFixedScale ? Maximum : null)" FormatString="{0:0.###}">
-                    <RadzenGridLines Visible="true" />
-                </RadzenValueAxis>
+                    <RadzenValueAxis Min="@(HasFixedScale ? Minimum : null)" Max="@(HasFixedScale ? Maximum : null)" FormatString="{0:0.###}">
+                        <RadzenGridLines Visible="true" />
+                    </RadzenValueAxis>
 
-                <RadzenLegend Visible="true" Position="LegendPosition.Bottom" />
-                <RadzenChartTooltipOptions Shared="false" />
-            </RadzenChart>
+                    <RadzenLegend Visible="true" Position="LegendPosition.Bottom" />
+                    <RadzenChartTooltipOptions Shared="false" />
+                </RadzenChart>
+            </div>
 
-            @if (CanNavigate)
+            @if (!HideHistoryControls && CanNavigate)
             {
                 <div class="trend-navigator" @onpointerdown="PauseLive">
                     <RadzenRangeNavigator @key="_navigatorVersion" Start="@_viewStart" End="@_viewEnd" StartChanged="@OnNavigatorStartChanged" EndChanged="@OnNavigatorEndChanged" ShowHandleLabels="true" HandleLabelFormatter="@FormatNavigatorTime" Style="height:80px; width:100%;">
@@ -123,25 +128,32 @@ else if (_series.Any(series => series.Supported != false))
             }
         }
 
-        @foreach (var series in _series.Where(series => series.Message.Length > 0))
+        @if (_message.Length > 0 || _series.Any(series => series.Message.Length > 0))
         {
-            <div class="trend-message">@series.Name: @series.Message</div>
-        }
+            <div class="trend-messages">
+                @foreach (var series in _series.Where(series => series.Message.Length > 0))
+                {
+                    <div class="trend-message">@series.Name: @series.Message</div>
+                }
 
-        @if (_message.Length > 0)
-        {
-            <div class="trend-message">@_message</div>
+                @if (_message.Length > 0)
+                {
+                    <div class="trend-message">@_message</div>
+                }
+            </div>
         }
     </div>
 }
 
 @code {
+    /// <summary>Формирует подсказку с временем, значением и единицей измерения точки.</summary>
     private RenderFragment<TrendPoint> PointTooltip(SeriesState series) => point => @<div class="trend-tooltip">
         <strong>@series.Name</strong>
         <div>@point.Time.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</div>
         <div>@point.Value.ToString("0.######") @series.Options.Unit</div>
     </div>;
 
+    /// <summary>Добавляет подписи и выбранные линии анализа к серии.</summary>
     private RenderFragment Decorations(SeriesState series) => @<text>
         @if (ShowDataLabels)
         {

@@ -30,6 +30,7 @@ public partial class Dashboards : IDisposable
     private bool _busy;
     private bool CanEdit => Roles.HasRole(AppRoles.Engineer) || Roles.HasRole(AppRoles.Developer);
 
+    /// <summary>Обновляет каталог и открытую страницу при смене адреса.</summary>
     protected override async Task OnParametersSetAsync()
     {
         _load?.Cancel();
@@ -68,9 +69,11 @@ public partial class Dashboards : IDisposable
         }
     }
 
+    /// <summary>Открывает страницу, выбранную в каталоге.</summary>
     private void SelectPage(ChangeEventArgs args) =>
         Navigation.NavigateTo(Guid.TryParse(args.Value?.ToString(), out var id) ? $"/pages/{id:D}" : "/pages");
 
+    /// <summary>Начинает редактирование новой страницы с пустой сеткой.</summary>
     private void Create()
     {
         _draft = new DashboardPage(Guid.NewGuid(), 0, "", []);
@@ -78,6 +81,7 @@ public partial class Dashboards : IDisposable
         _error = null;
     }
 
+    /// <summary>Создаёт черновик из текущей сохранённой страницы.</summary>
     private void BeginEdit()
     {
         _draft = _page;
@@ -85,12 +89,14 @@ public partial class Dashboards : IDisposable
         _error = null;
     }
 
+    /// <summary>Закрывает черновик и возвращает страницу в режим просмотра.</summary>
     private void CancelEdit()
     {
         _draft = null;
         _error = null;
     }
 
+    /// <summary>Находит свободное место на сетке и открывает настройки новой плитки.</summary>
     private async Task AddChartAsync()
     {
         await EditLayoutAsync(async draft =>
@@ -125,6 +131,7 @@ public partial class Dashboards : IDisposable
         });
     }
 
+    /// <summary>Обновляет настройки выбранной плитки после подтверждения диалога.</summary>
     private async Task EditChartAsync(DashboardTile tile)
     {
         await EditLayoutAsync(async draft =>
@@ -136,9 +143,11 @@ public partial class Dashboards : IDisposable
         });
     }
 
+    /// <summary>Удаляет плитку из черновика страницы.</summary>
     private Task RemoveChartAsync(Guid id) =>
         EditLayoutAsync(draft => Task.FromResult(draft with { Tiles = draft.Tiles.Where(tile => tile.Id != id).ToArray() }));
 
+    /// <summary>Открывает настройки плитки и возвращает подтверждённый результат.</summary>
     private async Task<DashboardTile?> OpenChartAsync(DashboardTile tile)
     {
         var result = await Dialogs.OpenAsync<DashboardChartDialog>("Chart settings",
@@ -147,6 +156,7 @@ public partial class Dashboards : IDisposable
         return result as DashboardTile;
     }
 
+    /// <summary>Считывает позиции плиток из браузера перед изменением черновика.</summary>
     private async Task EditLayoutAsync(Func<DashboardPage, Task<DashboardPage>> edit)
     {
         if (_busy || !CanEdit || _draft is not { } draft)
@@ -173,6 +183,7 @@ public partial class Dashboards : IDisposable
         }
     }
 
+    /// <summary>Проверяет и сохраняет страницу, затем открывает её сохранённую версию.</summary>
     private Task SaveAsync() => EditLayoutAsync(async draft =>
     {
         var pending = draft with { Title = _title.Trim() };
@@ -208,9 +219,11 @@ public partial class Dashboards : IDisposable
         return pending;
     });
 
+    /// <summary>Определяет ошибки связи и данных, которые редактор показывает пользователю.</summary>
     private static bool IsRequestError(Exception error) =>
         error is HttpRequestException or JsonException or InvalidDataException or OperationCanceledException;
 
+    /// <summary>Отменяет незавершённые запросы при уходе со страницы.</summary>
     public void Dispose()
     {
         _lifetime.Cancel();

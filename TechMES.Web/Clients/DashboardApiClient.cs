@@ -7,6 +7,7 @@ namespace TechMES.Web.Clients;
 /// <summary>Читает и сохраняет Pages через текущий Active Runtime.</summary>
 public sealed class DashboardApiClient(IHttpClientFactory clients, ParamApiClient paramApi)
 {
+    /// <summary>Получает каталог Pages через активный Runtime.</summary>
     public async Task<DashboardPageSummary[]> ListAsync(CancellationToken ct)
     {
         using var client = clients.CreateClient("RuntimeService");
@@ -14,6 +15,7 @@ public sealed class DashboardApiClient(IHttpClientFactory clients, ParamApiClien
         return await ReadAsync<DashboardPageSummary[]>(response, ct);
     }
 
+    /// <summary>Загружает полную конфигурацию выбранной страницы.</summary>
     public async Task<DashboardPage> GetAsync(Guid id, CancellationToken ct)
     {
         using var client = clients.CreateClient("RuntimeService");
@@ -21,6 +23,7 @@ public sealed class DashboardApiClient(IHttpClientFactory clients, ParamApiClien
         return await ReadAsync<DashboardPage>(response, ct);
     }
 
+    /// <summary>Передаёт текущую ревизию страницы и Windows-учётную запись редактора.</summary>
     public async Task<DashboardPage> SaveAsync(DashboardPage page, CancellationToken ct)
     {
         var actor = new ParamWriteRequest();
@@ -32,6 +35,7 @@ public sealed class DashboardApiClient(IHttpClientFactory clients, ParamApiClien
         return await ReadAsync<DashboardPage>(response, ct);
     }
 
+    /// <summary>Читает ответ Runtime и передаёт диагностическое сообщение в редактор при сбое.</summary>
     private static async Task<T> ReadAsync<T>(HttpResponseMessage response, CancellationToken ct)
     {
         if (!response.IsSuccessStatusCode)

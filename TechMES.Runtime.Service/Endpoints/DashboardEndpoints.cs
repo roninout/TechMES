@@ -9,6 +9,7 @@ namespace TechMES.Runtime.Service.Endpoints;
 
 public static class DashboardEndpoints
 {
+    /// <summary>Регистрирует маршруты чтения и сохранения Pages.</summary>
     public static void MapDashboardEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/dashboards");
@@ -17,12 +18,15 @@ public static class DashboardEndpoints
         group.MapPost("", SaveAsync);
     }
 
+    /// <summary>Возвращает заголовки страниц из MainDB.</summary>
     private static Task<IResult> ListAsync(IDashboardPageStore store, ILoggerFactory logger, CancellationToken ct) =>
         RunAsync(async () => Results.Ok(await store.ListAsync(ct)), logger, ct);
 
+    /// <summary>Возвращает сохранённую страницу или HTTP 404.</summary>
     private static Task<IResult> GetAsync(Guid id, IDashboardPageStore store, ILoggerFactory logger, CancellationToken ct) =>
         RunAsync(async () => await store.GetAsync(id, ct) is { } page ? Results.Ok(page) : Results.NotFound(), logger, ct);
 
+    /// <summary>Проверяет роль и настройки страницы перед записью с контролем ревизии.</summary>
     private static Task<IResult> SaveAsync(
         DashboardSaveRequest request, IDashboardPageStore store, IOptionsMonitor<RoleGroupOptions> roles,
         ILoggerFactory logger, CancellationToken ct)
@@ -42,6 +46,7 @@ public static class DashboardEndpoints
             : Results.Problem("The page changed in another session. Reopen it before saving.", statusCode: 409), logger, ct);
     }
 
+    /// <summary>Логирует ошибки MainDB и сохраняет штатную обработку отмены и переключения Runtime.</summary>
     private static async Task<IResult> RunAsync(Func<Task<IResult>> operation, ILoggerFactory logger, CancellationToken ct)
     {
         try
