@@ -47,6 +47,7 @@
 
 @code {
     [Parameter, EditorRequired] public DashboardTile[] Tiles { get; set; } = [];
+    [Parameter, EditorRequired] public DashboardGridSettings Grid { get; set; } = DashboardGridSettings.Legacy;
     [Parameter] public bool Editing { get; set; }
     [Parameter] public bool ShowGrid { get; set; }
     [Parameter] public EventCallback<DashboardTile> Edit { get; set; }
@@ -72,8 +73,9 @@
         _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./techmesDashboardGrid.js");
         await _module.InvokeVoidAsync("sync", _element, new
         {
-            Columns = DashboardPage.Columns,
-            Rows = DashboardPage.Rows,
+            Grid.Columns,
+            Grid.Rows,
+            Grid.CellHeight,
             Editing
         });
     }

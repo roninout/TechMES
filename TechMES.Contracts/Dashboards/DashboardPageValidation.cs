@@ -14,12 +14,15 @@ public static class DashboardPageValidation
         if (page.Tiles is null || page.Tiles.Length > DashboardPage.MaxTiles)
             return $"A page supports up to {DashboardPage.MaxTiles} charts.";
 
+        if (page.Grid is not { } grid || !grid.IsValid())
+            return "Invalid dashboard grid size.";
+
         var ids = new HashSet<Guid>();
-        var occupied = new bool[DashboardPage.Columns, DashboardPage.Rows];
+        var occupied = new bool[grid.Columns, grid.Rows];
 
         foreach (var tile in page.Tiles)
         {
-            if (tile is null || tile.Id == Guid.Empty || !ids.Add(tile.Id) || !FitsGrid(tile))
+            if (tile is null || tile.Id == Guid.Empty || !ids.Add(tile.Id) || !FitsGrid(tile, grid))
                 return "Invalid chart position, size, or identity.";
 
             if (ValidateChart(tile) is { } error)
@@ -140,11 +143,11 @@ public static class DashboardPageValidation
         color is { Length: 7 or 9 } && color[0] == '#' && color.AsSpan(1).ContainsOnlyHexDigits();
 
     /// <summary>Проверяет минимальный размер плитки и её границы в сетке.</summary>
-    private static bool FitsGrid(DashboardTile tile) =>
-        tile.Width is >= DashboardTile.MinimumWidth and <= DashboardPage.Columns &&
-        tile.Height is >= DashboardTile.MinimumHeight and <= DashboardPage.Rows &&
-        tile.X >= 0 && tile.X <= DashboardPage.Columns - tile.Width &&
-        tile.Y >= 0 && tile.Y <= DashboardPage.Rows - tile.Height;
+    private static bool FitsGrid(DashboardTile tile, DashboardGridSettings grid) =>
+        tile.Width >= DashboardTile.MinimumWidth && tile.Width <= grid.Columns &&
+        tile.Height >= DashboardTile.MinimumHeight && tile.Height <= grid.Rows &&
+        tile.X >= 0 && tile.X <= grid.Columns - tile.Width &&
+        tile.Y >= 0 && tile.Y <= grid.Rows - tile.Height;
 
     /// <summary>Проверяет каждый символ RGB или RGBA без выделения новой строки.</summary>
     private static bool ContainsOnlyHexDigits(this ReadOnlySpan<char> text)

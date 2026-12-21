@@ -33,6 +33,9 @@ public sealed class PostgreSqlDatabaseBootstrapper
             updated_by text NOT NULL,
             updated_at timestamp with time zone NOT NULL DEFAULT now()
         );
+
+        ALTER TABLE public.dashboard_page
+        ADD COLUMN IF NOT EXISTS grid jsonb CHECK (jsonb_typeof(grid) = 'object');
         """;
 
     private readonly IConfiguration _configuration;

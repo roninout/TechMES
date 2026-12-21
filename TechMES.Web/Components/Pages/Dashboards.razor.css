@@ -24,4 +24,5 @@
 
 .dashboard-page-toolbar ::deep .dashboard-grid-toggle {
     align-self: center;
+    margin-inline-start: auto;
 }

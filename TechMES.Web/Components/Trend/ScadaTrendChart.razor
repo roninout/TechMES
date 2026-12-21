@@ -169,7 +169,7 @@ else if (_series.Any(series => series.Supported != false))
             <div class="trend-tooltip-row">
                 <span class="@swatchClass" style="color: @series.Color" aria-hidden="true"></span>
                 <span>@series.Name</span>
-                <span class="trend-tooltip-value">@(sample is null ? "—" : FormatPenValue(sample, series.Options.Unit))</span>
+                <span class="trend-tooltip-value">@(sample is null ? "—" : FormatPenValue(sample.Value, series.Options.Unit))</span>
             </div>
         }
     </div>;
@@ -185,7 +185,7 @@ else if (_series.Any(series => series.Supported != false))
     private RenderFragment Decorations(SeriesState series) => @<text>
         @if (ShowDataLabels && IsDashboardTile)
         {
-            <TrendLastValueLabel Sample="@series.LastVisiblePoint" Color="@series.Color" />
+            <TrendLastValueLabel Sample="@series.LastVisiblePoint" Color="@series.Color" Unit="@series.Options.Unit" />
         }
         else if (ShowDataLabels)
         {

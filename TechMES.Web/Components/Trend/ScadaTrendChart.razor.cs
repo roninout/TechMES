@@ -92,9 +92,9 @@ public partial class ScadaTrendChart : IAsyncDisposable
     private static string FormatNavigatorTime(object value) => value is DateTime time ? AsUtc(time).ToLocalTime().ToString("dd.MM HH:mm") : "";
 
     /// <summary>Форматирует значение пера с его единицей измерения.</summary>
-    private static string FormatPenValue(TrendPoint point, string unit)
+    internal static string FormatPenValue(double number, string? unit, string format = "0.######")
     {
-        var value = point.Value.ToString("0.######", CultureInfo.InvariantCulture);
+        var value = number.ToString(format, CultureInfo.InvariantCulture);
         unit = unit?.Trim() ?? "";
         if (unit.Length == 0)
             return value;

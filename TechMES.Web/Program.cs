@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.Net.Http.Headers;
+using TechMES.Contracts.Dashboards;
 using TechMES.Web.Clients;
 using TechMES.Web.Components;
 using TechMES.Web.Components.Common;
@@ -70,6 +71,10 @@ builder.Services.AddSingleton<WindowsCredentialValidator>();
 // Настройки адреса Runtime и существующих WEB-модулей.
 builder.Services.Configure<RuntimeServiceOptions>(builder.Configuration.GetSection("RuntimeService"));
 builder.Services.Configure<ParamUiOptions>(builder.Configuration.GetSection("Param"));
+builder.Services.AddOptions<DashboardGridSettings>()
+    .Bind(builder.Configuration.GetSection("Pages:Grid"))
+    .Validate(grid => grid.IsValid(), "Pages:Grid requires Columns of 12, 24, 36 or 48 and CellHeight of 18, 27, 36, 54 or 108.")
+    .ValidateOnStart();
 builder.Services.Configure<MessagesUiOptions>(builder.Configuration.GetSection("Messages"));
 
 // Профили главного меню читаются из WEB appsettings.

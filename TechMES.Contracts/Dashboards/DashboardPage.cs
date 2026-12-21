@@ -6,9 +6,9 @@ public sealed record DashboardPageSummary(Guid Id, string Title);
 /// <summary>Страница и её плитки сохраняются как одна ревизия.</summary>
 public sealed record DashboardPage(Guid Id, long Revision, string Title, DashboardTile[] Tiles)
 {
-    public const int Columns = 12;
-    public const int Rows = 100;
     public const int MaxTiles = 36;
+
+    public DashboardGridSettings Grid { get; init; } = DashboardGridSettings.Legacy;
 }
 
 public sealed record DashboardTile(

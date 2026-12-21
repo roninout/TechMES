@@ -12,7 +12,7 @@ export function sync(element, options) {
             auto: false,
             column: options.columns,
             maxRow: options.rows,
-            cellHeight: 108,
+            cellHeight: options.cellHeight,
             margin: 5,
             float: true,
             staticGrid: !options.editing,

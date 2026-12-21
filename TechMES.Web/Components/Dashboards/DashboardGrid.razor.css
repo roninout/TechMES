@@ -69,8 +69,6 @@
 
 .dashboard-tile-title span {
     padding: .15rem .4rem;
-    border-radius: var(--rz-border-radius);
-    background: var(--rz-base-background-color);
 }
 
 .dashboard-drag-handle {

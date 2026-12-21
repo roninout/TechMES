@@ -58,7 +58,8 @@
     @if ((_draft ?? _page) is { } current)
     {
         <DashboardGrid @key="(_draft is not null, current.Id)"
-                       @ref="_grid" Tiles="@current.Tiles" Editing="@(_draft is not null)" ShowGrid="@_showGrid"
+                       @ref="_grid" Tiles="@current.Tiles" Grid="@current.Grid"
+                       Editing="@(_draft is not null)" ShowGrid="@_showGrid"
                        Edit="@EditChartAsync" Remove="@RemoveChartAsync" />
     }
 </main>

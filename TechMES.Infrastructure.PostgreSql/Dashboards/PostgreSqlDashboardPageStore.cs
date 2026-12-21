@@ -35,7 +35,7 @@ public sealed class PostgreSqlDashboardPageStore(MainDatabaseFailover database) 
     {
         await using var connection = await database.OpenAsync(ct);
         await using var command = new NpgsqlCommand("""
-            SELECT revision, title, tiles
+            SELECT revision, title, tiles, grid
             FROM public.dashboard_page
             WHERE id = @id;
             """, connection);
@@ -48,7 +48,14 @@ public sealed class PostgreSqlDashboardPageStore(MainDatabaseFailover database) 
         var tiles = JsonSerializer.Deserialize<DashboardTile[]>(reader.GetString(2), Json)
             ?? throw new InvalidDataException("Dashboard tiles were not found in the saved page.");
 
-        return new DashboardPage(id, reader.GetInt64(0), reader.GetString(1), tiles);
+        // Страницы, сохранённые до появления настройки сетки, хранят координаты ячеек 12 × 100.
+        var grid = reader.IsDBNull(3)
+            ? DashboardGridSettings.Legacy
+            : JsonSerializer.Deserialize<DashboardGridSettings>(reader.GetString(3), Json);
+        if (grid is null || !grid.IsValid())
+            throw new InvalidDataException("The saved dashboard has invalid grid settings.");
+
+        return new DashboardPage(id, reader.GetInt64(0), reader.GetString(1), tiles) { Grid = grid };
     }
 
     /// <inheritdoc />
@@ -56,14 +63,14 @@ public sealed class PostgreSqlDashboardPageStore(MainDatabaseFailover database) 
     {
         // Сравнение ревизии и сохранение выполняются одним SQL-оператором.
         const string create = """
-            INSERT INTO public.dashboard_page (id, title, tiles, updated_by)
-            VALUES (@id, @title, @tiles, @actor)
+            INSERT INTO public.dashboard_page (id, title, tiles, grid, updated_by)
+            VALUES (@id, @title, @tiles, @grid, @actor)
             ON CONFLICT (id) DO NOTHING
             RETURNING revision;
             """;
         const string update = """
             UPDATE public.dashboard_page
-            SET revision = revision + 1, title = @title, tiles = @tiles,
+            SET revision = revision + 1, title = @title, tiles = @tiles, grid = @grid,
                 updated_by = @actor, updated_at = now()
             WHERE id = @id AND revision = @revision
             RETURNING revision;
@@ -74,6 +81,8 @@ public sealed class PostgreSqlDashboardPageStore(MainDatabaseFailover database) 
         command.Parameters.AddWithValue("id", page.Id);
         command.Parameters.AddWithValue("title", page.Title.Trim());
         command.Parameters.AddWithValue("tiles", NpgsqlDbType.Jsonb, JsonSerializer.Serialize(page.Tiles, Json));
+        command.Parameters.AddWithValue("grid", NpgsqlDbType.Jsonb,
+            page.Grid == DashboardGridSettings.Legacy ? DBNull.Value : JsonSerializer.Serialize(page.Grid, Json));
         command.Parameters.AddWithValue("actor", actor);
         if (page.Revision != 0)
             command.Parameters.AddWithValue("revision", page.Revision);

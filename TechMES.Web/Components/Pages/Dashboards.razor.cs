@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Options;
 using Microsoft.JSInterop;
 using Radzen;
 using TechMES.Contracts.Dashboards;
@@ -16,6 +17,7 @@ public partial class Dashboards : IDisposable
     [Inject] private MenuNavigation Navigation { get; set; } = default!;
     [Inject] private DialogService Dialogs { get; set; } = default!;
     [Inject] private CurrentUserRoles Roles { get; set; } = default!;
+    [Inject] private IOptions<DashboardGridSettings> GridSettings { get; set; } = default!;
 
     [Parameter] public Guid? Id { get; set; }
 
@@ -50,7 +52,7 @@ public partial class Dashboards : IDisposable
             load.Token.ThrowIfCancellationRequested();
 
             _catalog = catalog;
-            _page = page;
+            _page = page is null ? null : UseConfiguredGrid(page);
         }
         catch (OperationCanceledException) when (load.IsCancellationRequested)
         {
@@ -70,6 +72,34 @@ public partial class Dashboards : IDisposable
         }
     }
 
+    /// <summary>Переносит макет на настроенный шаг, если все границы совпадают с ячейками новой сетки.</summary>
+    private DashboardPage UseConfiguredGrid(DashboardPage page)
+    {
+        var source = page.Grid;
+        var target = GridSettings.Value;
+        if (source == target)
+            return page;
+
+        var tiles = new DashboardTile[page.Tiles.Length];
+        for (var i = 0; i < tiles.Length; i++)
+        {
+            var tile = page.Tiles[i];
+            var (x, xRemainder) = Math.DivRem(tile.X * target.Columns, source.Columns);
+            var (width, widthRemainder) = Math.DivRem(tile.Width * target.Columns, source.Columns);
+            var (y, yRemainder) = Math.DivRem(tile.Y * source.CellHeight, target.CellHeight);
+            var (height, heightRemainder) = Math.DivRem(tile.Height * source.CellHeight, target.CellHeight);
+
+            // При крупном шаге сохраняем исходную сетку, если иначе пришлось бы округлять координаты.
+            if (xRemainder != 0 || widthRemainder != 0 || yRemainder != 0 || heightRemainder != 0 ||
+                width < DashboardTile.MinimumWidth || height < DashboardTile.MinimumHeight)
+                return page;
+
+            tiles[i] = tile with { X = x, Y = y, Width = width, Height = height };
+        }
+
+        return page with { Grid = target, Tiles = tiles };
+    }
+
     /// <summary>Открывает страницу, выбранную в каталоге.</summary>
     private void SelectPage(Guid? pageId) =>
         Navigation.NavigateTo(pageId is Guid id ? $"/pages/{id:D}" : "/pages");
@@ -77,7 +107,7 @@ public partial class Dashboards : IDisposable
     /// <summary>Начинает редактирование новой страницы с пустой сеткой.</summary>
     private void Create()
     {
-        _draft = new DashboardPage(Guid.NewGuid(), 0, "", []);
+        _draft = new DashboardPage(Guid.NewGuid(), 0, "", []) { Grid = GridSettings.Value };
         _title = "";
         _error = null;
     }
@@ -110,9 +140,9 @@ public partial class Dashboards : IDisposable
 
             const int width = 6, height = 4;
             // Сначала ищем свободное место рядом с существующими плитками.
-            for (var y = 0; y <= DashboardPage.Rows - height; y++)
+            for (var y = 0; y <= draft.Grid.Rows - height; y++)
             {
-                for (var x = 0; x <= DashboardPage.Columns - width; x++)
+                for (var x = 0; x <= draft.Grid.Columns - width; x++)
                 {
                     if (draft.Tiles.Any(tile => x < tile.X + tile.Width && x + width > tile.X &&
                                                y < tile.Y + tile.Height && y + height > tile.Y))
