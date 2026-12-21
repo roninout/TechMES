@@ -130,6 +130,7 @@ public partial class DashboardChartDialog : IDisposable
         Trend = new DashboardTrend(_periodMinutes, _autoScale, _minimum, _maximum,
             _pens.Select(pen => new DashboardPen(pen.Tag.Trim(), pen.Label.Trim(), pen.Color, pen.Type == "Area")
             {
+                Unit = pen.Unit.Trim(),
                 LineStyle = pen.LineStyle,
                 Smooth = pen.Smooth
             }).ToArray())
@@ -235,6 +236,7 @@ public partial class DashboardChartDialog : IDisposable
     {
         public string Tag { get; set; } = pen.Tag;
         public string Label { get; set; } = pen.Label;
+        public string Unit { get; set; } = pen.Unit ?? "";
         public string Color { get; set; } = pen.Color;
         public string Type { get; set; } = pen.Area ? "Area" : "Line";
         public DashboardPenLineStyle LineStyle { get; set; } = pen.LineStyle;

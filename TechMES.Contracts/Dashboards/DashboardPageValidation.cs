@@ -76,6 +76,9 @@ public static class DashboardPageValidation
                 return "Enter a valid pen label and color.";
             }
 
+            if (pen.Unit is null || pen.Unit.Length > DashboardPen.MaxUnitLength)
+                return $"Enter a pen unit up to {DashboardPen.MaxUnitLength} characters.";
+
             if (!Enum.IsDefined(pen.LineStyle))
                 return "Choose a valid pen line style.";
         }

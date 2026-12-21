@@ -152,7 +152,7 @@ public partial class Dashboards : IDisposable
     {
         var result = await Dialogs.OpenAsync<DashboardChartDialog>("Chart settings",
             new Dictionary<string, object?> { [nameof(DashboardChartDialog.Tile)] = tile },
-            new DialogOptions { Width = "min(880px, 96vw)" });
+            new DialogOptions { Width = "min(960px, 96vw)" });
         return result as DashboardTile;
     }
 

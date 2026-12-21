@@ -1,0 +1,405 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Radzen Blazor Chart Gallery (v13.7.0), https://blazor.radzen.com/charts.
+       SVG geometry from RadzenBlazorDemos/Pages/ChartGalleryPage.razor, MIT (see LICENSE). -->
+  <symbol id="Trend" viewBox="0 0 200 132" fill="none">
+    <path d="M20 73L36 87L52 63L68 96L84 57L100 80L116 39L132 72L148 47L164 84" stroke="var(--rz-series-1)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M180 39L164 84" stroke="var(--rz-series-1)" stroke-width="3" stroke-linecap="round" stroke-dasharray="4 8"/>
+  </symbol>
+  <symbol id="Area" viewBox="0 0 200 132" fill="none">
+    <path d="M20 93L36 87L52 71L68 80L84 65L100 76L116 55L132 64L148 47L164 52L180 39V112H20V93Z" fill="var(--rz-series-1)" fill-opacity="0.8"/>
+  </symbol>
+  <symbol id="RangeArea" viewBox="0 0 200 132" fill="none">
+    <path d="M180 75L164 84L148 73L132 92L116 78L100 98L84 83L68 95L52 89L36 98L20 96V93L36 87L52 71L68 80L84 65L100 76L116 55L132 64L148 47L164 52L180 39V75Z" fill="var(--rz-series-1)" fill-opacity="0.8"/>
+  </symbol>
+  <symbol id="StackedArea" viewBox="0 0 200 132" fill="none">
+    <path d="M180 75H179.984C179.823 75.0025 179.66 75.0443 179.51 75.1289L164.053 83.8223L147.819 72.6621L131.891 91.5762L115.872 77.5596L99.8936 97.5303L84.0713 82.6963L67.8389 94.8711L52.3516 89.0635L51.915 88.9004L51.5098 89.1289L35.7969 97.9668L20.124 96.0078C20.0896 96.0035 20.0554 96.0008 20.0215 96H20V93L36 87L52 71L68 80L84 65L100 76L116 55L132 64L148 47L164 52L180 39V75Z" fill="var(--rz-series-1)" fill-opacity="0.8"/>
+    <path d="M163.947 86.1768L180 77.1465V112H20V98.0068L36.2031 100.033L36.4902 99.8711L52.083 91.0996L68.1621 97.1289L68.5996 96.7998L83.9277 85.3027L100.105 100.47L116.128 80.4404L132.108 94.4238L148.181 75.3379L163.947 86.1768Z" fill="var(--rz-series-2)" fill-opacity="0.8"/>
+  </symbol>
+  <symbol id="FullStackedArea" viewBox="0 0 200 132" fill="none">
+    <path d="M163.947 86.1768L180 77.1465V112H20V98.0068L36.2031 100.033L36.4902 99.8711L52.083 91.0996L68.1621 97.1289L68.5996 96.7998L83.9277 85.3027L100.105 100.47L116.128 80.4404L132.108 94.4238L148.181 75.3379L163.947 86.1768Z" fill="var(--rz-series-3)" fill-opacity="0.8"/>
+    <path d="M180 75H179.984C179.823 75.0025 179.66 75.0443 179.51 75.1289L164.053 83.8223L147.819 72.6621L131.891 91.5762L115.872 77.5596L99.8936 97.5303L84.0713 82.6963L67.8389 94.8711L52.3516 89.0635L51.915 88.9004L51.5098 89.1289L35.7969 97.9668L20.124 96.0078C20.0896 96.0035 20.0554 96.0008 20.0215 96H20V93.999C20.1169 93.9991 20.2357 93.9799 20.3516 93.9365L36.3516 87.9365L36.5537 87.8604L52.1709 72.2422L67.5098 80.8711L68.1484 81.2314L84.0957 66.2793L100.219 77.3633L116.269 56.2979L132.191 65.2549L132.729 64.6855L148.3 48.1406L164.214 53.1143L164.631 52.7764L180 40.2881V75Z" fill="var(--rz-series-2)" fill-opacity="0.8"/>
+    <path d="M180 38C179.778 38 179.555 38.073 179.369 38.2236L163.784 50.8848L148.298 46.0459L147.701 45.8584L131.807 62.7441L115.731 53.7021L99.7812 74.6357L83.9033 63.7197L67.8506 78.7686L51.8291 69.7568L35.4463 86.1387L20 91.9307V20H180V38Z" fill="var(--rz-series-1)" fill-opacity="0.8"/>
+  </symbol>
+  <symbol id="Bar" viewBox="0 0 200 132" fill="none">
+    <path d="M106 32C107.105 32 108 31.1046 108 30L108 22C108 20.8954 107.105 20 106 20L20 20L20 32L106 32Z" fill="var(--rz-series-1)"/>
+    <path d="M145 48C146.105 48 147 47.1046 147 46L147 38C147 36.8954 146.105 36 145 36L20 36L20 48L145 48Z" fill="var(--rz-series-1)"/>
+    <path d="M89 64C90.1046 64 91 63.1046 91 62L91 54C91 52.8954 90.1046 52 89 52L20 52L20 64L89 64Z" fill="var(--rz-series-1)"/>
+    <path d="M123 80C124.105 80 125 79.1046 125 78L125 70C125 68.8954 124.105 68 123 68L20 68L20 80L123 80Z" fill="var(--rz-series-1)"/>
+    <path d="M106 96C107.105 96 108 95.1046 108 94L108 86C108 84.8954 107.105 84 106 84L20 84L20 96L106 96Z" fill="var(--rz-series-1)"/>
+    <path d="M86 112C87.1046 112 88 111.105 88 110L88 102C88 100.895 87.1046 100 86 100L20 100L20 112L86 112Z" fill="var(--rz-series-1)"/>
+  </symbol>
+  <symbol id="RangeBar" viewBox="0 0 200 132" fill="none">
+    <path d="M142 32C143.105 32 144 31.1046 144 30L144 22C144 20.8954 143.105 20 142 20L58 20C56.8954 20 56 20.8954 56 22L56 30C56 31.1046 56.8954 32 58 32L142 32Z" fill="var(--rz-series-1)"/>
+    <path d="M169 48C170.105 48 171 47.1046 171 46L171 38C171 36.8954 170.105 36 169 36L46 36C44.8954 36 44 36.8954 44 38L44 46C44 47.1046 44.8954 48 46 48L169 48Z" fill="var(--rz-series-1)"/>
+    <path d="M122 64C123.105 64 124 63.1046 124 62L124 54C124 52.8954 123.105 52 122 52L55 52C53.8954 52 53 52.8954 53 54L53 62C53 63.1046 53.8954 64 55 64L122 64Z" fill="var(--rz-series-1)"/>
+    <path d="M133 80C134.105 80 135 79.1046 135 78L135 70C135 68.8954 134.105 68 133 68L32 68C30.8954 68 30 68.8954 30 70L30 78C30 79.1046 30.8954 80 32 80L133 80Z" fill="var(--rz-series-1)"/>
+    <path d="M150 96C151.105 96 152 95.1046 152 94L152 86C152 84.8954 151.105 84 150 84L66 84C64.8954 84 64 84.8954 64 86L64 94C64 95.1046 64.8954 96 66 96L150 96Z" fill="var(--rz-series-1)"/>
+    <path d="M109 112C110.105 112 111 111.105 111 110L111 102C111 100.895 110.105 100 109 100L45 100C43.8954 100 43 100.895 43 102L43 110C43 111.105 43.8954 112 45 112L109 112Z" fill="var(--rz-series-1)"/>
+  </symbol>
+  <symbol id="StackedBar" viewBox="0 0 200 132" fill="none">
+    <path d="M85 32V20L20 20L20 32L85 32Z" fill="var(--rz-series-1)"/>
+    <path d="M106 32C107.105 32 108 31.1046 108 30V22C108 20.8954 107.105 20 106 20L85 20L85 32L106 32Z" fill="var(--rz-series-2)"/>
+    <path d="M94 48V36L20 36L20 48L94 48Z" fill="var(--rz-series-1)"/>
+    <path d="M145 48C146.105 48 147 47.1046 147 46V38C147 36.8954 146.105 36 145 36L94 36L94 48L145 48Z" fill="var(--rz-series-2)"/>
+    <path d="M53 64V52L20 52L20 64L53 64Z" fill="var(--rz-series-1)"/>
+    <path d="M89 64C90.1046 64 91 63.1046 91 62V54C91 52.8954 90.1046 52 89 52L53 52L53 64L89 64Z" fill="var(--rz-series-2)"/>
+    <path d="M79 80V68L20 68L20 80L79 80Z" fill="var(--rz-series-1)"/>
+    <path d="M123 80C124.105 80 125 79.1046 125 78V70C125 68.8954 124.105 68 123 68L79 68L79 80L123 80Z" fill="var(--rz-series-2)"/>
+    <path d="M88 96V84L20 84L20 96L88 96Z" fill="var(--rz-series-1)"/>
+    <path d="M106 96C107.105 96 108 95.1046 108 94V86C108 84.8954 107.105 84 106 84L88 84L88 96L106 96Z" fill="var(--rz-series-2)"/>
+    <path d="M66 112V100L20 100L20 112L66 112Z" fill="var(--rz-series-1)"/>
+    <path d="M86 112C87.1046 112 88 111.105 88 110V102C88 100.895 87.1046 100 86 100L66 100L66 112L86 112Z" fill="var(--rz-series-2)"/>
+  </symbol>
+  <symbol id="FullStackedBar" viewBox="0 0 200 132" fill="none">
+    <path d="M87 32V20L20 20L20 32L87 32Z" fill="var(--rz-series-1)"/>
+    <path d="M180 32V20L110 20L110 32L180 32Z" fill="var(--rz-series-3)"/>
+    <path d="M180 48V36L149 36L149 48L180 48Z" fill="var(--rz-series-3)"/>
+    <path d="M180 64V52L93 52L93 64L180 64Z" fill="var(--rz-series-3)"/>
+    <path d="M180 80V68L127 68L127 80L180 80Z" fill="var(--rz-series-3)"/>
+    <path d="M180 96V84L110 84L110 96L180 96Z" fill="var(--rz-series-3)"/>
+    <path d="M180 112V100L90 100L90 112L180 112Z" fill="var(--rz-series-3)"/>
+    <path d="M110 32V20L87 20L87 32L110 32Z" fill="var(--rz-series-2)"/>
+    <path d="M96 48V36L20 36L20 48L96 48Z" fill="var(--rz-series-1)"/>
+    <path d="M149 48V36L96 36L96 48L149 48Z" fill="var(--rz-series-2)"/>
+    <path d="M55 64V52L20 52L20 64L55 64Z" fill="var(--rz-series-1)"/>
+    <path d="M93 64V52L55 52L55 64L93 64Z" fill="var(--rz-series-2)"/>
+    <path d="M81 80V68L20 68L20 80L81 80Z" fill="var(--rz-series-1)"/>
+    <path d="M127 80V68L81 68L81 80L127 80Z" fill="var(--rz-series-2)"/>
+    <path d="M90 96V84L20 84L20 96L90 96Z" fill="var(--rz-series-1)"/>
+    <path d="M110 96V84L90 84L90 96L110 96Z" fill="var(--rz-series-2)"/>
+    <path d="M68 112V100L20 100L20 112L68 112Z" fill="var(--rz-series-1)"/>
+    <path d="M90 112V100L68 100L68 112L90 112Z" fill="var(--rz-series-2)"/>
+  </symbol>
+  <symbol id="Column" viewBox="0 0 200 132" fill="none">
+    <path d="M156 39C156 37.8954 156.895 37 158 37H168C169.105 37 170 37.8954 170 39V112H156V39Z" fill="var(--rz-series-1)"/>
+    <path d="M138 59C138 57.8954 138.895 57 140 57H150C151.105 57 152 57.8954 152 59V112H138V59Z" fill="var(--rz-series-1)"/>
+    <path d="M120 56C120 54.8954 120.895 54 122 54H132C133.105 54 134 54.8954 134 56V112H120V56Z" fill="var(--rz-series-1)"/>
+    <path d="M102 85C102 83.8954 102.895 83 104 83H114C115.105 83 116 83.8954 116 85V112H102V85Z" fill="var(--rz-series-1)"/>
+    <path d="M84 68C84 66.8954 84.8954 66 86 66H96C97.1046 66 98 66.8954 98 68V112H84V68Z" fill="var(--rz-series-1)"/>
+    <path d="M66 95C66 93.8954 66.8954 93 68 93H78C79.1046 93 80 93.8954 80 95V112H66V95Z" fill="var(--rz-series-1)"/>
+    <path d="M48 72C48 70.8954 48.8954 70 50 70H60C61.1046 70 62 70.8954 62 72V112H48V72Z" fill="var(--rz-series-1)"/>
+    <path d="M30 79C30 77.8954 30.8954 77 32 77H42C43.1046 77 44 77.8954 44 79V112H30V79Z" fill="var(--rz-series-1)"/>
+  </symbol>
+  <symbol id="RangeColumn" viewBox="0 0 200 132" fill="none">
+    <rect x="156" y="29" width="14" height="75" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="138" y="41" width="14" height="55" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="120" y="32" width="14" height="58" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="102" y="44" width="14" height="29" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="84" y="40" width="14" height="46" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="66" y="61" width="14" height="19" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="48" y="51" width="14" height="42" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="30" y="51" width="14" height="35" rx="2" fill="var(--rz-series-1)"/>
+  </symbol>
+  <symbol id="StackedColumn" viewBox="0 0 200 132" fill="none">
+    <path d="M30 93H44V112H30L30 93Z" fill="var(--rz-series-1)"/>
+    <path d="M48 91H62V112H48L48 91Z" fill="var(--rz-series-1)"/>
+    <path d="M84 91H98V112H84L84 91Z" fill="var(--rz-series-1)"/>
+    <path d="M120 91H134V112H120L120 91Z" fill="var(--rz-series-1)"/>
+    <path d="M66 103H80V112H66L66 103Z" fill="var(--rz-series-1)"/>
+    <path d="M102 103H116V112H102L102 103Z" fill="var(--rz-series-1)"/>
+    <path d="M138 75H152V112H138L138 75Z" fill="var(--rz-series-1)"/>
+    <path d="M156 66H170V112H156L156 66Z" fill="var(--rz-series-1)"/>
+    <path d="M30 79C30 77.8954 30.8954 77 32 77H42C43.1046 77 44 77.8954 44 79V93H30V79Z" fill="var(--rz-series-2)"/>
+    <path d="M48 72C48 70.8954 48.8954 70 50 70H60C61.1046 70 62 70.8954 62 72V91H48V72Z" fill="var(--rz-series-2)"/>
+    <path d="M84 68C84 66.8954 84.8954 66 86 66H96C97.1046 66 98 66.8954 98 68V91H84V68Z" fill="var(--rz-series-2)"/>
+    <path d="M120 56C120 54.8954 120.895 54 122 54H132C133.105 54 134 54.8954 134 56V91H120V56Z" fill="var(--rz-series-2)"/>
+    <path d="M66 95C66 93.8954 66.8954 93 68 93H78C79.1046 93 80 93.8954 80 95V103H66V95Z" fill="var(--rz-series-2)"/>
+    <path d="M102 85C102 83.8954 102.895 83 104 83H114C115.105 83 116 83.8954 116 85V103H102V85Z" fill="var(--rz-series-2)"/>
+    <path d="M138 59C138 57.8954 138.895 57 140 57H150C151.105 57 152 57.8954 152 59V75H138V59Z" fill="var(--rz-series-2)"/>
+    <path d="M156 39C156 37.8954 156.895 37 158 37H168C169.105 37 170 37.8954 170 39V66H156V39Z" fill="var(--rz-series-2)"/>
+  </symbol>
+  <symbol id="FullStackedColumn" viewBox="0 0 200 132" fill="none">
+    <path d="M30 91H44V112H30V91Z" fill="var(--rz-series-1)"/>
+    <path d="M48 89H62V112H48V89Z" fill="var(--rz-series-1)"/>
+    <path d="M84 89H98V112H84V89Z" fill="var(--rz-series-1)"/>
+    <path d="M120 89H134V112H120V89Z" fill="var(--rz-series-1)"/>
+    <path d="M66 101H80V112H66V101Z" fill="var(--rz-series-1)"/>
+    <path d="M102 101H116V112H102V101Z" fill="var(--rz-series-1)"/>
+    <path d="M138 73H152V112H138V73Z" fill="var(--rz-series-1)"/>
+    <path d="M156 64H170V112H156V64Z" fill="var(--rz-series-1)"/>
+    <rect x="30" y="75" width="14" height="16" fill="var(--rz-series-2)"/>
+    <rect x="48" y="68" width="14" height="21" fill="var(--rz-series-2)"/>
+    <rect x="84" y="64" width="14" height="25" fill="var(--rz-series-2)"/>
+    <rect x="120" y="52" width="14" height="37" fill="var(--rz-series-2)"/>
+    <rect x="66" y="91" width="14" height="10" fill="var(--rz-series-2)"/>
+    <rect x="102" y="81" width="14" height="20" fill="var(--rz-series-2)"/>
+    <rect x="138" y="55" width="14" height="18" fill="var(--rz-series-2)"/>
+    <rect x="156" y="35" width="14" height="29" fill="var(--rz-series-2)"/>
+    <rect x="156" y="20" width="14" height="15" fill="var(--rz-series-3)"/>
+    <rect x="138" y="20" width="14" height="35" fill="var(--rz-series-3)"/>
+    <rect x="120" y="20" width="14" height="32" fill="var(--rz-series-3)"/>
+    <rect x="102" y="20" width="14" height="61" fill="var(--rz-series-3)"/>
+    <rect x="84" y="20" width="14" height="44" fill="var(--rz-series-3)"/>
+    <rect x="66" y="20" width="14" height="71" fill="var(--rz-series-3)"/>
+    <rect x="48" y="20" width="14" height="48" fill="var(--rz-series-3)"/>
+    <rect x="30" y="20" width="14" height="55" fill="var(--rz-series-3)"/>
+  </symbol>
+  <symbol id="Line" viewBox="0 0 200 132" fill="none">
+    <path d="M20 93L36 87L52 71L68 80L84 65L100 76L116 55L132 64L148 47L164 52L180 39" stroke="var(--rz-series-1)" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="StackedLine" viewBox="0 0 200 132" fill="none">
+    <path d="M20 93L36 87L52 71L68 80L84 65L100 76L116 55L132 64L148 47L164 52L180 39" stroke="var(--rz-series-1)" stroke-width="2" stroke-linecap="round"/>
+    <path d="M20 97L36 99L52 90L68 96L84 84L100 99L116 79L132 93L148 74L164 85L180 76" stroke="var(--rz-series-2)" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="FullStackedLine" viewBox="0 0 200 132" fill="none">
+    <path d="M20 93L36 87L52 71L68 80L84 65L100 76L116 55L132 64L148 47L164 52L180 39" stroke="var(--rz-series-1)" stroke-width="2" stroke-linecap="round"/>
+    <path d="M20 97L36 99L52 90L68 96L84 84L100 99L116 79L132 93L148 74L164 85L180 76" stroke="var(--rz-series-2)" stroke-width="3" stroke-linecap="round"/>
+    <path d="M20 20H180" stroke="var(--rz-series-3)" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="Waterfall" viewBox="0 0 200 132" fill="none">
+    <rect x="166" y="38" width="12" height="50" fill="var(--rz-success)"/>
+    <rect x="150" y="77" width="12" height="11" fill="var(--rz-danger)"/>
+    <rect x="134" y="77" width="12" height="31" fill="var(--rz-series-1)"/>
+    <rect x="118" y="48" width="12" height="29" fill="var(--rz-danger)"/>
+    <rect x="102" y="48" width="12" height="18" fill="var(--rz-success)"/>
+    <rect x="86" y="66" width="12" height="19" fill="var(--rz-success)"/>
+    <rect x="70" y="85" width="12" height="23" fill="var(--rz-series-1)"/>
+    <rect x="54" y="79" width="12" height="6" fill="var(--rz-danger)"/>
+    <rect x="38" y="79" width="12" height="11" fill="var(--rz-success)"/>
+    <rect x="22" y="90" width="12" height="18" fill="var(--rz-success)"/>
+  </symbol>
+  <symbol id="HorizontalWaterfall" viewBox="0 0 200 132" fill="none">
+    <path d="M63 32V20L20 20L20 32L63 32Z" fill="var(--rz-success)"/>
+    <path d="M124 48V36L63 36L63 48L124 48Z" fill="var(--rz-success)"/>
+    <path d="M124 64V52L87 52L87 64L124 64Z" fill="var(--rz-danger)"/>
+    <path d="M87 80V68L20 68L20 80L87 80Z" fill="var(--rz-series-1)"/>
+    <path d="M148 96V84L87 84L87 96L148 96Z" fill="var(--rz-success)"/>
+    <path d="M148 112V100L20 100L20 112L148 112Z" fill="var(--rz-series-1)"/>
+  </symbol>
+  <symbol id="Pie" viewBox="0 0 200 132" fill="none">
+    <path d="M145.987 67C145.455 91.9433 125.07 112 99.999 112C87.6559 112 76.4494 107.137 68.1875 99.2246L100.413 67H145.987Z" fill="var(--rz-series-2)"/>
+    <path d="M104 17.0107C128.611 17.5356 148.463 37.3891 148.988 62H104V17.0107Z" fill="var(--rz-series-1)"/>
+    <path d="M99 65.5859L66.7734 97.8115C58.8614 89.5497 54 78.3426 54 66C54 40.9291 74.0567 20.5427 99 20.0107V65.5859Z" fill="var(--rz-series-3)"/>
+  </symbol>
+  <symbol id="Donut" viewBox="0 0 200 132" fill="none">
+    <path d="M145.987 67C145.455 91.9433 125.07 112 99.999 112C87.6559 112 76.4494 107.137 68.1875 99.2246L76.6758 90.7363C82.7638 96.4787 90.9696 100 99.999 100C118.442 100 133.454 85.3151 133.983 67H145.987Z" fill="var(--rz-series-2)"/>
+    <path d="M104 17.0107C128.611 17.5356 148.463 37.3891 148.988 62H136.984C136.465 44.017 121.983 29.5341 104 29.0146V17.0107Z" fill="var(--rz-series-1)"/>
+    <path d="M99 32.0146C80.6848 32.5437 66 47.5568 66 66C66 75.0289 69.52 83.2353 75.2617 89.3232L66.7734 97.8115C58.8614 89.5497 54 78.3426 54 66C54 40.9291 74.0567 20.5427 99 20.0107V32.0146Z" fill="var(--rz-series-3)"/>
+  </symbol>
+  <symbol id="Funnel" viewBox="0 0 200 132" fill="none">
+    <path d="M157.172 40C157.702 40 158.211 39.7893 158.586 39.4142L166.586 31.4146C167.846 30.1547 166.953 28.0003 165.171 28.0003L34.8285 28.0004C33.0467 28.0004 32.1544 30.1547 33.4143 31.4146L41.4142 39.4142C41.7893 39.7893 42.298 40 42.8284 40L157.172 40Z" fill="var(--rz-series-1)"/>
+    <path d="M141.172 56C141.702 56 142.211 55.7893 142.586 55.4142L150.586 47.4146C151.846 46.1546 150.953 44.0003 149.171 44.0003L50.8285 44.0004C49.0467 44.0004 48.1544 46.1547 49.4143 47.4146L57.4142 55.4142C57.7893 55.7893 58.298 56 58.8284 56L141.172 56Z" fill="var(--rz-series-2)"/>
+    <path d="M128.93 72C129.598 72 130.223 71.6658 130.594 71.1094L135.927 63.1098C136.813 61.7807 135.86 60.0003 134.263 60.0003L65.7371 60.0003C64.1397 60.0003 63.1869 61.7806 64.073 63.1098L69.4063 71.1094C69.7772 71.6658 70.4017 72 71.0704 72L128.93 72Z" fill="var(--rz-series-3)"/>
+    <path d="M120.559 87.9995C121.419 87.9995 122.184 87.4486 122.456 86.6319L125.122 78.6323C125.554 77.3372 124.59 75.9998 123.225 75.9998L76.7748 76.0003C75.4097 76.0003 74.4458 77.3377 74.8775 78.6328L77.5441 86.6325C77.8164 87.4491 78.5807 88 79.4415 88L120.559 87.9995Z" fill="var(--rz-series-4)"/>
+    <path d="M120 103.999C121.105 103.999 122 103.104 122 101.999V93.9998C122 92.8952 121.105 91.9998 120 91.9998L80 92.0003C78.8954 92.0003 78 92.8958 78 94.0003V102C78 103.105 78.8954 104 80 104L120 103.999Z" fill="var(--rz-series-5)"/>
+  </symbol>
+  <symbol id="Pyramid" viewBox="0 0 200 132" fill="none">
+    <path d="M164.172 92C164.702 92 165.211 92.2107 165.586 92.5858L173.586 100.585C174.846 101.845 173.953 104 172.171 104L27.8285 104C26.0467 104 25.1544 101.845 26.4143 100.585L34.4142 92.5858C34.7893 92.2107 35.298 92 35.8284 92L164.172 92Z" fill="var(--rz-series-1)"/>
+    <path d="M148.172 76C148.702 76 149.211 76.2107 149.586 76.5858L157.586 84.5854C158.846 85.8454 157.953 87.9997 156.171 87.9997L43.8285 87.9996C42.0467 87.9996 41.1544 85.8453 42.4143 84.5854L50.4142 76.5858C50.7893 76.2107 51.298 76 51.8284 76L148.172 76Z" fill="var(--rz-series-2)"/>
+    <path d="M132.172 60C132.702 60 133.211 60.2107 133.586 60.5858L141.586 68.5854C142.846 69.8454 141.953 71.9997 140.171 71.9997L59.8285 71.9996C58.0467 71.9996 57.1544 69.8453 58.4143 68.5854L66.4142 60.5858C66.7893 60.2107 67.298 60 67.8284 60L132.172 60Z" fill="var(--rz-series-3)"/>
+    <path d="M116.172 44C116.702 44 117.211 44.2107 117.586 44.5858L125.586 52.5855C126.846 53.8454 125.953 55.9997 124.171 55.9997L75.8285 55.9996C74.0467 55.9996 73.1544 53.8453 74.4143 52.5854L82.4142 44.5858C82.7893 44.2107 83.298 44 83.8284 44L116.172 44Z" fill="var(--rz-series-4)"/>
+    <path d="M100.172 28C100.702 28 101.211 28.2107 101.586 28.5858L109.586 36.5855C110.846 37.8454 109.953 39.9997 108.171 39.9997L91.8285 39.9997C90.0467 39.9997 89.1544 37.8453 90.4143 36.5854L98.4142 28.5858C98.7893 28.2107 99.298 28 99.8284 28L100.172 28Z" fill="var(--rz-series-5)"/>
+  </symbol>
+  <symbol id="Scatter" viewBox="0 0 200 132" fill="none">
+    <circle cx="36" cy="87" r="5" fill="var(--rz-series-1)"/>
+    <circle cx="52" cy="71" r="5" fill="var(--rz-series-1)"/>
+    <circle cx="68" cy="80" r="5" fill="var(--rz-series-1)"/>
+    <circle cx="84" cy="66" r="5" fill="var(--rz-series-1)"/>
+    <circle cx="100" cy="76" r="5" fill="var(--rz-series-1)"/>
+    <circle cx="116" cy="55" r="5" fill="var(--rz-series-1)"/>
+    <circle cx="132" cy="64" r="5" fill="var(--rz-series-1)"/>
+    <circle cx="148" cy="47" r="5" fill="var(--rz-series-1)"/>
+    <circle cx="164" cy="52" r="5" fill="var(--rz-series-1)"/>
+  </symbol>
+  <symbol id="Bubble" viewBox="0 0 200 132" fill="none">
+    <circle cx="32" cy="90" r="12" fill="var(--rz-series-1)" opacity="0.6"/>
+    <circle cx="65" cy="52" r="26" fill="var(--rz-series-2)" opacity="0.6"/>
+    <circle cx="95.5" cy="93.5" r="14.5" fill="var(--rz-series-3)" opacity="0.6"/>
+    <circle cx="117" cy="63" r="14" fill="var(--rz-series-4)" opacity="0.6"/>
+    <circle cx="147" cy="79" r="8" fill="var(--rz-series-5)" opacity="0.6"/>
+    <circle cx="165" cy="51" r="15" fill="var(--rz-series-6)" opacity="0.6"/>
+  </symbol>
+  <symbol id="Contour" viewBox="0 0 200 132" fill="none">
+    <rect x="22" y="18" width="156" height="96" rx="2" fill="var(--rz-series-1)" opacity="0.25"/>
+    <ellipse cx="100" cy="66" rx="68" ry="40" fill="var(--rz-series-2)" opacity="0.45"/>
+    <ellipse cx="100" cy="66" rx="52" ry="30" fill="var(--rz-series-3)" opacity="0.6"/>
+    <ellipse cx="100" cy="66" rx="36" ry="20" fill="var(--rz-series-4)" opacity="0.75"/>
+    <ellipse cx="100" cy="66" rx="20" ry="11" fill="var(--rz-series-5)" opacity="0.9"/>
+    <ellipse cx="100" cy="66" rx="68" ry="40" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="0.75"/>
+    <ellipse cx="100" cy="66" rx="52" ry="30" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="0.75"/>
+    <ellipse cx="100" cy="66" rx="36" ry="20" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="0.75"/>
+    <ellipse cx="100" cy="66" rx="20" ry="11" fill="none" stroke="rgba(0,0,0,0.35)" stroke-width="0.75"/>
+  </symbol>
+  <symbol id="Candlestick" viewBox="0 0 200 132" fill="none">
+    <rect x="21" y="84" width="12" height="18" fill="var(--rz-danger)"/>
+    <line x1="27" y1="76" x2="27" y2="106" stroke="var(--rz-danger)" stroke-width="2"/>
+    <rect x="63" y="73" width="12" height="22" fill="var(--rz-danger)"/>
+    <line x1="69" y1="67" x2="69" y2="97" stroke="var(--rz-danger)" stroke-width="2"/>
+    <rect x="126" y="50" width="12" height="38" fill="var(--rz-danger)"/>
+    <line x1="132" y1="36" x2="132" y2="96" stroke="var(--rz-danger)" stroke-width="2"/>
+    <rect x="42" y="73" width="12" height="29" fill="var(--rz-success)"/>
+    <line x1="48" y1="47" x2="48" y2="107" stroke="var(--rz-success)" stroke-width="2"/>
+    <rect x="84" y="69" width="12" height="26" fill="var(--rz-success)"/>
+    <line x1="90" y1="52" x2="90" y2="102" stroke="var(--rz-success)" stroke-width="2"/>
+    <rect x="105" y="50" width="12" height="19" fill="var(--rz-success)"/>
+    <line x1="111" y1="43" x2="111" y2="73" stroke="var(--rz-success)" stroke-width="2"/>
+    <rect x="147" y="67" width="12" height="21" fill="var(--rz-success)"/>
+    <line x1="153" y1="64" x2="153" y2="94" stroke="var(--rz-success)" stroke-width="2"/>
+    <rect x="168" y="34" width="12" height="33" fill="var(--rz-success)"/>
+    <line x1="174" y1="25" x2="174" y2="75" stroke="var(--rz-success)" stroke-width="2"/>
+  </symbol>
+  <symbol id="Ohlc" viewBox="0 0 200 132" fill="none">
+    <path d="M29 106H34V108H29V112H27V92H22V90H27V76H29V106Z" fill="var(--rz-danger)"/>
+    <path d="M61 99H66V101H61V103H59V81H54V79H59V73H61V99Z" fill="var(--rz-danger)"/>
+    <path d="M109 92H114V94H109V102H107V58H102V56H107V42H109V92Z" fill="var(--rz-danger)"/>
+    <path d="M157 65H162V67H157V84H155V42H150V40H155V24H157V65Z" fill="var(--rz-danger)"/>
+    <path d="M77 75H82V77H77V108H75V101H70V99H75V58H77V75Z" fill="var(--rz-success)"/>
+    <path d="M93 56H98V58H93V79H91V75H86V73H91V49H93V56Z" fill="var(--rz-success)"/>
+    <path d="M125 73H130V75H125V100H123V94H118V92H123V70H125V73Z" fill="var(--rz-success)"/>
+    <path d="M141 40H146V42H141V81H139V73H134V71H139V31H141V40Z" fill="var(--rz-success)"/>
+    <path d="M173 24H178V26H173V80H171V67H166V65H171V20H173V24Z" fill="var(--rz-success)"/>
+    <path d="M45 79H50V81H45V113H43V108H38V106H43V53H45V79Z" fill="var(--rz-success)"/>
+  </symbol>
+  <symbol id="HighLow" viewBox="0 0 200 132" fill="none">
+    <rect x="170" y="29" width="4" height="75" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="154" y="41" width="4" height="55" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="138" y="32" width="4" height="58" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="122" y="44" width="4" height="29" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="106" y="40" width="4" height="46" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="90" y="61" width="4" height="19" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="74" y="51" width="4" height="42" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="58" y="51" width="4" height="35" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="42" y="44" width="4" height="53" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="26" y="47" width="4" height="42" rx="2" fill="var(--rz-series-1)"/>
+  </symbol>
+  <symbol id="BoxPlot" viewBox="0 0 200 132" fill="none">
+    <path d="M33 81C33 82.1046 32.1046 83 31 83H28V87H32C32.5523 87 33 87.4477 33 88C33 88.5523 32.5523 89 32 89H22C21.4477 89 21 88.5523 21 88C21 87.4477 21.4477 87 22 87H26V83H23C21.8954 83 21 82.1046 21 81V70H33V81Z" fill="var(--rz-series-1)"/>
+    <path d="M32 47C32.5523 47 33 47.4477 33 48C33 48.5523 32.5523 49 32 49H28V53H31C32.1046 53 33 53.8954 33 55V68H21V55C21 53.8954 21.8954 53 23 53H26V49H22C21.4477 49 21 48.5523 21 48C21 47.4477 21.4477 47 22 47H32Z" fill="var(--rz-series-1)"/>
+    <path d="M75 83C75 84.1046 74.1046 85 73 85H70V89H74C74.5523 89 75 89.4477 75 90C75 90.5523 74.5523 91 74 91H64C63.4477 91 63 90.5523 63 90C63 89.4477 63.4477 89 64 89H68V85H65C63.8954 85 63 84.1046 63 83V72H75V83Z" fill="var(--rz-series-1)"/>
+    <path d="M74 49C74.5523 49 75 49.4477 75 50C75 50.5523 74.5523 51 74 51H70V55H73C74.1046 55 75 55.8954 75 57V70H63V57C63 55.8954 63.8954 55 65 55H68V51H64C63.4477 51 63 50.5523 63 50C63 49.4477 63.4477 49 64 49H74Z" fill="var(--rz-series-1)"/>
+    <path d="M117 82C117 83.1046 116.105 84 115 84H112V88H116C116.552 88 117 88.4477 117 89C117 89.5523 116.552 90 116 90H106C105.448 90 105 89.5523 105 89C105 88.4477 105.448 88 106 88H110V84H107C105.895 84 105 83.1046 105 82V71H117V82Z" fill="var(--rz-series-1)"/>
+    <path d="M116 48C116.552 48 117 48.4477 117 49C117 49.5523 116.552 50 116 50H112V54H115C116.105 54 117 54.8954 117 56V69H105V56C105 54.8954 105.895 54 107 54H110V50H106C105.448 50 105 49.5523 105 49C105 48.4477 105.448 48 106 48H116Z" fill="var(--rz-series-1)"/>
+    <path d="M54 86C54 87.1046 53.1046 88 52 88H49V95H53C53.5523 95 54 95.4477 54 96C54 96.5523 53.5523 97 53 97H43C42.4477 97 42 96.5523 42 96C42 95.4477 42.4477 95 43 95H47V88H44C42.8954 88 42 87.1046 42 86V73H54V86Z" fill="var(--rz-series-1)"/>
+    <path d="M53 44C53.5523 44 54 44.4477 54 45C54 45.5523 53.5523 46 53 46H49V53H52C53.1046 53 54 53.8954 54 55V71H42V55C42 53.8954 42.8954 53 44 53H47V46H43C42.4477 46 42 45.5523 42 45C42 44.4477 42.4477 44 43 44H53Z" fill="var(--rz-series-1)"/>
+    <path d="M96 83C96 84.1046 95.1046 85 94 85H91V91H95C95.5523 91 96 91.4477 96 92C96 92.5523 95.5523 93 95 93H85C84.4477 93 84 92.5523 84 92C84 91.4477 84.4477 91 85 91H89V85H86C84.8954 85 84 84.1046 84 83V76H96V83Z" fill="var(--rz-series-1)"/>
+    <path d="M95 51C95.5523 51 96 51.4477 96 52C96 52.5523 95.5523 53 95 53H91V63H94C95.1046 63 96 63.8954 96 65V74H84V65C84 63.8954 84.8954 63 86 63H89V53H85C84.4477 53 84 52.5523 84 52C84 51.4477 84.4477 51 85 51H95Z" fill="var(--rz-series-1)"/>
+    <path d="M138 77C138 78.1046 137.105 79 136 79H133V84H137C137.552 84 138 84.4477 138 85C138 85.5523 137.552 86 137 86H127C126.448 86 126 85.5523 126 85C126 84.4477 126.448 84 127 84H131V79H128C126.895 79 126 78.1046 126 77V68H138V77Z" fill="var(--rz-series-1)"/>
+    <path d="M137 40C137.552 40 138 40.4477 138 41C138 41.5523 137.552 42 137 42H133V53H136C137.105 53 138 53.8954 138 55V66H126V55C126 53.8954 126.895 53 128 53H131V42H127C126.448 42 126 41.5523 126 41C126 40.4477 126.448 40 127 40H137Z" fill="var(--rz-series-1)"/>
+    <path d="M159 73C159 74.1046 158.105 75 157 75H154V88H158C158.552 88 159 88.4477 159 89C159 89.5523 158.552 90 158 90H148C147.448 90 147 89.5523 147 89C147 88.4477 147.448 88 148 88H152V75H149C147.895 75 147 74.1046 147 73V64H159V73Z" fill="var(--rz-series-1)"/>
+    <path d="M158 32C158.552 32 159 32.4477 159 33C159 33.5523 158.552 34 158 34H154V47H157C158.105 47 159 47.8954 159 49V62H147V49C147 47.8954 147.895 47 149 47H152V34H148C147.448 34 147 33.5523 147 33C147 32.4477 147.448 32 148 32H158Z" fill="var(--rz-series-1)"/>
+    <path d="M180 88C180 89.1046 179.105 90 178 90H175V102H179C179.552 102 180 102.448 180 103C180 103.552 179.552 104 179 104H169C168.448 104 168 103.552 168 103C168 102.448 168.448 102 169 102H173V90H170C168.895 90 168 89.1046 168 88V72H180V88Z" fill="var(--rz-series-1)"/>
+    <path d="M179 29C179.552 29 180 29.4477 180 30C180 30.5523 179.552 31 179 31H175V59H178C179.105 59 180 59.8954 180 61V70H168V61C168 59.8954 168.895 59 170 59H173V31H169C168.448 31 168 30.5523 168 30C168 29.4477 168.448 29 169 29H179Z" fill="var(--rz-series-1)"/>
+  </symbol>
+  <symbol id="Bullet" viewBox="0 0 200 132" fill="none">
+    <rect opacity="0.2" width="12" height="68" transform="matrix(-4.37114e-08 -1 -1 4.37114e-08 88 112)" fill="var(--rz-series-1)"/>
+    <rect opacity="0.2" width="12" height="105" transform="matrix(-4.37114e-08 -1 -1 4.37114e-08 125 80)" fill="var(--rz-series-1)"/>
+    <rect opacity="0.2" width="12" height="127" transform="matrix(-4.37114e-08 -1 -1 4.37114e-08 147 48)" fill="var(--rz-series-1)"/>
+    <rect opacity="0.2" width="12" height="88" transform="matrix(-4.37114e-08 -1 -1 4.37114e-08 108 96)" fill="var(--rz-series-1)"/>
+    <rect opacity="0.2" width="12" height="71" transform="matrix(-4.37114e-08 -1 -1 4.37114e-08 91 64)" fill="var(--rz-series-1)"/>
+    <rect opacity="0.2" width="12" height="88" transform="matrix(-4.37114e-08 -1 -1 4.37114e-08 108 32)" fill="var(--rz-series-1)"/>
+    <path d="M48 108L48 104L20 104L20 108L48 108Z" fill="var(--rz-series-1)"/>
+    <path d="M85 76L85 72L20 72L20 76L85 76Z" fill="var(--rz-series-1)"/>
+    <path d="M107 44L107 40L20 40L20 44L107 44Z" fill="var(--rz-series-1)"/>
+    <path d="M56 92L56 88L20 88L20 92L56 92Z" fill="var(--rz-series-1)"/>
+    <path d="M39 60L39 56L20 56L20 60L39 60Z" fill="var(--rz-series-1)"/>
+    <path d="M68 28L68 24L20 24L20 28L68 28Z" fill="var(--rz-series-1)"/>
+    <path d="M63 112L63 100L61 100L61 112L63 112Z" fill="var(--rz-danger)"/>
+    <path d="M72 80L72 68L70 68L70 80L72 80Z" fill="var(--rz-danger)"/>
+    <path d="M90 48L90 36L88 36L88 48L90 48Z" fill="var(--rz-danger)"/>
+    <path d="M52 96L52 84L50 84L50 96L52 96Z" fill="var(--rz-danger)"/>
+    <path d="M47 64L47 52L45 52L45 64L47 64Z" fill="var(--rz-danger)"/>
+    <path d="M86 32L86 20L84 20L84 32L86 32Z" fill="var(--rz-danger)"/>
+  </symbol>
+  <symbol id="ArcGauge" viewBox="0 0 200 132" fill="none">
+    <path d="M100 26C144.183 26 180 61.8172 180 106H169C169 67.8924 138.108 37 100 37C61.8924 37 31 67.8924 31 106H20C20 61.8172 55.8172 26 100 26Z" fill="var(--rz-chart-axis-color)"/>
+    <path d="M100 26C107.176 26 114.13 26.9459 120.747 28.7178L117.899 39.3447C112.191 37.8156 106.191 37 100 37C61.8924 37 31 67.8924 31 106H20C20 61.8172 55.8172 26 100 26Z" fill="var(--rz-series-1)"/>
+  </symbol>
+  <symbol id="LinearGauge" viewBox="0 0 200 132" fill="none">
+    <rect width="12" height="160" transform="matrix(-4.37114e-08 -1 -1 4.37114e-08 180 72)" fill="var(--rz-chart-axis-color)"/>
+    <rect width="12" height="100" transform="matrix(-4.37114e-08 -1 -1 4.37114e-08 120 72)" fill="var(--rz-series-1)"/>
+    <path d="M124 78H116L120 73L124 78Z" fill="var(--rz-series-1)"/>
+  </symbol>
+  <symbol id="RadialGauge" viewBox="0 0 200 132" fill="none">
+    <path d="M100 20C136.451 20 166 49.5492 166 86C166 95.0983 164.158 103.766 160.828 111.652L150.678 107.406C153.46 100.827 155 93.5932 155 86C155 55.6243 130.376 31 100 31C69.6243 31 45 55.6243 45 86C45 93.4566 46.4843 100.566 49.1729 107.051L39.0225 111.296C35.787 103.505 34 94.9614 34 86C34 49.5492 63.5492 20 100 20Z" fill="var(--rz-chart-axis-color)"/>
+    <path d="M100 20C112.069 20 123.381 23.2398 133.114 28.8965L127.613 38.4248C119.498 33.7043 110.065 31 100 31C69.6243 31 45 55.6243 45 86C45 93.4566 46.4843 100.566 49.1729 107.051L39.0225 111.296C35.787 103.505 34 94.9614 34 86C34 49.5492 63.5492 20 100 20Z" fill="var(--rz-series-1)"/>
+    <path d="M123.108 47L100.014 87.0003" stroke="var(--rz-series-1)" stroke-width="3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="Heatmap" viewBox="0 0 200 132" fill="none">
+    <rect x="22" y="22" width="32" height="22" rx="2" fill="var(--rz-series-1)" opacity="0.15"/>
+    <rect x="56" y="22" width="32" height="22" rx="2" fill="var(--rz-series-1)" opacity="0.3"/>
+    <rect x="90" y="22" width="32" height="22" rx="2" fill="var(--rz-series-2)" opacity="0.45"/>
+    <rect x="124" y="22" width="32" height="22" rx="2" fill="var(--rz-series-2)" opacity="0.55"/>
+    <rect x="158" y="22" width="20" height="22" rx="2" fill="var(--rz-series-3)" opacity="0.65"/>
+    <rect x="22" y="46" width="32" height="22" rx="2" fill="var(--rz-series-1)" opacity="0.3"/>
+    <rect x="56" y="46" width="32" height="22" rx="2" fill="var(--rz-series-2)" opacity="0.55"/>
+    <rect x="90" y="46" width="32" height="22" rx="2" fill="var(--rz-series-3)" opacity="0.75"/>
+    <rect x="124" y="46" width="32" height="22" rx="2" fill="var(--rz-series-3)" opacity="0.85"/>
+    <rect x="158" y="46" width="20" height="22" rx="2" fill="var(--rz-series-4)" opacity="0.65"/>
+    <rect x="22" y="70" width="32" height="22" rx="2" fill="var(--rz-series-1)" opacity="0.45"/>
+    <rect x="56" y="70" width="32" height="22" rx="2" fill="var(--rz-series-2)" opacity="0.7"/>
+    <rect x="90" y="70" width="32" height="22" rx="2" fill="var(--rz-series-4)" opacity="0.95"/>
+    <rect x="124" y="70" width="32" height="22" rx="2" fill="var(--rz-series-3)" opacity="0.75"/>
+    <rect x="158" y="70" width="20" height="22" rx="2" fill="var(--rz-series-2)" opacity="0.5"/>
+    <rect x="22" y="94" width="32" height="14" rx="2" fill="var(--rz-series-1)" opacity="0.2"/>
+    <rect x="56" y="94" width="32" height="14" rx="2" fill="var(--rz-series-1)" opacity="0.35"/>
+    <rect x="90" y="94" width="32" height="14" rx="2" fill="var(--rz-series-2)" opacity="0.5"/>
+    <rect x="124" y="94" width="32" height="14" rx="2" fill="var(--rz-series-2)" opacity="0.4"/>
+    <rect x="158" y="94" width="20" height="14" rx="2" fill="var(--rz-series-1)" opacity="0.25"/>
+  </symbol>
+  <symbol id="Treemap" viewBox="0 0 200 132" fill="none">
+    <rect x="24" y="26" width="88" height="52" rx="2" fill="var(--rz-series-1)"/>
+    <rect x="116" y="26" width="60" height="32" rx="2" fill="var(--rz-series-2)"/>
+    <rect x="116" y="62" width="60" height="16" rx="2" fill="var(--rz-series-3)"/>
+    <rect x="24" y="82" width="48" height="24" rx="2" fill="var(--rz-series-4)"/>
+    <rect x="76" y="82" width="48" height="24" rx="2" fill="var(--rz-series-5)"/>
+    <rect x="128" y="82" width="48" height="24" rx="2" fill="var(--rz-series-6)"/>
+  </symbol>
+  <symbol id="Sparkline" viewBox="0 0 200 132" fill="none">
+    <circle cx="24.5" cy="104.5" r="2.5" fill="var(--rz-series-1)"/>
+    <circle cx="32.5" cy="96.5" r="2.5" fill="var(--rz-series-1)"/>
+    <circle cx="40.5" cy="101" r="2.5" fill="var(--rz-series-1)"/>
+    <circle cx="48.5" cy="94" r="2.5" fill="var(--rz-series-1)"/>
+    <circle cx="56.5" cy="99" r="2.5" fill="var(--rz-series-1)"/>
+    <circle cx="64.5" cy="88.5" r="2.5" fill="var(--rz-series-1)"/>
+    <circle cx="72.5" cy="93" r="2.5" fill="var(--rz-series-1)"/>
+    <circle cx="80.5" cy="84.5" r="2.5" fill="var(--rz-series-1)"/>
+    <circle cx="88.5" cy="87" r="2.5" fill="var(--rz-series-1)"/>
+    <path d="M24.5 104.5L32.5 96.5L40.5 101L48.5 93.5L56.5 99L64.5 88.5L72.5 93L80.5 84.5L88.5 87" stroke="var(--rz-series-1)" stroke-width="1.5" stroke-linecap="round"/>
+    <path d="M172 82C172 81.4477 172.448 81 173 81H177C177.552 81 178 81.4477 178 82V110H172V82Z" fill="var(--rz-series-2)"/>
+    <path d="M164 96.5C164 95.9477 164.448 95.5 165 95.5H169C169.552 95.5 170 95.9477 170 96.5V110H164V96.5Z" fill="var(--rz-series-1)"/>
+    <path d="M156 88C156 87.4477 156.448 87 157 87H161C161.552 87 162 87.4477 162 88V110H156V88Z" fill="var(--rz-series-2)"/>
+    <path d="M148 101.5C148 100.948 148.448 100.5 149 100.5H153C153.552 100.5 154 100.948 154 101.5V110H148V101.5Z" fill="var(--rz-series-1)"/>
+    <path d="M140 90C140 89.4477 140.448 89 141 89H145C145.552 89 146 89.4477 146 90V110H140V90Z" fill="var(--rz-series-2)"/>
+    <path d="M132 93.5C132 92.9477 132.448 92.5 133 92.5H137C137.552 92.5 138 92.9477 138 93.5V110H132V93.5Z" fill="var(--rz-series-1)"/>
+    <path d="M124 84.5C124 83.9477 124.448 83.5 125 83.5H129C129.552 83.5 130 83.9477 130 84.5V110H124V84.5Z" fill="var(--rz-series-2)"/>
+    <path d="M116 90C116 89.4477 116.448 89 117 89H121C121.552 89 122 89.4477 122 90V110H116V90Z" fill="var(--rz-series-1)"/>
+    <path d="M168.992 45.4951C168.726 57.9668 158.533 67.9951 145.998 67.9951C139.826 67.9951 134.223 65.5638 130.092 61.6074L134.336 57.3633C137.38 60.2344 141.483 61.9951 145.998 61.9951C155.219 61.9951 162.725 54.6527 162.99 45.4951H168.992Z" fill="var(--rz-series-2)"/>
+    <path d="M146.498 22C158.803 22.2624 168.73 32.1892 168.992 44.4946H162.99C162.731 35.5031 155.49 28.2617 146.498 28.002V22Z" fill="var(--rz-series-1)"/>
+    <path d="M145.5 28.002C136.342 28.2665 129 35.7735 129 44.9951C129 49.5094 130.76 53.6123 133.631 56.6562L129.387 60.9004C125.431 56.7695 123 51.1663 123 44.9951C123 32.4597 133.028 22.266 145.5 22V28.002Z" fill="var(--rz-series-3)"/>
+    <path d="M79.9937 45.4951C79.7277 57.9668 69.535 67.9951 56.9995 67.9951C50.8279 67.9951 45.2247 65.5638 41.0938 61.6074L57.2065 45.4951H79.9937Z" fill="var(--rz-series-2)"/>
+    <path d="M57.5 22C69.8054 22.2624 79.7317 32.1892 79.9941 44.4946H57.5V22Z" fill="var(--rz-series-1)"/>
+    <path d="M56.5 44.7876L40.3867 60.9004C36.4307 56.7695 34 51.1659 34 44.9946C34 32.4592 44.0283 22.266 56.5 22V44.7876Z" fill="var(--rz-series-3)"/>
+  </symbol>
+  <symbol id="Radar" viewBox="0 0 200 132" fill="none">
+    <path d="M150 66L50 66" stroke="var(--rz-chart-axis-color)" stroke-width="2" stroke-linecap="round"/>
+    <path d="M124.996 109.299L74.9961 22.6963" stroke="var(--rz-chart-axis-color)" stroke-width="2" stroke-linecap="round"/>
+    <path d="M74.9961 109.294L124.996 22.6914" stroke="var(--rz-chart-axis-color)" stroke-width="2" stroke-linecap="round"/>
+    <path opacity="0.4" d="M74.9997 109.5L125 109.5L149.999 66.0004L125 22.5L75 22.5L49.4997 66.0004L74.9997 109.5Z" fill="var(--rz-series-1)"/>
+    <path opacity="0.4" d="M81.5018 98L113.5 89L138 66L116 38.4999L81.5 34L69.0004 66L81.5018 98Z" fill="var(--rz-series-2)"/>
+    <path opacity="0.4" d="M121 66L109 50.5L87.5 44.5L81.5 66L89 85L109.5 82.5L121 66Z" fill="var(--rz-series-3)"/>
+  </symbol>
+  <symbol id="RadarColumn" viewBox="0 0 200 132" fill="none">
+    <circle cx="100" cy="66" r="42.5" stroke="var(--rz-chart-axis-color)" stroke-width="1"/>
+    <circle cx="100" cy="66" r="23.5" stroke="var(--rz-chart-axis-color)" stroke-width="1"/>
+    <path d="M150 66L50 66" stroke="var(--rz-chart-axis-color)" stroke-width="2" stroke-linecap="round"/>
+    <path d="M124.996 109.299L74.9961 22.6963" stroke="var(--rz-chart-axis-color)" stroke-width="2" stroke-linecap="round"/>
+    <path d="M74.9961 109.294L124.996 22.6914" stroke="var(--rz-chart-axis-color)" stroke-width="2" stroke-linecap="round"/>
+    <path d="M123.282 38.3263L100 66L135.607 59.6738L123.282 38.3263Z" fill="var(--rz-series-1)"/>
+    <path d="M110.151 94.0004L100.001 66.0004L89.8514 94.0004L110.151 94.0004Z" fill="var(--rz-series-1)"/>
+    <path d="M70.6768 60.7896L100.001 65.9995L80.8268 43.2093L70.6768 60.7896Z" fill="var(--rz-series-1)"/>
+    <path d="M94.9262 51.9993L100.001 65.9993L105.076 51.9993L94.9262 51.9993Z" fill="var(--rz-series-1)"/>
+    <path d="M125.135 70.4656L100 66L116.435 85.5344L125.135 70.4656Z" fill="var(--rz-series-1)"/>
+    <path d="M79.0545 69.6754L100 65.9541L86.3045 82.2328L79.0545 69.6754Z" fill="var(--rz-series-1)"/>
+  </symbol>
+  <symbol id="Sankey" viewBox="0 0 200 132" fill="none">
+    <path d="M166 44H176C177.105 44 178 44.8954 178 46V87C178 88.1046 177.105 89 176 89H166V44Z" fill="var(--rz-series-4)"/>
+    <path d="M166 20H176C177.105 20 178 20.8954 178 22V38C178 39.1046 177.105 40 176 40H166V20Z" fill="var(--rz-series-3)"/>
+    <path d="M166 93H176C177.105 93 178 93.8954 178 95V110C178 111.105 177.105 112 176 112H166V93Z" fill="var(--rz-series-5)"/>
+    <path d="M22 60C22 58.8954 22.8954 58 24 58H34V112H24C22.8954 112 22 111.105 22 110V60Z" fill="var(--rz-series-2)"/>
+    <path d="M22 22C22 20.8954 22.8954 20 24 20H34V54H24C22.8954 54 22 53.1046 22 52V22Z" fill="var(--rz-series-1)"/>
+    <path opacity="0.3" d="M34 58C100 58 100 20 166 20V40C100 40 100 79 34 79V58Z" fill="var(--rz-series-2)"/>
+    <path opacity="0.3" d="M34 79C100 79 99.9998 57 166 57V89.0005C99.9997 89.0005 100 112 34 112V79Z" fill="var(--rz-series-2)"/>
+    <path opacity="0.3" d="M34 34C100 34 100 93 166 93V112C100 112 100 53.9998 34 53.9998V34Z" fill="var(--rz-series-1)"/>
+    <path opacity="0.3" d="M34.0006 20C100.001 20 100.001 44 166.001 44V57C100.001 57 100 34 34 34L34.0006 20Z" fill="var(--rz-series-1)"/>
+  </symbol>
+</svg>

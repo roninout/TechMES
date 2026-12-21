@@ -38,6 +38,10 @@ public enum DashboardPenLineStyle { Solid, Dashed, Dotted }
 
 public sealed record DashboardPen(string Tag, string Label, string Color, bool Area)
 {
+    public const int MaxUnitLength = 32;
+
+    /// <summary>Единица измерения, которую график показывает рядом со значением пера.</summary>
+    public string Unit { get; init; } = "";
     public DashboardPenLineStyle LineStyle { get; init; } = DashboardPenLineStyle.Solid;
     public bool Smooth { get; init; }
 }

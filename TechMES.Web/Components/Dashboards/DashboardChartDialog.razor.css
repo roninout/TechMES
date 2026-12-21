@@ -21,6 +21,26 @@
     gap: .55rem;
 }
 
+.dashboard-settings-overview {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 11rem;
+    align-items: center;
+    gap: .75rem;
+}
+
+.dashboard-settings-options {
+    display: grid;
+    gap: .75rem;
+}
+
+.dashboard-chart-preview {
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 11rem;
+    justify-self: end;
+}
+
 .dashboard-pen {
     padding-top: .75rem;
     border-top: 1px solid var(--rz-base-400);
@@ -33,12 +53,20 @@
     min-width: 1.25rem;
 }
 
-.dashboard-settings-row ::deep .dashboard-number-field {
-    width: 8rem;
+.dashboard-settings-row ::deep .dashboard-period-field {
+    width: 7.5rem;
+}
+
+.dashboard-settings-row ::deep .dashboard-scale-field {
+    width: 5.5rem;
+}
+
+.dashboard-settings-row ::deep .dashboard-aggregation-field {
+    width: min(100%, 9rem);
 }
 
 .dashboard-settings-row ::deep .dashboard-chart-choice {
-    width: min(100%, 15rem);
+    width: min(100%, 13rem);
 }
 
 .dashboard-trend-pen ::deep .dashboard-pen-tag,
@@ -49,6 +77,10 @@
 
 .dashboard-trend-pen ::deep .dashboard-pen-choice {
     width: 7rem;
+}
+
+.dashboard-trend-pen ::deep .dashboard-pen-unit {
+    width: 5rem;
 }
 
 .dashboard-settings-row ::deep .dashboard-plot-field {
@@ -75,4 +107,14 @@
 
 .dashboard-settings-actions {
     justify-content: end;
+}
+
+@media (max-width: 640px) {
+    .dashboard-settings-overview {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .dashboard-chart-preview {
+        justify-self: center;
+    }
 }
