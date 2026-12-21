@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.AspNetCore.Components;
 using Microsoft.Extensions.Options;
 using Radzen;
@@ -25,13 +26,14 @@ public partial class ScadaTrendChart : IAsyncDisposable
     [Parameter] public int Height { get; set; } = 360;
     [Parameter] public int? VisibleWindowMinutes { get; set; }
     [Parameter] public int? HistoryWindowMinutes { get; set; }
-    [Parameter] public bool FillContainer { get; set; }
+    [Parameter] public bool IsDashboardTile { get; set; }
     [Parameter] public bool HideHistoryControls { get; set; }
     [Parameter] public bool HideTrendlines { get; set; }
 
-    private bool ShowToolbar => !HideHistoryControls || !HideTrendlines || ShowScaleToggle;
+    private bool ShowLiveButton => IsDashboardTile ? !_live : !HideHistoryControls;
+    private bool ShowToolbar => !HideHistoryControls || !HideTrendlines || ShowScaleToggle || ShowLiveButton;
 
-    private string ChartStyle => FillContainer
+    private string ChartStyle => IsDashboardTile
         ? "position:absolute; inset:0; height:100%; width:100%;"
         : $"height:{Math.Clamp(Height, 160, 1200)}px; width:100%;";
 
@@ -88,6 +90,48 @@ public partial class ScadaTrendChart : IAsyncDisposable
 
     /// <summary>Подписывает границы навигатора локальными датой и временем.</summary>
     private static string FormatNavigatorTime(object value) => value is DateTime time ? AsUtc(time).ToLocalTime().ToString("dd.MM HH:mm") : "";
+
+    /// <summary>Форматирует значение пера с его единицей измерения.</summary>
+    private static string FormatPenValue(TrendPoint point, string unit)
+    {
+        var value = point.Value.ToString("0.######", CultureInfo.InvariantCulture);
+        unit = unit?.Trim() ?? "";
+        if (unit.Length == 0)
+            return value;
+
+        return unit[0] is '%' or '°' ? value + unit : $"{value} {unit}";
+    }
+
+    /// <summary>Возвращает перья, включённые в легенде, в порядке настройки плитки.</summary>
+    private IEnumerable<SeriesState> GetVisibleTooltipSeries()
+    {
+        var visible = _chart?.GetSeries()
+            .Where(series => series.Visible)
+            .OfType<CartesianSeries<TrendPoint>>()
+            .Select(series => series.Data);
+
+        return visible is null ? [] : _series.Where(series => visible.Any(data => ReferenceEquals(data, series.Points)));
+    }
+
+    /// <summary>Находит последний отсчёт к выбранному времени в пределах архива данного пера.</summary>
+    private static TrendPoint? FindSampleAt(IReadOnlyList<TrendPoint> history, DateTime time)
+    {
+        if (history.Count == 0 || time < history[0].Time || time > history[^1].Time)
+            return null;
+
+        var first = 0;
+        var last = history.Count - 1;
+        while (first < last)
+        {
+            var middle = first + (last - first + 1) / 2;
+            if (history[middle].Time <= time)
+                first = middle;
+            else
+                last = middle - 1;
+        }
+
+        return history[first];
+    }
 
     /// <summary>
     /// При создании графика берёт начальный режим шкалы из настроек вызывающей страницы.
@@ -172,6 +216,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
             series.History = [];
             series.Points = [];
             series.Navigator = [];
+            series.LastVisiblePoint = null;
             series.Message = series.Options.TrendAvailable == false ? "No trend is configured." : "";
             series.Supported = series.Options.TrendAvailable;
         }
@@ -531,6 +576,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
             while (end < series.History.Count && series.History[end].Time <= to)
                 end++;
 
+            series.LastVisiblePoint = end > first ? series.History[end - 1] : null;
             series.Points = ReducePoints(series.History.GetRange(first, end - first), Math.Min(1200, 4800 / _series.Count) - 2);
 
             if (first > 0)
@@ -619,6 +665,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
         public List<TrendPoint> History { get; set; } = [];
         public List<TrendPoint> Points { get; set; } = [];
         public List<TrendPoint> Navigator { get; set; } = [];
+        public TrendPoint? LastVisiblePoint { get; set; }
     }
 
     private sealed class PendingSeries(SeriesState series, bool reset, DateTime cutoff, DateTime to)

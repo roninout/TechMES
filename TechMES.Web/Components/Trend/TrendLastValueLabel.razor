@@ -1,0 +1,91 @@
+@using System.Globalization
+@inherits RadzenChartComponentBase
+@implements IChartSeriesOverlay
+@implements IDisposable
+
+@code {
+    private const int ChipHeight = 18;
+
+    [Parameter] public ScadaTrendChart.TrendPoint? Sample { get; set; }
+    [Parameter] public string Color { get; set; } = "";
+
+    private IChartSeries? _series;
+    public bool Visible => Sample is not null;
+    public bool RenderOnTop => true;
+
+    [CascadingParameter]
+    private IChartSeries? Series
+    {
+        get => _series;
+        set
+        {
+            if (ReferenceEquals(_series, value))
+                return;
+
+            _series?.Overlays.Remove(this);
+            _series = value;
+            _series?.Overlays.Add(this);
+        }
+    }
+
+    /// <summary>Рисует значение последнего видимого отсчёта у правого края графика.</summary>
+    public RenderFragment Render(ScaleBase categoryScale, ScaleBase valueScale) => builder =>
+    {
+        if (Sample is not { } sample || Series is null || Chart is null ||
+            valueScale.OutputSize < ChipHeight || categoryScale.OutputSize <= 0)
+            return;
+
+        var text = sample.Value.ToString("0.###", CultureInfo.InvariantCulture);
+        var width = text.Length * 8 + 14;
+        if (width > categoryScale.OutputSize)
+            return;
+
+        var x = categoryScale.OutputSize - width - 2;
+        var y = LabelY(valueScale.OutputSize);
+        var transform = FormattableString.Invariant($"translate({x} {y})");
+        var textPosition = new Point { X = width / 2 + 2, Y = 1 };
+
+        builder.AddContent(0, @<g class="trend-last-value" transform="@transform" pointer-events="none" role="img"
+                                  aria-label="@($"{Series.Title}: {text}")">
+            <rect class="rz-series-data-label-chip" x="0" y="@(-ChipHeight / 2)" width="@width" height="@ChipHeight" rx="4" />
+            <rect x="3" y="-4" width="2" height="8" rx="1" fill="@Color" />
+            <Radzen.Blazor.Rendering.Text Value="@text" Position="@textPosition" TextAnchor="middle"
+                                          class="rz-series-data-label" />
+        </g>);
+    };
+
+    /// <summary>Разводит близкие подписи по высоте и удерживает их внутри области графика.</summary>
+    private double LabelY(double plotHeight)
+    {
+        var labels = Chart!.GetSeries().Where(series => series.Visible)
+            .SelectMany(series => series.Overlays.OfType<TrendLastValueLabel>()
+                .Where(label => label.Sample is not null)
+                .Select(label => (Label: label, Y: series.GetTooltipPosition(label.Sample!).Y)))
+            .OrderBy(item => item.Y)
+            .ToArray();
+        var bottom = plotHeight - ChipHeight / 2;
+        var gap = Math.Min(ChipHeight + 2, (plotHeight - ChipHeight) / Math.Max(1, labels.Length - 1));
+        var y = ChipHeight / 2 - gap;
+        for (var index = 0; index < labels.Length; index++)
+        {
+            var latest = bottom - (labels.Length - index - 1) * gap;
+            y = Math.Clamp(labels[index].Y, y + gap, Math.Max(latest, y + gap));
+            if (ReferenceEquals(labels[index].Label, this))
+                return y;
+        }
+
+        return bottom;
+    }
+
+    /// <summary>Оставляет события наведения самому графику.</summary>
+    public bool Contains(double mouseX, double mouseY, int tolerance) => false;
+
+    /// <summary>У подписи нет собственной подсказки.</summary>
+    public RenderFragment RenderTooltip(double mouseX, double mouseY) => _ => { };
+
+    /// <summary>Возвращает координаты события согласно контракту Radzen.</summary>
+    public Point GetTooltipPosition(double mouseX, double mouseY) => new() { X = mouseX, Y = mouseY };
+
+    /// <summary>Снимает регистрацию подписи при удалении серии или графика.</summary>
+    public void Dispose() => Series = null;
+}

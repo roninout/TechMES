@@ -6,7 +6,7 @@
 }
 else if (_series.Any(series => series.Supported != false))
 {
-    <div class="@(FillContainer ? "scada-trend scada-trend--tile" : "scada-trend")">
+    <div class="@(IsDashboardTile ? "scada-trend scada-trend--tile" : "scada-trend")">
 
         @if (ShowToolbar)
         {
@@ -88,7 +88,7 @@ else if (_series.Any(series => series.Supported != false))
                     </div>
                 }
 
-                @if (!HideHistoryControls)
+                @if (ShowLiveButton)
                 {
                     <RadzenButton class="trend-live" Text="Live" Icon="update" ButtonStyle="@(_live ? ButtonStyle.Success : ButtonStyle.Light)" Size="ButtonSize.Small" IsBusy="@_loading" BusyText="Loading..." Disabled="@_loading" Click="@GoLiveAsync" />
                 }
@@ -103,11 +103,11 @@ else if (_series.Any(series => series.Supported != false))
                     {
                         @if (series.Options.Style == ScadaTrendStyle.Area)
                         {
-                            <RadzenAreaSeries @key="series.Tag" TItem="TrendPoint" Data="@series.Points" CategoryProperty="Time" ValueProperty="Value" Title="@series.Name" Stroke="@series.Color" StrokeWidth="@series.Options.StrokeWidth" LineType="@series.Options.LineType" Smooth="@series.Options.Smooth" Fill="@series.Color" FillMode="FillMode.Gradient" GradientStartOpacity="0.35" GradientEndOpacity="0.03" TooltipTemplate="@PointTooltip(series)" ChildContent="@Decorations(series)" />
+                            <RadzenAreaSeries @key="series.Tag" TItem="TrendPoint" Data="@series.Points" CategoryProperty="Time" ValueProperty="Value" Title="@series.Name" Stroke="@series.Color" StrokeWidth="@series.Options.StrokeWidth" LineType="@series.Options.LineType" Smooth="@series.Options.Smooth" Fill="@series.Color" FillMode="FillMode.Gradient" GradientStartOpacity="0.35" GradientEndOpacity="0.03" TooltipTemplate="@SeriesTooltip(series)" ChildContent="@Decorations(series)" />
                         }
                         else
                         {
-                            <RadzenLineSeries @key="series.Tag" TItem="TrendPoint" Data="@series.Points" CategoryProperty="Time" ValueProperty="Value" Title="@series.Name" Stroke="@series.Color" StrokeWidth="@series.Options.StrokeWidth" LineType="@series.Options.LineType" Smooth="@series.Options.Smooth" TooltipTemplate="@PointTooltip(series)" ChildContent="@Decorations(series)" />
+                            <RadzenLineSeries @key="series.Tag" TItem="TrendPoint" Data="@series.Points" CategoryProperty="Time" ValueProperty="Value" Title="@series.Name" Stroke="@series.Color" StrokeWidth="@series.Options.StrokeWidth" LineType="@series.Options.LineType" Smooth="@series.Options.Smooth" TooltipTemplate="@SeriesTooltip(series)" ChildContent="@Decorations(series)" />
                         }
                     }
 
@@ -120,7 +120,7 @@ else if (_series.Any(series => series.Supported != false))
                     </RadzenValueAxis>
 
                     <RadzenLegend Visible="true" Position="LegendPosition.Bottom" />
-                    <RadzenChartTooltipOptions Shared="false" />
+                    <RadzenChartTooltipOptions Trigger="@(IsDashboardTile ? ChartTooltipTrigger.Axis : ChartTooltipTrigger.Auto)" />
                 </RadzenChart>
             </div>
 
@@ -155,6 +155,25 @@ else if (_series.Any(series => series.Supported != false))
 }
 
 @code {
+    /// <summary>Выбирает общую подсказку плитки или подсказку отдельной серии для параметров и расчётов.</summary>
+    private RenderFragment<TrendPoint> SeriesTooltip(SeriesState series) =>
+        IsDashboardTile ? DashboardTooltip : PointTooltip(series);
+
+    /// <summary>Показывает значения всех видимых перьев на одной отметке времени.</summary>
+    private RenderFragment<TrendPoint> DashboardTooltip => point => @<div class="trend-tooltip trend-shared-tooltip">
+        <strong>@point.Time.ToLocalTime().ToString("dd.MM.yyyy HH:mm:ss")</strong>
+        @foreach (var series in GetVisibleTooltipSeries())
+        {
+            var sample = FindSampleAt(series.History, point.Time);
+            var swatchClass = series.Options.Style == ScadaTrendStyle.Area ? "trend-tooltip-area" : "trend-tooltip-line";
+            <div class="trend-tooltip-row">
+                <span class="@swatchClass" style="color: @series.Color" aria-hidden="true"></span>
+                <span>@series.Name</span>
+                <span class="trend-tooltip-value">@(sample is null ? "—" : FormatPenValue(sample, series.Options.Unit))</span>
+            </div>
+        }
+    </div>;
+
     /// <summary>Формирует подсказку с временем, значением и единицей измерения точки.</summary>
     private RenderFragment<TrendPoint> PointTooltip(SeriesState series) => point => @<div class="trend-tooltip">
         <strong>@series.Name</strong>
@@ -164,7 +183,11 @@ else if (_series.Any(series => series.Supported != false))
 
     /// <summary>Добавляет подписи и выбранные линии анализа к серии.</summary>
     private RenderFragment Decorations(SeriesState series) => @<text>
-        @if (ShowDataLabels)
+        @if (ShowDataLabels && IsDashboardTile)
+        {
+            <TrendLastValueLabel Sample="@series.LastVisiblePoint" Color="@series.Color" />
+        }
+        else if (ShowDataLabels)
         {
             <RadzenSeriesDataLabels Display="DataLabelDisplay.FirstLast" Appearance="DataLabelAppearance.Chip" Position="DataLabelPosition.Auto" FormatString="{0:0.###}" />
         }

@@ -100,7 +100,7 @@
             <RadzenCheckBox TValue="bool" @bind-Value="_autoScale" Name="DashboardAutoScale" Disabled="@_checking" />
             <RadzenLabel Text="@(_autoScale ? "Auto Y axis" : "Manual Y axis")" Component="DashboardAutoScale" />
         </div>
-        <div class="dashboard-settings-check" title="Calendar, history navigator and Live">
+        <div class="dashboard-settings-check" title="Calendar and history navigator">
             <RadzenCheckBox TValue="bool" @bind-Value="_hideHistoryControls" Name="DashboardHideNavigation" Disabled="@_checking" />
             <RadzenLabel Text="Hide navigation" Component="DashboardHideNavigation" />
         </div>

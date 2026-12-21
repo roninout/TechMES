@@ -92,6 +92,36 @@
     gap: 4px;
 }
 
+.trend-shared-tooltip {
+    min-width: 7.5rem;
+}
+
+.trend-tooltip-row {
+    display: grid;
+    grid-template-columns: .65rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .4rem;
+}
+
+.trend-tooltip-area,
+.trend-tooltip-line {
+    background: currentColor;
+    border-radius: 2px;
+}
+
+.trend-tooltip-area {
+    height: .65rem;
+}
+
+.trend-tooltip-line {
+    height: 2px;
+}
+
+.trend-tooltip-value {
+    font-weight: 600;
+    white-space: nowrap;
+}
+
 @container (max-width: 1150px) {
     .trend-toolbar {
         grid-template-columns: minmax(0, 1fr) auto;
