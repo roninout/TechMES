@@ -11,7 +11,7 @@ public partial class Equipment
     {
         var state = UserState.Value;
         var relative = NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
-        var pages = new[] { "/equipment", "/equipment/param", "/events", "/alarm-history", "/alarms", "/soe", "/messages", "/recipes", "/calculations" };
+        var pages = new[] { "/equipment", "/equipment/param", "/events", "/alarm-history", "/alarms", "/soe", "/messages", "/recipes", "/calculations", "/pages" };
         var oldPage = state.SelectedTab switch { 0 => "/equipment/param", 2 => "/events", 3 => "/alarm-history", 4 => "/soe", 5 => "/messages", _ => "/equipment" };
         var page = pages.Contains(state.LastPage, StringComparer.OrdinalIgnoreCase) ? state.LastPage : oldPage;
 

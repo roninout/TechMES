@@ -17,6 +17,7 @@ public partial class Dashboards : IDisposable
     [Inject] private MenuNavigation Navigation { get; set; } = default!;
     [Inject] private DialogService Dialogs { get; set; } = default!;
     [Inject] private CurrentUserRoles Roles { get; set; } = default!;
+    [Inject] private UserStateContext UserState { get; set; } = default!;
     [Inject] private IOptions<DashboardGridSettings> GridSettings { get; set; } = default!;
 
     [Parameter] public Guid? Id { get; set; }
@@ -31,7 +32,11 @@ public partial class Dashboards : IDisposable
     private string? _error;
     private bool _busy;
     private bool _showGrid;
+    private bool _sidebarOpen;
     private bool CanEdit => Roles.HasRole(AppRoles.Engineer) || Roles.HasRole(AppRoles.Developer);
+    private string PageHeading => _draft is null
+        ? _page?.Title ?? "Pages"
+        : string.IsNullOrWhiteSpace(_title) ? "New page" : _title.Trim();
 
     /// <summary>Обновляет каталог и открытую страницу при смене адреса.</summary>
     protected override async Task OnParametersSetAsync()
@@ -47,12 +52,28 @@ public partial class Dashboards : IDisposable
         try
         {
             await Roles.EnsureLoadedAsync();
+            await UserState.EnsureLoadedAsync();
             var catalog = await Api.ListAsync(load.Token);
-            var page = Id is Guid id ? await Api.GetAsync(id, load.Token) : null;
             load.Token.ThrowIfCancellationRequested();
 
             _catalog = catalog;
-            _page = page is null ? null : UseConfiguredGrid(page);
+            if (Id is Guid id)
+            {
+                var page = await Api.GetAsync(id, load.Token);
+                load.Token.ThrowIfCancellationRequested();
+                _page = UseConfiguredGrid(page);
+                UserState.Update(new { LastDashboardPageId = id });
+                _sidebarOpen = false;
+            }
+            else if (UserState.Value.LastDashboardPageId is Guid remembered && catalog.Any(item => item.Id == remembered))
+            {
+                Navigation.NavigateTo($"/pages/{remembered:D}", replace: true);
+            }
+            else
+            {
+                UserState.Update(new { LastDashboardPageId = (Guid?)null });
+                _sidebarOpen = true;
+            }
         }
         catch (OperationCanceledException) when (load.IsCancellationRequested)
         {
@@ -61,6 +82,7 @@ public partial class Dashboards : IDisposable
         catch (Exception error) when (IsRequestError(error) && !load.IsCancellationRequested)
         {
             _error = error.Message;
+            _sidebarOpen = true;
         }
         finally
         {
@@ -100,14 +122,26 @@ public partial class Dashboards : IDisposable
         return page with { Grid = target, Tiles = tiles };
     }
 
-    /// <summary>Открывает страницу, выбранную в каталоге.</summary>
-    private void SelectPage(Guid? pageId) =>
+    /// <summary>Открывает выбранную страницу или сбрасывает сохранённый выбор при очистке списка.</summary>
+    private void SelectPage(Guid? pageId)
+    {
+        if (_busy || _draft is not null)
+            return;
+
+        if (pageId is null)
+            UserState.Update(new { LastDashboardPageId = (Guid?)null });
+
         Navigation.NavigateTo(pageId is Guid id ? $"/pages/{id:D}" : "/pages");
+    }
+
+    /// <summary>Переключает видимость боковой панели Pages.</summary>
+    private void ToggleSidebar() => _sidebarOpen = !_sidebarOpen;
 
     /// <summary>Начинает редактирование новой страницы с пустой сеткой.</summary>
     private void Create()
     {
         _draft = new DashboardPage(Guid.NewGuid(), 0, "", []) { Grid = GridSettings.Value };
+        _sidebarOpen = false;
         _title = "";
         _error = null;
     }
@@ -116,6 +150,7 @@ public partial class Dashboards : IDisposable
     private void BeginEdit()
     {
         _draft = _page;
+        _sidebarOpen = false;
         _title = _page?.Title ?? "";
         _error = null;
     }
@@ -124,6 +159,7 @@ public partial class Dashboards : IDisposable
     private void CancelEdit()
     {
         _draft = null;
+        _sidebarOpen = _page is null;
         _error = null;
     }
 

@@ -39,7 +39,10 @@
         if (!_ready || _disposed) return;
 
         var route = "/" + Navigation.ToBaseRelativePath(Navigation.Uri).Split('?', '#')[0].Trim('/');
-        var pages = new[] { "/equipment", "/equipment/param", "/events", "/alarm-history", "/alarms", "/soe", "/messages", "/recipes", "/calculations" };
+        if (route.StartsWith("/pages/", StringComparison.OrdinalIgnoreCase) && Guid.TryParse(route[7..], out _))
+            route = "/pages";
+
+        var pages = new[] { "/equipment", "/equipment/param", "/events", "/alarm-history", "/alarms", "/soe", "/messages", "/recipes", "/calculations", "/pages" };
 
         // Не сохраняем login, служебные адреса и параметры внешних ссылок.
         if (!pages.Contains(route, StringComparer.OrdinalIgnoreCase)) return;

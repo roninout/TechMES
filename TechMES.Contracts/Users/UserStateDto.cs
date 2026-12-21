@@ -12,6 +12,7 @@ public sealed class UserStateDto
     public DateTimeOffset? DbDate { get; set; }
     public int SelectedTab { get; set; } = 1;
     public string LastPage { get; set; } = "";
+    public Guid? LastDashboardPageId { get; set; }
     public string SelectedStation { get; set; } = "All";
     public int SelectedTypeFilter { get; set; }
     public Dictionary<string, string> LastEquipmentsByFilter { get; set; } = [];

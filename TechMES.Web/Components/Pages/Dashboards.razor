@@ -3,63 +3,79 @@
 @using TechMES.Contracts.Dashboards
 @using TechMES.Web.Components.Dashboards
 
-<PageTitle>@(_page?.Title ?? "Pages")</PageTitle>
+<PageTitle>@PageHeading</PageTitle>
 <HeadContent>
     <link rel="stylesheet" href="lib/gridstack/gridstack.min.css" />
 </HeadContent>
 
 <main class="dashboard-pages">
-    <div class="dashboard-page-toolbar">
-        @if (_draft is not null)
-        {
-            <RadzenFormField Text="Page name" Variant="Variant.Outlined" AllowFloatingLabel="false">
-                <RadzenTextBox @bind-Value="_title" MaxLength="120" Disabled="@_busy" aria-label="Page name" />
-            </RadzenFormField>
-            <RadzenButton Text="Add chart" Icon="add_chart" Click="@AddChartAsync" Disabled="@_busy" />
-            <RadzenButton Text="Save page" Icon="save" Click="@SaveAsync" Disabled="@_busy" />
-            <RadzenButton Text="Cancel" Click="@CancelEdit" Variant="Variant.Text" Disabled="@_busy" />
-            <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center"
-                         Gap="0.5rem" class="dashboard-grid-toggle">
-                <RadzenSwitch Name="dashboardShowGrid" @bind-Value="_showGrid" Disabled="@_busy" />
-                <RadzenLabel Component="dashboardShowGrid" Text="Show grid" />
-            </RadzenStack>
-        }
-        else
-        {
-            <h1>@(_page?.Title ?? "Pages")</h1>
-            @if (_catalog.Length > 0)
-            {
-                <RadzenFormField Text="Page" Variant="Variant.Outlined" AllowFloatingLabel="false">
-                    <RadzenDropDown TValue="Guid?" Data="@_catalog" Value="@Id" ValueChanged="@SelectPage"
-                                    TextProperty="@nameof(DashboardPageSummary.Title)" ValueProperty="@nameof(DashboardPageSummary.Id)"
-                                    Placeholder="Select a page" AllowClear="true" Disabled="@_busy" aria-label="Select page" />
-                </RadzenFormField>
-            }
-            @if (CanEdit)
-            {
-                <RadzenButton Text="New page" Icon="add" Click="@Create" Disabled="@_busy" />
-                @if (_page is not null)
+    <header class="dashboard-page-header">
+        <RadzenSidebarToggle Click="@ToggleSidebar" ToggleAriaLabel="Toggle Pages menu"
+                             aria-controls="dashboard-pages-menu" aria-expanded="@(_sidebarOpen ? "true" : "false")"
+                             class="dashboard-sidebar-toggle" />
+        <h1>@PageHeading</h1>
+    </header>
+
+    <div class="dashboard-workspace">
+        <aside id="dashboard-pages-menu" class="dashboard-sidebar" aria-label="Pages menu" hidden="@(!_sidebarOpen)">
+            <RadzenToc Selector="#dashboard-pages-content" class="dashboard-sidebar-controls">
+                <li>
+                    <RadzenFormField Text="Page" Variant="Variant.Outlined" AllowFloatingLabel="false">
+                        <RadzenDropDown TValue="Guid?" Data="@_catalog" Value="@_page?.Id" ValueChanged="@SelectPage"
+                                        TextProperty="@nameof(DashboardPageSummary.Title)" ValueProperty="@nameof(DashboardPageSummary.Id)"
+                                        Placeholder="Select a page" AllowClear="true" Disabled="@(_busy || _draft is not null)"
+                                        aria-label="Select page" />
+                    </RadzenFormField>
+                </li>
+                @if (CanEdit)
                 {
-                    <RadzenButton Text="Edit page" Icon="edit" Click="@BeginEdit" Disabled="@_busy" />
+                    <li>
+                        <RadzenButton Text="New page" Icon="add" Click="@Create" Disabled="@(_busy || _draft is not null)" />
+                    </li>
+                    @if (_page is not null)
+                    {
+                        <li>
+                            <RadzenButton Text="Edit page" Icon="edit" Click="@BeginEdit" Disabled="@(_busy || _draft is not null)" />
+                        </li>
+                    }
                 }
+            </RadzenToc>
+        </aside>
+
+        <div id="dashboard-pages-content" class="dashboard-content">
+            @if (_draft is not null)
+            {
+                <div class="dashboard-page-toolbar">
+                    <RadzenFormField Text="Page name" Variant="Variant.Outlined" AllowFloatingLabel="false">
+                        <RadzenTextBox @bind-Value="_title" MaxLength="120" Disabled="@_busy" aria-label="Page name" />
+                    </RadzenFormField>
+                    <RadzenButton Text="Add chart" Icon="add_chart" Click="@AddChartAsync" Disabled="@_busy" />
+                    <RadzenButton Text="Save page" Icon="save" Click="@SaveAsync" Disabled="@_busy" />
+                    <RadzenButton Text="Cancel" Click="@CancelEdit" Variant="Variant.Text" Disabled="@_busy" />
+                    <RadzenStack Orientation="Orientation.Horizontal" AlignItems="AlignItems.Center"
+                                 Gap="0.5rem" class="dashboard-grid-toggle">
+                        <RadzenSwitch Name="dashboardShowGrid" @bind-Value="_showGrid" Disabled="@_busy" />
+                        <RadzenLabel Component="dashboardShowGrid" Text="Show grid" />
+                    </RadzenStack>
+                </div>
             }
-        }
+
+            @if (_error is not null)
+            {
+                <RadzenAlert AlertStyle="AlertStyle.Danger" AllowClose="false">@_error</RadzenAlert>
+            }
+            @if (_page is null && _draft is null && !_busy && _catalog.Length == 0 && _error is null)
+            {
+                <p>No pages have been created.</p>
+            }
+
+            @if ((_draft ?? _page) is { } current)
+            {
+                <DashboardGrid @key="(_draft is not null, current.Id)"
+                               @ref="_grid" Tiles="@current.Tiles" Grid="@current.Grid"
+                               Editing="@(_draft is not null)" ShowGrid="@_showGrid"
+                               Edit="@EditChartAsync" Remove="@RemoveChartAsync" />
+            }
+        </div>
     </div>
-
-    @if (_error is not null)
-    {
-        <RadzenAlert AlertStyle="AlertStyle.Danger" AllowClose="false">@_error</RadzenAlert>
-    }
-    @if (_page is null && _draft is null && !_busy && _catalog.Length == 0 && _error is null)
-    {
-        <p>No pages have been created.</p>
-    }
-
-    @if ((_draft ?? _page) is { } current)
-    {
-        <DashboardGrid @key="(_draft is not null, current.Id)"
-                       @ref="_grid" Tiles="@current.Tiles" Grid="@current.Grid"
-                       Editing="@(_draft is not null)" ShowGrid="@_showGrid"
-                       Edit="@EditChartAsync" Remove="@RemoveChartAsync" />
-    }
 </main>
