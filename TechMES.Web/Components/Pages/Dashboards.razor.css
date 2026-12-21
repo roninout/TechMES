@@ -21,3 +21,7 @@
     margin: 0 auto 0 0;
     font-size: 1.4rem;
 }
+
+.dashboard-page-toolbar ::deep .dashboard-grid-toggle {
+    align-self: center;
+}

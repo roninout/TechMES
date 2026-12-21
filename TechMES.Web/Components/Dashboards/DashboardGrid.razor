@@ -2,7 +2,8 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-<div class="dashboard-grid-scroll" tabindex="0" role="region" aria-label="Dashboard grid">
+<div class="dashboard-grid-scroll @(Editing && ShowGrid ? "dashboard-grid-visible" : null)"
+     tabindex="0" role="region" aria-label="Dashboard grid">
     <div @ref="_element" class="grid-stack">
         @foreach (var tile in Tiles)
         {
@@ -11,22 +12,23 @@
                  gs-id="@tile.Id"
                  gs-x="@tile.X" gs-y="@tile.Y" gs-w="@tile.Width" gs-h="@tile.Height"
                  gs-min-w="@DashboardTile.MinimumWidth" gs-min-h="@DashboardTile.MinimumHeight">
-                <section class="grid-stack-item-content dashboard-tile">
-                    <header class="dashboard-tile-header">
-                        @if (Editing)
-                        {
+                <section class="grid-stack-item-content dashboard-tile @(!Editing ? "dashboard-tile--view" : null)">
+                    @if (Editing)
+                    {
+                        <header class="dashboard-tile-header">
                             <span class="rzi dashboard-drag-handle" title="Drag to move" aria-hidden="true">drag_indicator</span>
-                        }
-                        <h2>@tile.Title</h2>
-                        @if (Editing)
-                        {
+                            <h2>@tile.Title</h2>
                             <RadzenButton Icon="edit" Variant="Variant.Text" Size="ButtonSize.Small" title="Edit chart"
                                           aria-label="Edit chart" Click="@(() => Edit.InvokeAsync(tile))" />
                             <RadzenButton Icon="delete_outline" Variant="Variant.Text" Size="ButtonSize.Small"
                                           ButtonStyle="ButtonStyle.Danger" title="Remove chart"
                                           aria-label="Remove chart" Click="@(() => Remove.InvokeAsync(tile.Id))" />
-                        }
-                    </header>
+                        </header>
+                    }
+                    else
+                    {
+                        <h2 class="dashboard-tile-title" title="@tile.Title"><span>@tile.Title</span></h2>
+                    }
                     <div class="dashboard-tile-body">
                         @if (tile.Kind == DashboardChartKind.Trend)
                         {
@@ -46,6 +48,7 @@
 @code {
     [Parameter, EditorRequired] public DashboardTile[] Tiles { get; set; } = [];
     [Parameter] public bool Editing { get; set; }
+    [Parameter] public bool ShowGrid { get; set; }
     [Parameter] public EventCallback<DashboardTile> Edit { get; set; }
     [Parameter] public EventCallback<Guid> Remove { get; set; }
 

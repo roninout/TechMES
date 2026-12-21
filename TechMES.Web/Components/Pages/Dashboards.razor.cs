@@ -28,6 +28,7 @@ public partial class Dashboards : IDisposable
     private string _title = "";
     private string? _error;
     private bool _busy;
+    private bool _showGrid;
     private bool CanEdit => Roles.HasRole(AppRoles.Engineer) || Roles.HasRole(AppRoles.Developer);
 
     /// <summary>Обновляет каталог и открытую страницу при смене адреса.</summary>
