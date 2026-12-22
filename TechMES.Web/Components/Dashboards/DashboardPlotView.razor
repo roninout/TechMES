@@ -7,7 +7,7 @@
 }
 else
 {
-    <div class="dashboard-plot-view">
+    <div class="dashboard-plot-view @(IsBar ? "dashboard-plot-view--bar" : null)">
         @if (_status is not null)
         {
             <div class="dashboard-plot-status" role="status">@_status</div>
@@ -63,8 +63,9 @@ else
                 break;
             default:
                 <RadzenChart Style="@ChartStyle" AllowZoom="@IsArea" AllowPan="@IsArea"
+                             class="@(IsBar && !Settings.ShowLegend ? "dashboard-bar--hide-legend" : null)"
                              ViewStart="@_areaViewStart" ViewEnd="@_areaViewEnd" ViewChange="@OnAreaViewChanged">
-                    <RadzenLegend Visible="@Settings.ShowLegend" Position="LegendPosition.Bottom" />
+                    <RadzenLegend Visible="@(IsBar || Settings.ShowLegend)" Position="LegendPosition.Bottom" />
                     <RadzenValueAxis Min="@Settings.Minimum" Max="@Settings.Maximum" FormatString="@ChartOptions.Value.CompositeFormat" />
                     @if (IsArea)
                     {

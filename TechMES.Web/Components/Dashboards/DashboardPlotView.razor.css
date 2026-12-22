@@ -11,3 +11,20 @@
 .dashboard-plot-view ::deep .dashboard-plot-live {
     align-self: flex-end;
 }
+
+.dashboard-plot-view--bar {
+    /* Radzen резервирует 20 px под полосу прокрутки при масштабировании Trend. */
+    --dashboard-chart-scrollbar-space: 20px;
+}
+
+.dashboard-plot-view--bar ::deep .rz-chart {
+    margin-bottom: var(--dashboard-chart-scrollbar-space);
+}
+
+.dashboard-plot-view--bar ::deep .rz-legend-bottom {
+    bottom: calc(-1 * var(--dashboard-chart-scrollbar-space));
+}
+
+.dashboard-plot-view--bar ::deep .dashboard-bar--hide-legend .rz-legend-bottom {
+    visibility: hidden;
+}
