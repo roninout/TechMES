@@ -40,6 +40,10 @@
                 else
                 {
                     @PlotOptions
+                    @if (IsArea)
+                    {
+                        @AreaOptions
+                    }
                 }
             </div>
 
@@ -55,7 +59,14 @@
         }
         else
         {
-            @PlotRows
+            @if (IsArea)
+            {
+                @AreaPens
+            }
+            else
+            {
+                @PlotRows
+            }
         }
     </fieldset>
 
@@ -206,19 +217,77 @@
         }
     </div>;
 
+    /// <summary>Управляет подписями и заливкой временной области.</summary>
+    private RenderFragment AreaOptions => @<div class="dashboard-settings-row dashboard-area-options">
+        <div class="dashboard-settings-check">
+            <RadzenCheckBox TValue="bool" @bind-Value="_showDataLabels" Name="DashboardAreaLabels" Disabled="@_checking" />
+            <RadzenLabel Text="Show Data Labels" Component="DashboardAreaLabels" />
+        </div>
+        <div class="dashboard-settings-check">
+            <RadzenLabel Text="Fill" />
+            <RadzenSelectBar TValue="DashboardAreaFill" Data="@AreaFills" Value="@SelectedAreaFill"
+                             ValueChanged="@(fill => _areaFill = fill)" Size="ButtonSize.Small"
+                             Disabled="@_checking" aria-label="Area fill" />
+        </div>
+    </div>;
+
+    /// <summary>Настраивает перья Area в том же порядке, что и перья Trend.</summary>
+    private RenderFragment AreaPens => @<div class="dashboard-settings-fragment">
+        @for (var index = 0; index < _rows.Count; index++)
+        {
+            var row = _rows[index];
+            var number = index + 1;
+            var smoothName = $"DashboardAreaSmooth{number}";
+
+            <div class="dashboard-settings-row dashboard-pen dashboard-trend-pen" @key="row">
+                <span class="dashboard-pen-number">@number</span>
+                @foreach (var fieldName in PlotType.Fields)
+                {
+                    var fieldLabel = _kind == DashboardChartKind.RangeArea ? $"{fieldName} trend tag" : "Trend tag";
+                    <RadzenFormField Text="@fieldLabel" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-pen-tag">
+                        <RadzenTextBox @bind-Value="row.Tags[fieldName]" MaxLength="256" Disabled="@_checking" aria-label="@fieldLabel" />
+                    </RadzenFormField>
+                }
+                <RadzenFormField Text="Legend" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-pen-legend">
+                    <RadzenTextBox @bind-Value="row.Label" MaxLength="120" Disabled="@_checking" aria-label="Legend" />
+                </RadzenFormField>
+                <RadzenFormField Text="Unit" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-pen-unit">
+                    <RadzenTextBox @bind-Value="row.Unit" MaxLength="@DashboardPen.MaxUnitLength"
+                                   Disabled="@_checking" aria-label="Unit" />
+                </RadzenFormField>
+                <DashboardColorPicker @bind-Value="row.Color" Label="Pen color" Disabled="@_checking" />
+                <RadzenFormField Text="Style" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-pen-choice">
+                    <RadzenDropDown TValue="DashboardPenLineStyle" @bind-Value="row.LineStyle" Data="@PenLineStyles"
+                                    Disabled="@_checking" aria-label="Pen line style" />
+                </RadzenFormField>
+                <div class="dashboard-settings-check">
+                    <RadzenCheckBox TValue="bool" @bind-Value="row.Smooth" Name="@smoothName" Disabled="@_checking" />
+                    <RadzenLabel Text="Smooth" Component="@smoothName" />
+                </div>
+                <RadzenButton Icon="remove_circle_outline" aria-label="@($"Remove pen {number}")" title="Remove pen"
+                              Variant="Variant.Text" ButtonStyle="ButtonStyle.Danger"
+                              class="dashboard-remove-row" Disabled="@(_checking || _rows.Count <= 1)"
+                              Click="@(() => _rows.Remove(row))" />
+            </div>
+        }
+
+        <RadzenButton Text="Add pen" Icon="add" Variant="Variant.Text"
+                      Disabled="@(_checking || _rows.Count >= DashboardPlot.MaxRows)" Click="@AddRow" />
+    </div>;
+
     /// <summary>Строки с полями привязки данных для выбранного графика.</summary>
     private RenderFragment PlotRows => @<div class="dashboard-settings-fragment">
         @for (var index = 0; index < _rows.Count && (!PlotType.IsGauge || index == 0); index++)
         {
             var row = _rows[index];
-            var label = IsArea ? "Series" : _kind == DashboardChartKind.Sankey ? "Source node" : "Label";
+            var label = _kind == DashboardChartKind.Sankey ? "Source node" : "Label";
             var totalName = $"DashboardTotal{index}";
 
             <div class="dashboard-settings-row dashboard-pen" @key="row">
                 <RadzenFormField Text="@label" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-plot-field">
                     <RadzenTextBox @bind-Value="row.Label" MaxLength="120" Disabled="@_checking" aria-label="@label" />
                 </RadzenFormField>
-                @if (!IsArea && PlotType.GroupLabel is { } group)
+                @if (PlotType.GroupLabel is { } group)
                 {
                     <RadzenFormField Text="@group" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-plot-field">
                         <RadzenTextBox @bind-Value="row.Group" MaxLength="120" Disabled="@_checking" aria-label="@group" />

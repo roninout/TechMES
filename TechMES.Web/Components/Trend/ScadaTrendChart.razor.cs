@@ -27,6 +27,7 @@ public partial class ScadaTrendChart : IAsyncDisposable
     [Parameter] public int? VisibleWindowMinutes { get; set; }
     [Parameter] public int? HistoryWindowMinutes { get; set; }
     [Parameter] public bool IsDashboardTile { get; set; }
+    [Parameter] public string DashboardNumberPattern { get; set; } = "0.##";
     [Parameter] public bool HideHistoryControls { get; set; }
     [Parameter] public bool HideTrendlines { get; set; }
 

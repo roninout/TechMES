@@ -89,12 +89,16 @@ public static class DashboardPageValidation
         return null;
     }
 
-    /// <summary>Проверяет состав рядов, привязки тегов и шкалу графика без временной оси.</summary>
+    /// <summary>Проверяет состав рядов, привязки тегов и шкалу графика.</summary>
     private static string? ValidatePlot(DashboardChartKind kind, DashboardPlot? plot)
     {
         var type = DashboardPlotTypes.Get(kind);
+        var isArea = DashboardPlotTypes.IsArea(kind);
         if (plot is null || plot.PeriodMinutes is < 1 or > 60 || !Enum.IsDefined(plot.Aggregation))
             return "Enter an archive period from 1 to 60 minutes and choose an aggregation.";
+
+        if (isArea && plot.AreaFill is { } fill && !Enum.IsDefined(fill))
+            return "Choose a valid area fill.";
 
         if (plot.Rows is null || plot.Rows.Length is < 1 or > DashboardPlot.MaxRows ||
             (type.IsGauge && plot.Rows.Length != 1))
@@ -108,12 +112,18 @@ public static class DashboardPageValidation
         var tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in plot.Rows)
         {
-            if (row is null || string.IsNullOrWhiteSpace(row.Label) || row.Label.Length > 120 ||
+            if (row is null || row.Label is null || row.Label.Length > 120 || !isArea && string.IsNullOrWhiteSpace(row.Label) ||
                 row.Group is null || row.Group.Length > 120 || !IsColor(row.Color) ||
                 row.Tags is null || row.Tags.Length != type.Fields.Length)
             {
                 return "Enter a label, a valid color, and the fields required by this chart.";
             }
+
+            if (isArea && (row.Unit is null || row.Unit.Length > DashboardPen.MaxUnitLength))
+                return $"Enter a pen unit up to {DashboardPen.MaxUnitLength} characters.";
+
+            if (isArea && !Enum.IsDefined(row.LineStyle))
+                return "Choose a valid pen line style.";
 
             if (kind == DashboardChartKind.Sankey &&
                 (string.IsNullOrWhiteSpace(row.Group) || row.Label.Trim().Equals(row.Group.Trim(), StringComparison.OrdinalIgnoreCase)))

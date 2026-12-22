@@ -17,6 +17,7 @@ public partial class DashboardChartDialog : IDisposable
 
     private static readonly string[] PenTypes = ["Line", "Area"];
     private static readonly DashboardPenLineStyle[] PenLineStyles = Enum.GetValues<DashboardPenLineStyle>();
+    private static readonly DashboardAreaFill[] AreaFills = Enum.GetValues<DashboardAreaFill>();
     private static readonly DashboardAggregation[] Aggregations = Enum.GetValues<DashboardAggregation>();
 
     private readonly CancellationTokenSource _lifetime = new();
@@ -28,6 +29,9 @@ public partial class DashboardChartDialog : IDisposable
     private double? _plotMinimum, _plotMaximum;
     private bool _showLegend = true;
     private bool _autoAreaScale = true;
+    private DashboardAreaFill? _areaFill;
+    private bool _showDataLabels;
+    private DashboardAreaFill SelectedAreaFill => _areaFill ?? DashboardPlot.DefaultAreaFill(_kind);
     private DashboardChartFamily SelectedFamily => DashboardChartCatalog.GetFamily(_kind);
     private DashboardPlotType PlotType => DashboardPlotTypes.Get(_kind);
     private bool IsArea => DashboardPlotTypes.IsArea(_kind);
@@ -66,9 +70,19 @@ public partial class DashboardChartDialog : IDisposable
             _plotMaximum = plot.Maximum;
             _autoAreaScale = plot.Minimum is null && plot.Maximum is null;
             _showLegend = plot.ShowLegend;
+            _areaFill = plot.AreaFill;
+            _showDataLabels = plot.ShowDataLabels;
             foreach (var row in plot.Rows)
             {
-                var input = new PlotRowInput(row.Color) { Label = row.Label, Group = row.Group, Summary = row.Summary };
+                var input = new PlotRowInput(row.Color)
+                {
+                    Label = row.Label,
+                    Group = row.Group,
+                    Summary = row.Summary,
+                    Unit = row.Unit ?? "",
+                    LineStyle = row.LineStyle,
+                    Smooth = row.Smooth
+                };
                 foreach (var (field, tag) in PlotType.Fields.Zip(row.Tags))
                     input.Tags[field] = tag;
 
@@ -160,7 +174,16 @@ public partial class DashboardChartDialog : IDisposable
         _showLegend,
         _rows.Take(PlotType.IsGauge ? 1 : _rows.Count).Select(row => new DashboardPlotRow(
             row.Label.Trim(), row.Group.Trim(), row.Color, PlotType.Fields.Select(field => row.Tags[field].Trim()).ToArray(),
-            PlotType.HasSummary && row.Summary)).ToArray());
+            PlotType.HasSummary && row.Summary)
+        {
+            Unit = IsArea ? row.Unit.Trim() : "",
+            LineStyle = IsArea ? row.LineStyle : DashboardPenLineStyle.Solid,
+            Smooth = IsArea && row.Smooth
+        }).ToArray())
+    {
+        AreaFill = IsArea ? _areaFill : null,
+        ShowDataLabels = IsArea && _showDataLabels
+    };
 
     /// <summary>Проверяет плитку и возвращает настройки в черновик страницы.</summary>
     private void Save()
@@ -245,6 +268,9 @@ public partial class DashboardChartDialog : IDisposable
         public string Group { get; set; } = "";
         public string Color { get; set; } = color;
         public bool Summary { get; set; }
+        public string Unit { get; set; } = "";
+        public DashboardPenLineStyle LineStyle { get; set; }
+        public bool Smooth { get; set; }
         public Dictionary<string, string> Tags { get; } = [];
     }
 

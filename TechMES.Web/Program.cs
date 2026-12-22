@@ -75,6 +75,10 @@ builder.Services.AddOptions<DashboardGridSettings>()
     .Bind(builder.Configuration.GetSection("Pages:Grid"))
     .Validate(grid => grid.IsValid(), "Pages:Grid requires Columns of 12, 24, 36 or 48 and CellHeight of 18, 27, 36, 54 or 108.")
     .ValidateOnStart();
+builder.Services.AddOptions<DashboardChartOptions>()
+    .Bind(builder.Configuration.GetSection(DashboardChartOptions.SectionName))
+    .Validate(options => options.ChartDecimalPlaces is >= 0 and <= 10, "Pages:ChartDecimalPlaces must be between 0 and 10.")
+    .ValidateOnStart();
 builder.Services.Configure<MessagesUiOptions>(builder.Configuration.GetSection("Messages"));
 
 // Профили главного меню читаются из WEB appsettings.

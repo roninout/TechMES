@@ -1,4 +1,5 @@
 @using TechMES.Contracts.Dashboards
+@inject Microsoft.Extensions.Options.IOptions<DashboardChartOptions> ChartOptions
 
 <div class="dashboard-trend-view">
     <ScadaTrendChart @key="Tile.Trend.PeriodMinutes"
@@ -9,7 +10,7 @@
                      HistoryWindowMinutes="@Tile.Trend.PeriodMinutes"
                      HideHistoryControls="@Tile.Trend.HideHistoryControls"
                      HideTrendlines="@Tile.Trend.HideTrendlines"
-                     IsDashboardTile="true" />
+                     IsDashboardTile="true" DashboardNumberPattern="@ChartOptions.Value.NumberPattern" />
 </div>
 
 @code {

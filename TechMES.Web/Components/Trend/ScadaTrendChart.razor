@@ -115,7 +115,7 @@ else if (_series.Any(series => series.Supported != false))
                         <RadzenGridLines Visible="true" />
                     </RadzenCategoryAxis>
 
-                    <RadzenValueAxis Min="@(HasFixedScale ? Minimum : null)" Max="@(HasFixedScale ? Maximum : null)" FormatString="{0:0.###}">
+                    <RadzenValueAxis Min="@(HasFixedScale ? Minimum : null)" Max="@(HasFixedScale ? Maximum : null)" FormatString="@(IsDashboardTile ? "{0:" + DashboardNumberPattern + "}" : "{0:0.###}")">
                         <RadzenGridLines Visible="true" />
                     </RadzenValueAxis>
 
@@ -169,7 +169,7 @@ else if (_series.Any(series => series.Supported != false))
             <div class="trend-tooltip-row">
                 <span class="@swatchClass" style="color: @series.Color" aria-hidden="true"></span>
                 <span>@series.Name</span>
-                <span class="trend-tooltip-value">@(sample is null ? "—" : FormatPenValue(sample.Value, series.Options.Unit))</span>
+                <span class="trend-tooltip-value">@(sample is null ? "—" : FormatPenValue(sample.Value, series.Options.Unit, DashboardNumberPattern))</span>
             </div>
         }
     </div>;
@@ -185,7 +185,7 @@ else if (_series.Any(series => series.Supported != false))
     private RenderFragment Decorations(SeriesState series) => @<text>
         @if (ShowDataLabels && IsDashboardTile)
         {
-            <TrendLastValueLabel Sample="@series.LastVisiblePoint" Color="@series.Color" Unit="@series.Options.Unit" />
+            <TrendLastValueLabel Sample="@series.LastVisiblePoint" Color="@series.Color" Unit="@series.Options.Unit" NumberPattern="@DashboardNumberPattern" />
         }
         else if (ShowDataLabels)
         {

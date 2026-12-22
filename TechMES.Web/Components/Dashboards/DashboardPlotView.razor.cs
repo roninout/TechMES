@@ -132,7 +132,10 @@ public partial class DashboardPlotView : IAsyncDisposable
         if (IsArea)
         {
             foreach (var series in _points.GroupBy(point => point.Row))
-                builder.AddContent(0, DashboardPlotSeries.Render(Kind, series.ToArray(), series.Key.Label));
+            {
+                var title = string.IsNullOrWhiteSpace(series.Key.Label) ? series.Key.Tags[0] : series.Key.Label;
+                builder.AddContent(0, DashboardPlotSeries.Render(Kind, series.ToArray(), title, Settings, ChartOptions.Value));
+            }
 
             return;
         }
@@ -141,7 +144,7 @@ public partial class DashboardPlotView : IAsyncDisposable
         foreach (var group in _points.GroupBy(point => groupBy ? point.Group : "", StringComparer.OrdinalIgnoreCase))
         {
             builder.AddContent(1, DashboardPlotSeries.Render(Kind, group.ToArray(),
-                string.IsNullOrWhiteSpace(group.Key) ? "Values" : group.Key));
+                string.IsNullOrWhiteSpace(group.Key) ? "Values" : group.Key, Settings, ChartOptions.Value));
         }
     };
 

@@ -45,6 +45,8 @@ public enum DashboardChartKind
 
 public enum DashboardAggregation { Last, Minimum, Maximum, Average }
 
+public enum DashboardAreaFill { Gradient, Solid, None }
+
 public sealed record DashboardPlot(
     int PeriodMinutes,
     DashboardAggregation Aggregation,
@@ -55,9 +57,21 @@ public sealed record DashboardPlot(
 {
     public const int MaxRows = 16;
     public const int MaxTags = 40;
+
+    public DashboardAreaFill? AreaFill { get; init; }
+    public bool ShowDataLabels { get; init; }
+
+    /// <summary>Сохраняет прежний вид областей, пока тип заливки явно не выбран.</summary>
+    public static DashboardAreaFill DefaultAreaFill(DashboardChartKind kind) =>
+        kind == DashboardChartKind.Area ? DashboardAreaFill.Gradient : DashboardAreaFill.Solid;
 }
 
-public sealed record DashboardPlotRow(string Label, string Group, string Color, string[] Tags, bool Summary);
+public sealed record DashboardPlotRow(string Label, string Group, string Color, string[] Tags, bool Summary)
+{
+    public string Unit { get; init; } = "";
+    public DashboardPenLineStyle LineStyle { get; init; } = DashboardPenLineStyle.Solid;
+    public bool Smooth { get; init; }
+}
 
 /// <summary>Описывает форму данных для настройки и проверки типов Radzen Charts.</summary>
 public sealed record DashboardPlotType(

@@ -1,7 +1,10 @@
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Rendering;
 using Radzen.Blazor;
+using Radzen.Blazor.Rendering;
 using TechMES.Contracts.Dashboards;
+using TechMES.Web.Components.Trend;
+using TechMES.Web.Settings;
 
 namespace TechMES.Web.Components.Dashboards;
 
@@ -9,7 +12,8 @@ namespace TechMES.Web.Components.Dashboards;
 internal static class DashboardPlotSeries
 {
     /// <summary>Создаёт серию Radzen и передаёт ей данные и общие поля.</summary>
-    public static RenderFragment Render(DashboardChartKind kind, DashboardPlotPoint[] points, string group) => builder =>
+    public static RenderFragment Render(DashboardChartKind kind, DashboardPlotPoint[] points, string group,
+        DashboardPlot plot, DashboardChartOptions options) => builder =>
     {
         var component = Component(kind);
         var category = DashboardPlotTypes.IsArea(kind)
@@ -23,18 +27,114 @@ internal static class DashboardPlotSeries
         builder.AddComponentParameter(3, "CategoryProperty", category);
         builder.AddComponentParameter(4, "ValueProperty", nameof(DashboardPlotPoint.Value));
         AddSpecificParameters(builder, kind, color, points);
-        if (kind == DashboardChartKind.Area && points.Length == 1)
-            builder.AddComponentParameter(37, "ChildContent", SinglePointMarker);
+        if (DashboardPlotTypes.IsArea(kind))
+            AddAreaParameters(builder, kind, points, group, plot, options);
+        else if (kind is DashboardChartKind.Radar or DashboardChartKind.RadarColumn)
+            builder.AddComponentParameter(48, "ValueFormatter", (Func<double, string>)options.FormatValue);
+        else if (kind is DashboardChartKind.Heatmap or DashboardChartKind.Contour or DashboardChartKind.Bubble)
+            builder.AddComponentParameter(49, "TooltipTemplate", NumericTooltip(kind, group, options));
 
         builder.CloseComponent();
     };
 
-    /// <summary>Отмечает одиночную точку, когда архив пока не даёт построить область.</summary>
-    private static RenderFragment SinglePointMarker => builder =>
+    /// <summary>Применяет контур, заливку, подписи и единицы выбранного пера Area.</summary>
+    private static void AddAreaParameters(RenderTreeBuilder builder, DashboardChartKind kind, DashboardPlotPoint[] points,
+        string title, DashboardPlot plot, DashboardChartOptions options)
     {
-        builder.OpenComponent<RadzenMarkers>(0);
-        builder.AddComponentParameter(1, nameof(RadzenMarkers.MarkerType), MarkerType.Circle);
+        var row = points[0].Row;
+        var fill = (plot.AreaFill ?? DashboardPlot.DefaultAreaFill(kind)) switch
+        {
+            DashboardAreaFill.Gradient => FillMode.Gradient,
+            DashboardAreaFill.None => FillMode.None,
+            _ => FillMode.Solid
+        };
+        var lineType = row.LineStyle switch
+        {
+            DashboardPenLineStyle.Dashed => LineType.Dashed,
+            DashboardPenLineStyle.Dotted => LineType.Dotted,
+            _ => LineType.Solid
+        };
+
+        builder.AddComponentParameter(37, "Fill", row.Color);
+        builder.AddComponentParameter(38, "Stroke", row.Color);
+        builder.AddComponentParameter(39, "FillMode", fill);
+        builder.AddComponentParameter(40, "GradientStartOpacity", .35);
+        builder.AddComponentParameter(41, "GradientEndOpacity", .03);
+        builder.AddComponentParameter(42, "LineType", lineType);
+        builder.AddComponentParameter(43, "Smooth", row.Smooth);
+        if (!string.IsNullOrWhiteSpace(row.Unit))
+            builder.AddComponentParameter(44, "TooltipTemplate", AreaTooltip(kind, row, title, options));
+
+        var markSinglePoint = kind == DashboardChartKind.Area && points.Length == 1;
+        if (markSinglePoint || plot.ShowDataLabels)
+            builder.AddComponentParameter(45, "ChildContent", AreaDecorations(row, markSinglePoint, plot.ShowDataLabels, options));
+    }
+
+    /// <summary>Оставляет заголовок времени в общей подсказке Radzen и подписывает значение пера.</summary>
+    private static RenderFragment<DashboardPlotPoint> AreaTooltip(DashboardChartKind kind, DashboardPlotRow row,
+        string title, DashboardChartOptions options) => point => builder =>
+    {
+        var value = ScadaTrendChart.FormatPenValue(point.Value, row.Unit, options.NumberPattern);
+        if (kind == DashboardChartKind.RangeArea)
+            value += " – " + ScadaTrendChart.FormatPenValue(point.Second, row.Unit, options.NumberPattern);
+
+        builder.OpenElement(0, "div");
+        builder.AddAttribute(1, "class", "rz-chart-tooltip-item-content");
+        builder.OpenComponent<LegendItem>(2);
+        builder.AddComponentParameter(3, nameof(LegendItem.Text), title);
+        builder.AddComponentParameter(4, nameof(LegendItem.Color), row.Color);
+        builder.AddComponentParameter(5, nameof(LegendItem.MarkerSize), 4d);
+        builder.AddComponentParameter(6, nameof(LegendItem.Clickable), false);
         builder.CloseComponent();
+        builder.OpenElement(7, "span");
+        builder.AddAttribute(8, "class", "rz-chart-tooltip-item-value");
+        builder.AddContent(9, value);
+        builder.CloseElement();
+        builder.CloseElement();
+    };
+
+    /// <summary>Подписывает маркеры архива и сохраняет видимость одиночного отсчёта.</summary>
+    private static RenderFragment AreaDecorations(DashboardPlotRow row, bool markSinglePoint, bool showDataLabels,
+        DashboardChartOptions options) => builder =>
+    {
+        if (markSinglePoint)
+        {
+            builder.OpenComponent<RadzenMarkers>(0);
+            builder.AddComponentParameter(1, nameof(RadzenMarkers.MarkerType), MarkerType.Circle);
+            builder.CloseComponent();
+        }
+
+        if (showDataLabels)
+        {
+            builder.OpenComponent<RadzenSeriesDataLabels>(2);
+            builder.AddComponentParameter(3, nameof(RadzenSeriesDataLabels.Formatter),
+                (Func<object, string>)(value => value is double number
+                    ? ScadaTrendChart.FormatPenValue(number, row.Unit, options.NumberPattern)
+                    : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? ""));
+            builder.CloseComponent();
+        }
+    };
+
+    /// <summary>Форматирует дополнительные числовые поля, которые Radzen не берёт из шкалы.</summary>
+    private static RenderFragment<DashboardPlotPoint> NumericTooltip(DashboardChartKind kind, string group,
+        DashboardChartOptions options) => point => builder =>
+    {
+        var x = options.FormatValue(point.Second);
+        var y = options.FormatValue(point.Value);
+        var extra = options.FormatValue(point.Third);
+        var isBubble = kind == DashboardChartKind.Bubble;
+
+        builder.OpenElement(0, "div");
+        builder.AddAttribute(1, "class", "rz-chart-tooltip-title");
+        builder.AddContent(2, isBubble ? x : $"{x}, {y}");
+        builder.CloseElement();
+        builder.OpenElement(3, "label");
+        builder.AddContent(4, isBubble ? $"{group}:" : "Intensity:");
+        builder.OpenElement(5, "span");
+        builder.AddAttribute(6, "class", "rz-chart-tooltip-item-value");
+        builder.AddContent(7, isBubble ? $"{y} | Size: {extra}" : extra);
+        builder.CloseElement();
+        builder.CloseElement();
     };
 
     /// <summary>Сопоставляет тип графика с компонентом серии Radzen.</summary>
@@ -88,19 +188,6 @@ internal static class DashboardPlotSeries
                 builder.AddComponentParameter(5, "Stroke", color);
                 break;
 
-            case DashboardChartKind.Area:
-                builder.AddComponentParameter(38, "Fill", color);
-                builder.AddComponentParameter(39, "Stroke", color);
-                builder.AddComponentParameter(40, "FillMode", FillMode.Gradient);
-                builder.AddComponentParameter(41, "GradientStartOpacity", .35);
-                builder.AddComponentParameter(42, "GradientEndOpacity", .03);
-                break;
-
-            case DashboardChartKind.StackedArea or DashboardChartKind.FullStackedArea:
-                builder.AddComponentParameter(6, "Fill", color);
-                builder.AddComponentParameter(7, "Stroke", color);
-                break;
-
             case DashboardChartKind.Column or DashboardChartKind.Bar or DashboardChartKind.StackedBar or
                  DashboardChartKind.StackedColumn or DashboardChartKind.FullStackedBar or DashboardChartKind.FullStackedColumn:
                 builder.AddComponentParameter(8, "Fill", color);
@@ -110,7 +197,12 @@ internal static class DashboardPlotSeries
                 builder.AddComponentParameter(9, "Fills", points.Select(point => point.Row.Color).ToArray());
                 break;
 
-            case DashboardChartKind.RangeArea or DashboardChartKind.RangeBar or DashboardChartKind.RangeColumn:
+            case DashboardChartKind.RangeArea:
+                builder.AddComponentParameter(10, "MinProperty", first);
+                builder.AddComponentParameter(11, "MaxProperty", second);
+                break;
+
+            case DashboardChartKind.RangeBar or DashboardChartKind.RangeColumn:
                 builder.AddComponentParameter(10, "MinProperty", first);
                 builder.AddComponentParameter(11, "MaxProperty", second);
                 builder.AddComponentParameter(12, "Fill", color);
