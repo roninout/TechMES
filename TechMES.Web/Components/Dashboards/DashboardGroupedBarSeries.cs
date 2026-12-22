@@ -6,39 +6,48 @@ using TechMES.Contracts.Dashboards;
 
 namespace TechMES.Web.Components.Dashboards;
 
+/// <summary>Предоставляет исходные строки видимых серий для центрирования сгруппированных баров.</summary>
 internal interface IDashboardGroupedBarSeries
 {
     IEnumerable<DashboardPlotPoint>? Data { get; }
 }
 
+/// <summary>Расширяет обычные бары центрированием категорий и индивидуальными единицами подписей.</summary>
 internal sealed class DashboardBarSeries : RadzenBarSeries<DashboardPlotPoint>, IDashboardGroupedBarSeries
 {
     [Parameter, EditorRequired] public DashboardPlot Plot { get; set; } = default!;
 
+    /// <summary>Применяет коррекцию позиций только при разном числе видимых серий в категориях.</summary>
     public override ScaleBase TransformValueScale(ScaleBase scale) =>
         DashboardBarCategoryScale.Center(Chart, scale, Plot) ?? base.TransformValueScale(scale);
 
     [Parameter] public string NumberPattern { get; set; } = "0.##";
 
+    /// <summary>Дополняет подписи Radzen единицами соответствующих строк, не изменяя координаты.</summary>
     public override IEnumerable<ChartDataLabel> GetDataLabels(double offsetX, double offsetY, DataLabelPosition position) =>
         DashboardBarLabelText.Apply(base.GetDataLabels(offsetX, offsetY, position), Data ?? [], NumberPattern);
 
+    /// <summary>Использует название категории в заголовке подсказки.</summary>
     protected override string TooltipTitle(DashboardPlotPoint item) => item.Label;
 }
 
+/// <summary>Центрирует интервальные бары в неполностью заполненных категориях.</summary>
 internal sealed class DashboardRangeBarSeries : RadzenRangeBarSeries<DashboardPlotPoint>, IDashboardGroupedBarSeries
 {
     [Parameter, EditorRequired] public DashboardPlot Plot { get; set; } = default!;
 
+    /// <summary>Применяет коррекцию позиций только при разном числе видимых серий в категориях.</summary>
     public override ScaleBase TransformValueScale(ScaleBase scale) =>
         DashboardBarCategoryScale.Center(Chart, scale, Plot) ?? base.TransformValueScale(scale);
 
+    /// <summary>Использует название категории в заголовке подсказки.</summary>
     protected override string TooltipTitle(DashboardPlotPoint item) => item.Label;
 }
 
 /// <summary>Сохраняет штатную геометрию подписей Radzen, добавляя единицу конкретной строки.</summary>
 internal static class DashboardBarLabelText
 {
+    /// <summary>Форматирует числовые подписи с точностью из настроек Pages и Unit конкретной точки.</summary>
     public static IEnumerable<ChartDataLabel> Apply(IEnumerable<ChartDataLabel> labels, IEnumerable<DashboardPlotPoint> points,
         string numberPattern)
     {
@@ -51,20 +60,48 @@ internal static class DashboardBarLabelText
     }
 }
 
+/// <summary>Дополняет подписи накопительных баров, сохраняя стандартный расчёт суммы Radzen.</summary>
 internal sealed class DashboardStackedBarSeries : RadzenStackedBarSeries<DashboardPlotPoint>
 {
     [Parameter] public string NumberPattern { get; set; } = "0.##";
 
+    /// <summary>Согласует границы порядковой шкалы с реальными категориями накопительного бара.</summary>
+    public override ScaleBase TransformValueScale(ScaleBase scale) =>
+        DashboardStackedBarCategoryScale.FitBandDomain(base.TransformValueScale(scale));
+
+    /// <summary>Дополняет подписи Radzen единицами соответствующих строк, не изменяя координаты.</summary>
     public override IEnumerable<ChartDataLabel> GetDataLabels(double offsetX, double offsetY, DataLabelPosition position) =>
         DashboardBarLabelText.Apply(base.GetDataLabels(offsetX, offsetY, position), Items, NumberPattern);
 }
 
+/// <summary>Подписывает исходные значения сегментов при сохранении нормализации геометрии до 100%.</summary>
 internal sealed class DashboardFullStackedBarSeries : RadzenFullStackedBarSeries<DashboardPlotPoint>
 {
     [Parameter] public string NumberPattern { get; set; } = "0.##";
 
+    /// <summary>Согласует границы порядковой шкалы с реальными категориями накопительного бара.</summary>
+    public override ScaleBase TransformValueScale(ScaleBase scale) =>
+        DashboardStackedBarCategoryScale.FitBandDomain(base.TransformValueScale(scale));
+
+    /// <summary>Дополняет подписи Radzen единицами соответствующих строк, не изменяя координаты.</summary>
     public override IEnumerable<ChartDataLabel> GetDataLabels(double offsetX, double offsetY, DataLabelPosition position) =>
         DashboardBarLabelText.Apply(base.GetDataLabels(offsetX, offsetY, position), Items, NumberPattern);
+}
+
+/// <summary>Исправляет границы категорий Radzen для накопительных горизонтальных баров.</summary>
+internal static class DashboardStackedBarCategoryScale
+{
+    /// <summary>Восстанавливает диапазон от начала первой полосы до конца последней полосы категорий.</summary>
+    public static ScaleBase FitBandDomain(ScaleBase scale)
+    {
+        // При объединении разреженных серий новая категория временно имеет индекс -1.
+        // Radzen включает его во входной диапазон, хотя штатные Ticks начинаются с -0.5.
+        // Из-за этого ось X появляется выше нижней границы области построения.
+        // Сохраняем исходную порядковую шкалу, исправляя только границы её диапазона.
+        var (start, end, _) = scale.Ticks(100);
+        scale.Input = new ScaleRange { Start = start, End = end };
+        return scale;
+    }
 }
 
 /// <summary>
@@ -82,6 +119,7 @@ internal sealed class DashboardBarCategoryScale : ScaleBase
     private readonly int _seriesCount;
     private readonly int _maxSeriesItems;
 
+    /// <summary>Сохраняет исходную область вывода и формирует индексы и смещения категорий.</summary>
     private DashboardBarCategoryScale(ScaleBase scale, string[] categories, Dictionary<DashboardPlotPoint, double> offsets,
         DashboardBarSettings? settings, int seriesCount, int maxSeriesItems)
     {
@@ -95,6 +133,7 @@ internal sealed class DashboardBarCategoryScale : ScaleBase
         Output = scale.Output;
     }
 
+    /// <summary>Рассчитывает смещения только для категорий с отсутствующими видимыми сериями.</summary>
     public static ScaleBase? Center(RadzenChart? chart, ScaleBase scale, DashboardPlot plot)
     {
         if (scale is DashboardBarCategoryScale)
@@ -133,25 +172,31 @@ internal sealed class DashboardBarCategoryScale : ScaleBase
         return new DashboardBarCategoryScale(scale, categories, offsets, plot.Bar, series.Length, series.Max(item => item.Data?.Count() ?? 0));
     }
 
+    /// <summary>Задаёт границы порядковой шкалы с шагом в одну категорию.</summary>
     public override (double Start, double End, double Step) Ticks(int distance) => (Input.Start, Input.End, 1);
 
+    /// <summary>Возвращает индексы центров категорий для подписей оси.</summary>
     public override IEnumerable<double> TickValues(int distance) =>
         Enumerable.Range(0, _categories.Length).Select(index => (double)index);
 
+    /// <summary>Возвращает название категории по её индексу.</summary>
     public override object Value(double value)
     {
         var index = Math.Round(value);
         return index >= 0 && index < _categories.Length ? _categories[(int)index] : "";
     }
 
+    /// <summary>Отображает строковое название категории без числового форматирования.</summary>
     public override string FormatTick(string format, object value) => value as string ?? "";
 
+    /// <summary>Преобразует индекс категории в координату внутри области построения.</summary>
     public override double Scale(double value, bool padding = false)
     {
         var ratio = (value - Input.Start) / (Input.End - Input.Start);
         return (Output.End < Output.Start ? 1 - ratio : ratio) * OutputSize;
     }
 
+    /// <summary>Учитывает индивидуальное смещение бара, оставляя общий центр категории неизменным.</summary>
     public override Func<TItem, double> Compose<TItem>(Func<TItem, double> selector)
     {
         // Шаг слотов Radzen равен высоте бара плюс отступ между барами.
