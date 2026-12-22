@@ -11,6 +11,11 @@ else
         {
             <div class="dashboard-plot-status" role="status">@_status</div>
         }
+        @if (_areaZoomed)
+        {
+            <RadzenButton Text="Live" Icon="update" Size="ButtonSize.Small" ButtonStyle="ButtonStyle.Light"
+                          class="dashboard-plot-live" Click="@ResumeAreaAsync" />
+        }
         @switch (Kind)
         {
             case DashboardChartKind.Treemap:
@@ -55,9 +60,17 @@ else
                 </RadzenLinearGauge>
                 break;
             default:
-                <RadzenChart Style="@ChartStyle">
+                <RadzenChart Style="@ChartStyle" AllowZoom="@IsArea" AllowPan="@IsArea"
+                             ViewStart="@_areaViewStart" ViewEnd="@_areaViewEnd" ViewChange="@OnAreaViewChanged">
                     <RadzenLegend Visible="@Settings.ShowLegend" />
                     <RadzenValueAxis Min="@Settings.Minimum" Max="@Settings.Maximum" />
+                    @if (IsArea)
+                    {
+                        <RadzenCategoryAxis Min="@AreaStartUtc" Max="@_areaEndUtc" Formatter="@FormatAreaTime" Padding="0">
+                            <RadzenGridLines Visible="true" />
+                        </RadzenCategoryAxis>
+                        <RadzenChartTooltipOptions Shared="true" />
+                    }
                     @RenderGroups()
                 </RadzenChart>
                 break;

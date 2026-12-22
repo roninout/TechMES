@@ -27,6 +27,9 @@
 
 .dashboard-page-header ::deep .dashboard-sidebar-toggle {
     justify-self: start;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
     color: var(--rz-text-color);
 }
 

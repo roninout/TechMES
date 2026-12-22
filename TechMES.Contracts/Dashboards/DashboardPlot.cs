@@ -72,6 +72,11 @@ public sealed record DashboardPlotType(
 
 public static class DashboardPlotTypes
 {
+    /// <summary>Определяет стили Area, где каждая строка задаёт отдельную временную серию.</summary>
+    public static bool IsArea(DashboardChartKind kind) =>
+        kind is DashboardChartKind.Area or DashboardChartKind.RangeArea or
+            DashboardChartKind.StackedArea or DashboardChartKind.FullStackedArea;
+
     /// <summary>Возвращает поля и возможности графика для редактора и серверной проверки.</summary>
     public static DashboardPlotType Get(DashboardChartKind kind) => kind switch
     {

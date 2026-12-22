@@ -12,7 +12,9 @@ internal static class DashboardPlotSeries
     public static RenderFragment Render(DashboardChartKind kind, DashboardPlotPoint[] points, string group) => builder =>
     {
         var component = Component(kind);
-        var category = DashboardPlotTypes.Get(kind).NumericX ? nameof(DashboardPlotPoint.Second) : nameof(DashboardPlotPoint.Label);
+        var category = DashboardPlotTypes.IsArea(kind)
+            ? nameof(DashboardPlotPoint.Time)
+            : DashboardPlotTypes.Get(kind).NumericX ? nameof(DashboardPlotPoint.Second) : nameof(DashboardPlotPoint.Label);
         var color = points[0].Row.Color;
 
         builder.OpenComponent(0, component);
@@ -21,6 +23,17 @@ internal static class DashboardPlotSeries
         builder.AddComponentParameter(3, "CategoryProperty", category);
         builder.AddComponentParameter(4, "ValueProperty", nameof(DashboardPlotPoint.Value));
         AddSpecificParameters(builder, kind, color, points);
+        if (kind == DashboardChartKind.Area && points.Length == 1)
+            builder.AddComponentParameter(37, "ChildContent", SinglePointMarker);
+
+        builder.CloseComponent();
+    };
+
+    /// <summary>Отмечает одиночную точку, когда архив пока не даёт построить область.</summary>
+    private static RenderFragment SinglePointMarker => builder =>
+    {
+        builder.OpenComponent<RadzenMarkers>(0);
+        builder.AddComponentParameter(1, nameof(RadzenMarkers.MarkerType), MarkerType.Circle);
         builder.CloseComponent();
     };
 
@@ -75,7 +88,15 @@ internal static class DashboardPlotSeries
                 builder.AddComponentParameter(5, "Stroke", color);
                 break;
 
-            case DashboardChartKind.Area or DashboardChartKind.StackedArea or DashboardChartKind.FullStackedArea:
+            case DashboardChartKind.Area:
+                builder.AddComponentParameter(38, "Fill", color);
+                builder.AddComponentParameter(39, "Stroke", color);
+                builder.AddComponentParameter(40, "FillMode", FillMode.Gradient);
+                builder.AddComponentParameter(41, "GradientStartOpacity", .35);
+                builder.AddComponentParameter(42, "GradientEndOpacity", .03);
+                break;
+
+            case DashboardChartKind.StackedArea or DashboardChartKind.FullStackedArea:
                 builder.AddComponentParameter(6, "Fill", color);
                 builder.AddComponentParameter(7, "Stroke", color);
                 break;

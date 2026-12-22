@@ -173,11 +173,20 @@
             </ChildContent>
             <End>min</End>
         </RadzenFormField>
-        <RadzenFormField Text="Value within period" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-aggregation-field">
+        <RadzenFormField Text="@(IsArea ? "Value per interval" : "Value within period")" Variant="Variant.Outlined"
+                         AllowFloatingLabel="false" class="dashboard-aggregation-field">
             <RadzenDropDown TValue="DashboardAggregation" @bind-Value="_aggregation" Data="@Aggregations"
-                            Disabled="@_checking" aria-label="Value within period" />
+                            Disabled="@_checking" aria-label="@(IsArea ? "Value per interval" : "Value within period")" />
         </RadzenFormField>
-        @if (PlotType.HasScale)
+        @if (IsArea)
+        {
+            <div class="dashboard-settings-check">
+                <RadzenCheckBox TValue="bool" @bind-Value="_autoAreaScale" @bind-Value:after="SetAreaScale"
+                                Name="DashboardAutoAreaScale" Disabled="@_checking" />
+                <RadzenLabel Text="Auto Y axis" Component="DashboardAutoAreaScale" />
+            </div>
+        }
+        @if (PlotType.HasScale && (!IsArea || !_autoAreaScale))
         {
             <RadzenFormField Text="Scale min" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-scale-field">
                 <RadzenNumeric TValue="double?" @bind-Value="_plotMinimum" ShowUpDown="false" TextAlign="TextAlign.Right"
@@ -202,14 +211,14 @@
         @for (var index = 0; index < _rows.Count && (!PlotType.IsGauge || index == 0); index++)
         {
             var row = _rows[index];
-            var label = _kind == DashboardChartKind.Sankey ? "Source node" : "Label";
+            var label = IsArea ? "Series" : _kind == DashboardChartKind.Sankey ? "Source node" : "Label";
             var totalName = $"DashboardTotal{index}";
 
             <div class="dashboard-settings-row dashboard-pen" @key="row">
                 <RadzenFormField Text="@label" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-plot-field">
                     <RadzenTextBox @bind-Value="row.Label" MaxLength="120" Disabled="@_checking" aria-label="@label" />
                 </RadzenFormField>
-                @if (PlotType.GroupLabel is { } group)
+                @if (!IsArea && PlotType.GroupLabel is { } group)
                 {
                     <RadzenFormField Text="@group" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-plot-field">
                         <RadzenTextBox @bind-Value="row.Group" MaxLength="120" Disabled="@_checking" aria-label="@group" />

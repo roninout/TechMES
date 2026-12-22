@@ -27,8 +27,10 @@ public partial class DashboardChartDialog : IDisposable
     private int _plotPeriod = 5;
     private double? _plotMinimum, _plotMaximum;
     private bool _showLegend = true;
+    private bool _autoAreaScale = true;
     private DashboardChartFamily SelectedFamily => DashboardChartCatalog.GetFamily(_kind);
     private DashboardPlotType PlotType => DashboardPlotTypes.Get(_kind);
+    private bool IsArea => DashboardPlotTypes.IsArea(_kind);
     private bool ShowPlotLegend => PlotType.HasScale && !PlotType.IsGauge ||
         _kind is DashboardChartKind.Pie or DashboardChartKind.Donut or DashboardChartKind.Funnel or DashboardChartKind.Pyramid or
         DashboardChartKind.Radar or DashboardChartKind.RadarColumn;
@@ -62,6 +64,7 @@ public partial class DashboardChartDialog : IDisposable
             _aggregation = plot.Aggregation;
             _plotMinimum = plot.Minimum;
             _plotMaximum = plot.Maximum;
+            _autoAreaScale = plot.Minimum is null && plot.Maximum is null;
             _showLegend = plot.ShowLegend;
             foreach (var row in plot.Rows)
             {
@@ -74,6 +77,16 @@ public partial class DashboardChartDialog : IDisposable
         }
 
         ChangeKind();
+    }
+
+    /// <summary>Заполняет начальные границы ручного масштаба, если пользователь ещё их не вводил.</summary>
+    private void SetAreaScale()
+    {
+        if (_autoAreaScale)
+            return;
+
+        _plotMinimum ??= 0;
+        _plotMaximum ??= 100;
     }
 
     /// <summary>Добавляет перо тренда со следующим цветом из палитры.</summary>
@@ -142,8 +155,8 @@ public partial class DashboardChartDialog : IDisposable
 
     /// <summary>Сохраняет поля и шкалу, которые поддерживает выбранный тип графика.</summary>
     private DashboardPlot GetPlot() => new(_plotPeriod, _aggregation,
-        PlotType.HasScale ? _plotMinimum : null,
-        PlotType.HasScale ? _plotMaximum : null,
+        PlotType.HasScale && (!IsArea || !_autoAreaScale) ? _plotMinimum : null,
+        PlotType.HasScale && (!IsArea || !_autoAreaScale) ? _plotMaximum : null,
         _showLegend,
         _rows.Take(PlotType.IsGauge ? 1 : _rows.Count).Select(row => new DashboardPlotRow(
             row.Label.Trim(), row.Group.Trim(), row.Color, PlotType.Fields.Select(field => row.Tags[field].Trim()).ToArray(),
@@ -174,8 +187,8 @@ public partial class DashboardChartDialog : IDisposable
         {
             // Используем тот же вызов проверки, что и Calculations, и пробуем реальное чтение архива.
             var now = DateTime.UtcNow;
-            var to = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMinute));
-            var minutes = Math.Min(5, draft.Plot?.PeriodMinutes ?? draft.Trend.PeriodMinutes);
+            var to = DashboardPlotView.RoundTime(now, IsArea ? TimeSpan.TicksPerSecond * 5 : TimeSpan.TicksPerMinute);
+            var minutes = IsArea ? draft.Plot!.PeriodMinutes : Math.Min(5, draft.Plot?.PeriodMinutes ?? draft.Trend.PeriodMinutes);
             var from = to.AddMinutes(-minutes);
             var tags = draft.Plot is { } plot
                 ? plot.Rows.SelectMany(row => row.Tags).Distinct(StringComparer.OrdinalIgnoreCase)
@@ -196,9 +209,12 @@ public partial class DashboardChartDialog : IDisposable
                 }
 
                 var history = await ParamApi.GetTagTrendAsync(tag, from, to, route, ct, shareRead: true);
+                var period = IsArea ? "minutes" : "complete minutes";
                 var message = history.Points.Count > 0
-                    ? $"{history.Points.Count} archive samples in the last {minutes} complete minutes."
+                    ? $"{history.Points.Count} archive samples in the last {minutes} {period}."
                     : history.Message ?? "No archive samples in the check period.";
+                if (IsArea && history.Points.Count == 1)
+                    message += " Extend the archive period to draw an area.";
                 _checkResults.Add($"{tag}: {message}");
             }
         }

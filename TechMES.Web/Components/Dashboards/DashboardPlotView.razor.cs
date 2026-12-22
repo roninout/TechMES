@@ -18,6 +18,7 @@ public partial class DashboardPlotView : IAsyncDisposable
     private DashboardPlotPoint[] _points = [];
     private string? _status;
     private Task? _polling;
+    private bool _loading;
     private double ScaleMinimum => Settings.Minimum ?? 0;
     private double ScaleMaximum => Settings.Maximum ?? 100;
 
@@ -33,7 +34,7 @@ public partial class DashboardPlotView : IAsyncDisposable
     /// <summary>Обновляет архивные значения раз в минуту до закрытия плитки.</summary>
     private async Task PollAsync(CancellationToken ct)
     {
-        using var timer = new PeriodicTimer(TimeSpan.FromMinutes(1));
+        using var timer = new PeriodicTimer(IsArea ? TimeSpan.FromSeconds(AreaRefreshSeconds) : TimeSpan.FromMinutes(1));
 
         try
         {
@@ -41,6 +42,9 @@ public partial class DashboardPlotView : IAsyncDisposable
             {
                 await InvokeAsync(async () =>
                 {
+                    if (_areaZoomed)
+                        return;
+
                     await LoadAsync(ct);
                     if (!ct.IsCancellationRequested)
                         StateHasChanged();
@@ -53,8 +57,38 @@ public partial class DashboardPlotView : IAsyncDisposable
         }
     }
 
-    /// <summary>Читает уникальные теги за выбранный период и собирает точки из доступных полей.</summary>
+    /// <summary>Обновляет снимок категорий или скользящее окно Area и обрабатывает сбои чтения.</summary>
     private async Task LoadAsync(CancellationToken ct)
+    {
+        if (_loading)
+            return;
+
+        _loading = true;
+        try
+        {
+            if (IsArea)
+                await LoadAreaAsync(ct);
+            else
+                await LoadSnapshotAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            // Результат после удаления плитки не публикуется.
+        }
+        catch (Exception error) when (error is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException)
+        {
+            _status = _points.Length > 0 ? "Archive update failed. Displaying the last successful result."
+                : IsArea ? "The archive is busy or unavailable. Retrying shortly."
+                : "The archive is busy or unavailable. Retrying in one minute.";
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    /// <summary>Читает уникальные теги и сворачивает историю в одно значение для каждой категории.</summary>
+    private async Task LoadSnapshotAsync(CancellationToken ct)
     {
         var end = DateTime.UtcNow;
         // Соседние плитки и браузеры используют общие законченные минуты архива.
@@ -64,39 +98,27 @@ public partial class DashboardPlotView : IAsyncDisposable
         var tags = Settings.Rows.SelectMany(row => row.Tags).Distinct(StringComparer.OrdinalIgnoreCase);
         var route = new TagTrendRoute();
 
-        try
+        foreach (var tag in tags)
         {
-            foreach (var tag in tags)
-            {
-                var response = await ParamApi.GetTagTrendAsync(tag, start, end, route, ct, shareRead: true);
-                var samples = response.Points.Where(point => double.IsFinite(point.Value)).ToArray();
-                if (samples.Length > 0)
-                    values.Add(tag, Aggregate(samples));
-            }
+            var response = await ParamApi.GetTagTrendAsync(tag, start, end, route, ct, shareRead: true);
+            var samples = response.Points.Where(point => double.IsFinite(point.Value)).ToArray();
+            if (samples.Length > 0)
+                values.Add(tag, Aggregate(samples));
+        }
 
-            ct.ThrowIfCancellationRequested();
-            var points = Settings.Rows.Where(row => row.Tags.All(values.ContainsKey))
-                .Select(row => new DashboardPlotPoint(row, row.Tags.Select(tag => values[tag]).ToArray()))
-                .Where(point => point.Values.All(double.IsFinite) && point.Fits(Kind)).ToArray();
+        ct.ThrowIfCancellationRequested();
+        var points = Settings.Rows.Where(row => row.Tags.All(values.ContainsKey))
+            .Select(row => new DashboardPlotPoint(row, row.Tags.Select(tag => values[tag]).ToArray()))
+            .Where(point => point.Values.All(double.IsFinite) && point.Fits(Kind)).ToArray();
 
-            _points = points;
-            _status = points.Length == Settings.Rows.Length ? null
-                : points.Length == 0 ? "No complete data in the selected archive period."
-                : $"Displayed {points.Length} of {Settings.Rows.Length} rows. Some rows have missing or invalid values.";
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            // Результат после удаления плитки не публикуется.
-        }
-        catch (Exception error) when (error is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException)
-        {
-            _status = _points.Length > 0 ? "Archive update failed. Displaying the last successful result."
-                : "The archive is busy or unavailable. Retrying in one minute.";
-        }
+        _points = points;
+        _status = points.Length == Settings.Rows.Length ? null
+            : points.Length == 0 ? "No complete data in the selected archive period."
+            : $"Displayed {points.Length} of {Settings.Rows.Length} rows. Some rows have missing or invalid values.";
     }
 
     /// <summary>Сворачивает выборку одного тега по режиму агрегации из настроек.</summary>
-    private double Aggregate(ParamTrendPointDto[] samples) => Settings.Aggregation switch
+    private double Aggregate(IEnumerable<ParamTrendPointDto> samples) => Settings.Aggregation switch
     {
         DashboardAggregation.Minimum => samples.Min(sample => sample.Value),
         DashboardAggregation.Maximum => samples.Max(sample => sample.Value),
@@ -107,10 +129,18 @@ public partial class DashboardPlotView : IAsyncDisposable
     /// <summary>Рисует отдельную серию для каждой группы строк, если график поддерживает группировку.</summary>
     private RenderFragment RenderGroups() => builder =>
     {
+        if (IsArea)
+        {
+            foreach (var series in _points.GroupBy(point => point.Row))
+                builder.AddContent(0, DashboardPlotSeries.Render(Kind, series.ToArray(), series.Key.Label));
+
+            return;
+        }
+
         var groupBy = DashboardPlotTypes.Get(Kind).GroupLabel is not null;
         foreach (var group in _points.GroupBy(point => groupBy ? point.Group : "", StringComparer.OrdinalIgnoreCase))
         {
-            builder.AddContent(0, DashboardPlotSeries.Render(Kind, group.ToArray(),
+            builder.AddContent(1, DashboardPlotSeries.Render(Kind, group.ToArray(),
                 string.IsNullOrWhiteSpace(group.Key) ? "Values" : group.Key));
         }
     };

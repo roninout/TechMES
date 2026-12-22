@@ -7,3 +7,7 @@
 .dashboard-plot-status {
     padding: .2rem .45rem;
 }
+
+.dashboard-plot-view ::deep .dashboard-plot-live {
+    align-self: flex-end;
+}
