@@ -153,6 +153,9 @@ internal static class DashboardPlotSeries
             };
             builder.AddComponentParameter(57, "ChildContent", BarLabels(position, options));
         }
+
+        if (kind is DashboardChartKind.Bar or DashboardChartKind.RangeBar)
+            builder.AddComponentParameter(58, nameof(DashboardBarSeries.Plot), plot);
     }
 
     /// <summary>Показывает категорию и единицу конкретного бара, в том числе обе границы Range Bar.</summary>
@@ -212,7 +215,7 @@ internal static class DashboardPlotSeries
     {
         DashboardChartKind.Line or DashboardChartKind.Sparkline => typeof(RadzenLineSeries<DashboardPlotPoint>),
         DashboardChartKind.Area => typeof(RadzenAreaSeries<DashboardPlotPoint>),
-        DashboardChartKind.Bar => typeof(RadzenBarSeries<DashboardPlotPoint>),
+        DashboardChartKind.Bar => typeof(DashboardBarSeries),
         DashboardChartKind.Column => typeof(RadzenColumnSeries<DashboardPlotPoint>),
         DashboardChartKind.StackedArea => typeof(RadzenStackedAreaSeries<DashboardPlotPoint>),
         DashboardChartKind.StackedLine => typeof(RadzenStackedLineSeries<DashboardPlotPoint>),
@@ -230,7 +233,7 @@ internal static class DashboardPlotSeries
         DashboardChartKind.Bubble => typeof(RadzenBubbleSeries<DashboardPlotPoint>),
         DashboardChartKind.RangeArea => typeof(RadzenRangeAreaSeries<DashboardPlotPoint>),
         DashboardChartKind.RangeColumn => typeof(RadzenRangeColumnSeries<DashboardPlotPoint>),
-        DashboardChartKind.RangeBar => typeof(RadzenRangeBarSeries<DashboardPlotPoint>),
+        DashboardChartKind.RangeBar => typeof(DashboardRangeBarSeries),
         DashboardChartKind.HighLow => typeof(RadzenHighLowSeries<DashboardPlotPoint>),
         DashboardChartKind.Candlestick => typeof(RadzenCandlestickSeries<DashboardPlotPoint>),
         DashboardChartKind.Ohlc => typeof(RadzenOhlcSeries<DashboardPlotPoint>),
