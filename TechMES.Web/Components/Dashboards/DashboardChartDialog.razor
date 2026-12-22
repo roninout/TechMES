@@ -41,9 +41,9 @@
                 else
                 {
                     @PlotOptions
-                    @if (IsArea)
+                    @if (IsTimeSeries)
                     {
-                        @AreaOptions
+                        @TimeSeriesOptions
                     }
                 }
             </div>
@@ -65,7 +65,7 @@
         }
         else
         {
-            @if (IsArea || IsBand)
+            @if (IsTimeSeries || IsBand)
             {
                 @PlotPens
             }
@@ -183,7 +183,7 @@
 
     /// <summary>Настройки архивной выборки, масштаба и легенды графика.</summary>
     private RenderFragment PlotOptions => @<div class="dashboard-settings-row">
-        @{ var sourceLabel = IsBand ? "Value source" : IsArea ? "Value per interval" : "Value within period"; }
+        @{ var sourceLabel = IsBand ? "Value source" : IsTimeSeries ? "Value per interval" : "Value within period"; }
         @if (!IsRuntime)
         {
             <RadzenFormField Text="Archive period" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-period-field">
@@ -202,15 +202,15 @@
                 <ValueTemplate Context="item">@AggregationLabel((DashboardAggregation)item)</ValueTemplate>
             </RadzenDropDown>
         </RadzenFormField>
-        @if (IsArea)
+        @if (IsTimeSeries)
         {
             <div class="dashboard-settings-check">
-                <RadzenCheckBox TValue="bool" @bind-Value="_autoAreaScale" @bind-Value:after="SetAreaScale"
-                                Name="DashboardAutoAreaScale" Disabled="@_checking" />
-                <RadzenLabel Text="Auto Y axis" Component="DashboardAutoAreaScale" />
+                <RadzenCheckBox TValue="bool" @bind-Value="_autoTimeScale" @bind-Value:after="SetTimeScale"
+                                Name="DashboardAutoTimeScale" Disabled="@_checking" />
+                <RadzenLabel Text="Auto Y axis" Component="DashboardAutoTimeScale" />
             </div>
         }
-        @if (PlotType.HasScale && (!IsArea || !_autoAreaScale))
+        @if (PlotType.HasScale && (!IsTimeSeries || !_autoTimeScale))
         {
             <RadzenFormField Text="Scale min" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-scale-field">
                 <RadzenNumeric TValue="double?" @bind-Value="_plotMinimum" ShowUpDown="false" TextAlign="TextAlign.Right"
@@ -230,18 +230,21 @@
         }
     </div>;
 
-    /// <summary>Управляет подписями и заливкой временной области.</summary>
-    private RenderFragment AreaOptions => @<div class="dashboard-settings-row dashboard-area-options">
+    /// <summary>Управляет подписями временного ряда и заливкой только для Area.</summary>
+    private RenderFragment TimeSeriesOptions => @<div class="dashboard-settings-row dashboard-area-options">
         <div class="dashboard-settings-check">
-            <RadzenCheckBox TValue="bool" @bind-Value="_showDataLabels" Name="DashboardAreaLabels" Disabled="@_checking" />
-            <RadzenLabel Text="Show Data Labels" Component="DashboardAreaLabels" />
+            <RadzenCheckBox TValue="bool" @bind-Value="_showDataLabels" Name="DashboardTimeSeriesLabels" Disabled="@_checking" />
+            <RadzenLabel Text="Show Data Labels" Component="DashboardTimeSeriesLabels" />
         </div>
-        <div class="dashboard-settings-check">
-            <RadzenLabel Text="Fill" />
-            <RadzenSelectBar TValue="DashboardAreaFill" Data="@AreaFills" Value="@SelectedAreaFill"
-                             ValueChanged="@(fill => _areaFill = fill)" Size="ButtonSize.Small"
-                             Disabled="@_checking" aria-label="Area fill" />
-        </div>
+        @if (IsArea)
+        {
+            <div class="dashboard-settings-check">
+                <RadzenLabel Text="Fill" />
+                <RadzenSelectBar TValue="DashboardAreaFill" Data="@AreaFills" Value="@SelectedAreaFill"
+                                 ValueChanged="@(fill => _areaFill = fill)" Size="ButtonSize.Small"
+                                 Disabled="@_checking" aria-label="Area fill" />
+            </div>
+        }
     </div>;
 
     private static string AggregationLabel(DashboardAggregation aggregation) =>
@@ -289,13 +292,13 @@
         </RadzenFormField>
     </div>;
 
-    /// <summary>Использует общую разметку для перьев Area, Bar и Column.</summary>
+    /// <summary>Использует общую разметку для перьев Area, Line, Bar и Column.</summary>
     private RenderFragment PlotPens => @<div class="dashboard-settings-fragment">
         @for (var index = 0; index < _rows.Count; index++)
         {
             var row = _rows[index];
             var number = index + 1;
-            var smoothName = $"DashboardAreaSmooth{number}";
+            var smoothName = $"DashboardTimeSeriesSmooth{number}";
 
             <div class="dashboard-settings-row dashboard-pen dashboard-trend-pen" @key="row">
                 <span class="dashboard-pen-number">@number</span>
@@ -331,7 +334,7 @@
                                    Disabled="@_checking" aria-label="Unit" />
                 </RadzenFormField>
                 <DashboardColorPicker @bind-Value="row.Color" Label="Pen color" Disabled="@_checking" />
-                @if (IsArea)
+                @if (IsTimeSeries)
                 {
                     <RadzenFormField Text="Style" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-pen-choice">
                         <RadzenDropDown TValue="DashboardPenLineStyle" @bind-Value="row.LineStyle" Data="@PenLineStyles"

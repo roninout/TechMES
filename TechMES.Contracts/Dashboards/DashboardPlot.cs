@@ -121,6 +121,13 @@ public static class DashboardPlotTypes
         kind is DashboardChartKind.Area or DashboardChartKind.RangeArea or
             DashboardChartKind.StackedArea or DashboardChartKind.FullStackedArea;
 
+    /// <summary>Определяет стили Line Chart, где каждое перо отображает архивный ряд.</summary>
+    public static bool IsLine(DashboardChartKind kind) =>
+        kind is DashboardChartKind.Line or DashboardChartKind.StackedLine or DashboardChartKind.FullStackedLine;
+
+    /// <summary>Определяет графики с общей временной шкалой, архивными перьями и масштабированием.</summary>
+    public static bool IsTimeSeries(DashboardChartKind kind) => IsArea(kind) || IsLine(kind);
+
     /// <summary>Определяет варианты горизонтальных баров с общими настройками.</summary>
     public static bool IsBar(DashboardChartKind kind) =>
         kind is DashboardChartKind.Bar or DashboardChartKind.RangeBar or

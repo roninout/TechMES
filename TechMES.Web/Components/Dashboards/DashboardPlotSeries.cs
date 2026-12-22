@@ -16,7 +16,7 @@ internal static class DashboardPlotSeries
         DashboardPlot plot, DashboardChartOptions options, DashboardPlotPoint? lastVisible = null) => builder =>
     {
         var component = Component(kind);
-        var category = DashboardPlotTypes.IsArea(kind)
+        var category = DashboardPlotTypes.IsTimeSeries(kind)
             ? nameof(DashboardPlotPoint.Time)
             : DashboardPlotTypes.Get(kind).NumericX ? nameof(DashboardPlotPoint.Second) : nameof(DashboardPlotPoint.Label);
         var color = points[0].Row.Color;
@@ -27,8 +27,8 @@ internal static class DashboardPlotSeries
         builder.AddComponentParameter(3, "CategoryProperty", category);
         builder.AddComponentParameter(4, "ValueProperty", nameof(DashboardPlotPoint.Value));
         AddSpecificParameters(builder, kind, color, points);
-        if (DashboardPlotTypes.IsArea(kind))
-            AddAreaParameters(builder, kind, points, group, plot, options, lastVisible);
+        if (DashboardPlotTypes.IsTimeSeries(kind))
+            AddTimeSeriesParameters(builder, kind, points, group, plot, options, lastVisible);
         else if (DashboardPlotTypes.IsBand(kind))
             AddBarParameters(builder, kind, points, group, plot, options);
         else if (kind is DashboardChartKind.Radar or DashboardChartKind.RadarColumn)
@@ -39,17 +39,11 @@ internal static class DashboardPlotSeries
         builder.CloseComponent();
     };
 
-    /// <summary>Применяет контур, заливку, подписи и единицы выбранного пера Area.</summary>
-    private static void AddAreaParameters(RenderTreeBuilder builder, DashboardChartKind kind, DashboardPlotPoint[] points,
+    /// <summary>Применяет контур, подписи и единицы временного пера; заливку только для Area.</summary>
+    private static void AddTimeSeriesParameters(RenderTreeBuilder builder, DashboardChartKind kind, DashboardPlotPoint[] points,
         string title, DashboardPlot plot, DashboardChartOptions options, DashboardPlotPoint? lastVisible)
     {
         var row = points[0].Row;
-        var fill = (plot.AreaFill ?? DashboardPlot.DefaultAreaFill(kind)) switch
-        {
-            DashboardAreaFill.Gradient => FillMode.Gradient,
-            DashboardAreaFill.None => FillMode.None,
-            _ => FillMode.Solid
-        };
         var lineType = row.LineStyle switch
         {
             DashboardPenLineStyle.Dashed => LineType.Dashed,
@@ -57,22 +51,32 @@ internal static class DashboardPlotSeries
             _ => LineType.Solid
         };
 
-        builder.AddComponentParameter(37, "Fill", row.Color);
+        if (DashboardPlotTypes.IsArea(kind))
+        {
+            var fill = (plot.AreaFill ?? DashboardPlot.DefaultAreaFill(kind)) switch
+            {
+                DashboardAreaFill.Gradient => FillMode.Gradient,
+                DashboardAreaFill.None => FillMode.None,
+                _ => FillMode.Solid
+            };
+            builder.AddComponentParameter(37, "Fill", row.Color);
+            builder.AddComponentParameter(39, "FillMode", fill);
+            builder.AddComponentParameter(40, "GradientStartOpacity", .35);
+            builder.AddComponentParameter(41, "GradientEndOpacity", .03);
+        }
+
         builder.AddComponentParameter(38, "Stroke", row.Color);
-        builder.AddComponentParameter(39, "FillMode", fill);
-        builder.AddComponentParameter(40, "GradientStartOpacity", .35);
-        builder.AddComponentParameter(41, "GradientEndOpacity", .03);
         builder.AddComponentParameter(42, "LineType", lineType);
         builder.AddComponentParameter(43, "Smooth", row.Smooth);
         if (!string.IsNullOrWhiteSpace(row.Unit))
-            builder.AddComponentParameter(44, "TooltipTemplate", AreaTooltip(kind, row, title, options));
+            builder.AddComponentParameter(44, "TooltipTemplate", TimeSeriesTooltip(kind, row, title, options));
 
-        var markSinglePoint = kind == DashboardChartKind.Area && points.Length == 1;
-        builder.AddComponentParameter(45, "ChildContent", AreaDecorations(kind, row, markSinglePoint, plot.ShowDataLabels, options, lastVisible));
+        var markSinglePoint = (kind == DashboardChartKind.Area || kind == DashboardChartKind.Line) && points.Length == 1;
+        builder.AddComponentParameter(45, "ChildContent", TimeSeriesDecorations(kind, row, markSinglePoint, plot.ShowDataLabels, options, lastVisible));
     }
 
     /// <summary>Оставляет заголовок времени в общей подсказке Radzen и подписывает значение пера.</summary>
-    private static RenderFragment<DashboardPlotPoint> AreaTooltip(DashboardChartKind kind, DashboardPlotRow row,
+    private static RenderFragment<DashboardPlotPoint> TimeSeriesTooltip(DashboardChartKind kind, DashboardPlotRow row,
         string title, DashboardChartOptions options) => point => builder =>
     {
         var value = ScadaTrendChart.FormatPenValue(point.Value, row.Unit, options.NumberPattern);
@@ -95,7 +99,7 @@ internal static class DashboardPlotSeries
     };
 
     /// <summary>Подписывает маркеры архива и сохраняет видимость одиночного отсчёта.</summary>
-    private static RenderFragment AreaDecorations(DashboardChartKind kind, DashboardPlotRow row, bool markSinglePoint, bool showDataLabels,
+    private static RenderFragment TimeSeriesDecorations(DashboardChartKind kind, DashboardPlotRow row, bool markSinglePoint, bool showDataLabels,
         DashboardChartOptions options, DashboardPlotPoint? lastVisible) => builder =>
     {
         if (markSinglePoint)
@@ -273,8 +277,7 @@ internal static class DashboardPlotSeries
         const string third = nameof(DashboardPlotPoint.Third), fourth = nameof(DashboardPlotPoint.Fourth);
         switch (kind)
         {
-            case DashboardChartKind.Line or DashboardChartKind.Sparkline or
-                 DashboardChartKind.StackedLine or DashboardChartKind.FullStackedLine:
+            case DashboardChartKind.Sparkline:
                 builder.AddComponentParameter(5, "Stroke", color);
                 break;
 

@@ -32,7 +32,7 @@ public partial class DashboardChartDialog : IDisposable
     private int _plotPeriod = 5;
     private double? _plotMinimum, _plotMaximum;
     private bool _showLegend = true;
-    private bool _autoAreaScale = true;
+    private bool _autoTimeScale = true;
     private DashboardAreaFill? _areaFill;
     private bool _showDataLabels;
     private DashboardBandSettings _band = new();
@@ -41,6 +41,7 @@ public partial class DashboardChartDialog : IDisposable
     private DashboardChartFamily SelectedFamily => DashboardChartCatalog.GetFamily(_kind);
     private DashboardPlotType PlotType => DashboardPlotTypes.Get(_kind);
     private bool IsArea => DashboardPlotTypes.IsArea(_kind);
+    private bool IsTimeSeries => DashboardPlotTypes.IsTimeSeries(_kind);
     private bool IsBand => DashboardPlotTypes.IsBand(_kind);
     private bool IsColumn => DashboardPlotTypes.IsColumn(_kind);
     private string MaxBandSizeLabel => IsColumn ? "Max Width" : "Max Height";
@@ -78,7 +79,7 @@ public partial class DashboardChartDialog : IDisposable
             _aggregation = plot.Aggregation;
             _plotMinimum = plot.Minimum;
             _plotMaximum = plot.Maximum;
-            _autoAreaScale = plot.Minimum is null && plot.Maximum is null;
+            _autoTimeScale = plot.Minimum is null && plot.Maximum is null;
             _showLegend = plot.ShowLegend;
             _areaFill = plot.AreaFill;
             _showDataLabels = plot.ShowDataLabels;
@@ -106,9 +107,9 @@ public partial class DashboardChartDialog : IDisposable
     }
 
     /// <summary>Заполняет начальные границы ручного масштаба, если пользователь ещё их не вводил.</summary>
-    private void SetAreaScale()
+    private void SetTimeScale()
     {
-        if (_autoAreaScale)
+        if (_autoTimeScale)
             return;
 
         _plotMinimum ??= 0;
@@ -189,20 +190,20 @@ public partial class DashboardChartDialog : IDisposable
 
     /// <summary>Сохраняет поля и шкалу, которые поддерживает выбранный тип графика.</summary>
     private DashboardPlot GetPlot() => new(_plotPeriod, _aggregation,
-        PlotType.HasScale && (!IsArea || !_autoAreaScale) ? _plotMinimum : null,
-        PlotType.HasScale && (!IsArea || !_autoAreaScale) ? _plotMaximum : null,
+        PlotType.HasScale && (!IsTimeSeries || !_autoTimeScale) ? _plotMinimum : null,
+        PlotType.HasScale && (!IsTimeSeries || !_autoTimeScale) ? _plotMaximum : null,
         _showLegend,
         _rows.Take(PlotType.IsGauge ? 1 : _rows.Count).Select(row => new DashboardPlotRow(
             row.Label.Trim(), row.Group.Trim(), row.Color, PlotType.Fields.Select(field => row.Tags[field].Trim()).ToArray(),
             PlotType.HasSummary && row.Summary)
         {
-            Unit = IsArea || IsBand ? row.Unit.Trim() : "",
-            LineStyle = IsArea ? row.LineStyle : DashboardPenLineStyle.Solid,
-            Smooth = IsArea && row.Smooth
+            Unit = IsTimeSeries || IsBand ? row.Unit.Trim() : "",
+            LineStyle = IsTimeSeries ? row.LineStyle : DashboardPenLineStyle.Solid,
+            Smooth = IsTimeSeries && row.Smooth
         }).ToArray())
     {
         AreaFill = IsArea ? _areaFill : null,
-        ShowDataLabels = (IsArea || IsBand) && _showDataLabels,
+        ShowDataLabels = (IsTimeSeries || IsBand) && _showDataLabels,
         Bar = DashboardPlotTypes.IsBar(_kind) ? new DashboardBarSettings
         {
             Legend = _band.Legend.Trim(), Fill = _band.Fill, LabelPosition = _band.LabelPosition,
@@ -241,8 +242,8 @@ public partial class DashboardChartDialog : IDisposable
             // Проверяем числовой тег тем же вызовом, что и Calculations.
             var runtime = draft.Plot?.Aggregation == DashboardAggregation.Runtime;
             var now = DateTime.UtcNow;
-            var to = DashboardPlotView.RoundTime(now, IsArea ? TimeSpan.TicksPerSecond * 5 : TimeSpan.TicksPerMinute);
-            var minutes = IsArea ? draft.Plot!.PeriodMinutes : Math.Min(5, draft.Plot?.PeriodMinutes ?? draft.Trend.PeriodMinutes);
+            var to = DashboardPlotView.RoundTime(now, IsTimeSeries ? TimeSpan.TicksPerSecond * 5 : TimeSpan.TicksPerMinute);
+            var minutes = IsTimeSeries ? draft.Plot!.PeriodMinutes : Math.Min(5, draft.Plot?.PeriodMinutes ?? draft.Trend.PeriodMinutes);
             var from = to.AddMinutes(-minutes);
             var tags = draft.Plot is { } plot
                 ? plot.Rows.SelectMany(row => row.Tags).Distinct(StringComparer.OrdinalIgnoreCase)
@@ -271,12 +272,12 @@ public partial class DashboardChartDialog : IDisposable
                 }
 
                 var history = await ParamApi.GetTagTrendAsync(tag, from, to, route, ct, shareRead: true);
-                var period = IsArea ? "minutes" : "complete minutes";
+                var period = IsTimeSeries ? "minutes" : "complete minutes";
                 var message = history.Points.Count > 0
                     ? $"{history.Points.Count} archive samples in the last {minutes} {period}."
                     : history.Message ?? "No archive samples in the check period.";
-                if (IsArea && history.Points.Count == 1)
-                    message += " Extend the archive period to draw an area.";
+                if (IsTimeSeries && history.Points.Count == 1)
+                    message += IsArea ? " Extend the archive period to draw an area." : " Extend the archive period to draw a line.";
                 _checkResults.Add($"{tag}: {message}");
             }
         }

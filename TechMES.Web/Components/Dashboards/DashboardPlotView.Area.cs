@@ -6,26 +6,26 @@ namespace TechMES.Web.Components.Dashboards;
 
 public partial class DashboardPlotView
 {
-    private const int AreaRefreshSeconds = 5;
-    private Dictionary<string, Dictionary<DateTime, double>> _areaValues = new(StringComparer.OrdinalIgnoreCase);
-    private DateTime _areaEndUtc;
-    private bool _areaZoomed;
-    private double _areaViewStart, _areaViewEnd = 1;
+    private const int TimeSeriesRefreshSeconds = 5;
+    private Dictionary<string, Dictionary<DateTime, double>> _timeSeriesValues = new(StringComparer.OrdinalIgnoreCase);
+    private DateTime _timeSeriesEndUtc;
+    private bool _timeSeriesZoomed;
+    private double _timeSeriesViewStart, _timeSeriesViewEnd = 1;
 
-    private bool IsArea => DashboardPlotTypes.IsArea(Kind);
-    private DateTime AreaStartUtc => _areaEndUtc.AddMinutes(-Settings.PeriodMinutes);
+    private bool IsTimeSeries => DashboardPlotTypes.IsTimeSeries(Kind);
+    private DateTime TimeSeriesStartUtc => _timeSeriesEndUtc.AddMinutes(-Settings.PeriodMinutes);
 
     /// <summary>Читает весь диапазон при первом показе, затем дочитывает хвост и пересчитывает общие интервалы.</summary>
-    private async Task LoadAreaAsync(CancellationToken ct)
+    private async Task LoadTimeSeriesAsync(CancellationToken ct)
     {
-        var bucketTicks = TimeSpan.TicksPerSecond * AreaRefreshSeconds * ((Settings.PeriodMinutes + 9) / 10);
-        var end = RoundTime(DateTime.UtcNow, TimeSpan.TicksPerSecond * AreaRefreshSeconds);
-        if (_areaEndUtc == end)
+        var bucketTicks = TimeSpan.TicksPerSecond * TimeSeriesRefreshSeconds * ((Settings.PeriodMinutes + 9) / 10);
+        var end = RoundTime(DateTime.UtcNow, TimeSpan.TicksPerSecond * TimeSeriesRefreshSeconds);
+        if (_timeSeriesEndUtc == end)
             return;
 
         var start = end.AddMinutes(-Settings.PeriodMinutes);
         // Повторно читаем последний незаконченный интервал и предыдущий, куда могли прийти запоздавшие отсчёты.
-        var from = _areaEndUtc <= start ? start : RoundTime(_areaEndUtc.AddTicks(-bucketTicks), bucketTicks);
+        var from = _timeSeriesEndUtc <= start ? start : RoundTime(_timeSeriesEndUtc.AddTicks(-bucketTicks), bucketTicks);
         if (from < start)
             from = start;
 
@@ -34,7 +34,7 @@ public partial class DashboardPlotView
         foreach (var tag in Settings.Rows.SelectMany(row => row.Tags).Distinct(StringComparer.OrdinalIgnoreCase))
         {
             var response = await ParamApi.GetTagTrendAsync(tag, from, end, route, ct, shareRead: true);
-            var values = _areaValues.TryGetValue(tag, out var previous)
+            var values = _timeSeriesValues.TryGetValue(tag, out var previous)
                 ? previous.Where(sample => sample.Key >= start && sample.Key < from).ToDictionary()
                 : new Dictionary<DateTime, double>();
 
@@ -49,7 +49,7 @@ public partial class DashboardPlotView
         }
 
         ct.ThrowIfCancellationRequested();
-        if (_areaZoomed)
+        if (_timeSeriesZoomed)
             return;
 
         var points = new List<DashboardPlotPoint>();
@@ -75,11 +75,11 @@ public partial class DashboardPlotView
                 singlePointSeries++;
         }
 
-        _areaValues = next;
-        _areaEndUtc = end;
+        _timeSeriesValues = next;
+        _timeSeriesEndUtc = end;
         _points = points.ToArray();
         _status = availableSeries == 0 ? "No complete archive samples for this time window."
-            : singlePointSeries == availableSeries ? "Only one archive interval per series. Extend the archive period to draw an area."
+            : singlePointSeries == availableSeries ? "Only one archive interval per series. Extend the archive period to draw the chart."
             : availableSeries < Settings.Rows.Length ? $"Displayed {availableSeries} of {Settings.Rows.Length} series. Some series have no complete archive samples."
             : null;
     }
@@ -88,27 +88,27 @@ public partial class DashboardPlotView
     internal static DateTime RoundTime(DateTime time, long ticks) => new(time.Ticks - time.Ticks % ticks, DateTimeKind.Utc);
 
     /// <summary>Показывает локальное время на оси X, включая секунды для короткого окна.</summary>
-    private string FormatAreaTime(object value) => value is DateTime time
+    private string FormatTimeSeriesTime(object value) => value is DateTime time
         ? DateTime.SpecifyKind(time, DateTimeKind.Utc).ToLocalTime().ToString(Settings.PeriodMinutes <= 5 ? "HH:mm:ss" : "HH:mm")
         : "";
 
     /// <summary>Приостанавливает обновление, пока оператор рассматривает приближённый участок.</summary>
-    private void OnAreaViewChanged(ChartViewChangeEventArgs args)
+    private void OnTimeSeriesViewChanged(ChartViewChangeEventArgs args)
     {
-        if (!IsArea || Math.Abs(args.ViewStart - _areaViewStart) < 0.0001 && Math.Abs(args.ViewEnd - _areaViewEnd) < 0.0001)
+        if (!IsTimeSeries || Math.Abs(args.ViewStart - _timeSeriesViewStart) < 0.0001 && Math.Abs(args.ViewEnd - _timeSeriesViewEnd) < 0.0001)
             return;
 
-        _areaViewStart = args.ViewStart;
-        _areaViewEnd = args.ViewEnd;
-        _areaZoomed = true;
+        _timeSeriesViewStart = args.ViewStart;
+        _timeSeriesViewEnd = args.ViewEnd;
+        _timeSeriesZoomed = true;
     }
 
     /// <summary>Возвращает исходный масштаб и обновляет окно до текущего времени.</summary>
-    private async Task ResumeAreaAsync()
+    private async Task ResumeTimeSeriesAsync()
     {
-        _areaViewStart = 0;
-        _areaViewEnd = 1;
-        _areaZoomed = false;
+        _timeSeriesViewStart = 0;
+        _timeSeriesViewEnd = 1;
+        _timeSeriesZoomed = false;
         await LoadAsync(_lifetime.Token);
     }
 }

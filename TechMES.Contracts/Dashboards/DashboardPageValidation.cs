@@ -93,7 +93,7 @@ public static class DashboardPageValidation
     private static string? ValidatePlot(DashboardChartKind kind, DashboardPlot? plot)
     {
         var type = DashboardPlotTypes.Get(kind);
-        var isArea = DashboardPlotTypes.IsArea(kind);
+        var isTimeSeries = DashboardPlotTypes.IsTimeSeries(kind);
         var isBand = DashboardPlotTypes.IsBand(kind);
         if (plot is null || !Enum.IsDefined(plot.Aggregation))
             return "Choose a value source.";
@@ -124,7 +124,7 @@ public static class DashboardPageValidation
             }
         }
 
-        if (isArea && plot.AreaFill is { } fill && !Enum.IsDefined(fill))
+        if (DashboardPlotTypes.IsArea(kind) && plot.AreaFill is { } fill && !Enum.IsDefined(fill))
             return "Choose a valid area fill.";
 
         if (plot.Rows is null || plot.Rows.Length is < 1 or > DashboardPlot.MaxRows ||
@@ -139,17 +139,17 @@ public static class DashboardPageValidation
         var tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in plot.Rows)
         {
-            if (row is null || row.Label is null || row.Label.Length > 120 || !isArea && string.IsNullOrWhiteSpace(row.Label) ||
+            if (row is null || row.Label is null || row.Label.Length > 120 || !isTimeSeries && string.IsNullOrWhiteSpace(row.Label) ||
                 row.Group is null || row.Group.Length > 120 || !IsColor(row.Color) ||
                 row.Tags is null || row.Tags.Length != type.Fields.Length)
             {
                 return "Enter a label, a valid color, and the fields required by this chart.";
             }
 
-            if ((isArea || isBand) && (row.Unit is null || row.Unit.Length > DashboardPen.MaxUnitLength))
+            if ((isTimeSeries || isBand) && (row.Unit is null || row.Unit.Length > DashboardPen.MaxUnitLength))
                 return $"Enter a pen unit up to {DashboardPen.MaxUnitLength} characters.";
 
-            if (isArea && !Enum.IsDefined(row.LineStyle))
+            if (isTimeSeries && !Enum.IsDefined(row.LineStyle))
                 return "Choose a valid pen line style.";
 
             if (kind == DashboardChartKind.Sankey &&

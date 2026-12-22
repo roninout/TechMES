@@ -41,7 +41,7 @@ public partial class DashboardPlotView : IAsyncDisposable
     private async Task PollAsync(CancellationToken ct)
     {
         var interval = IsRuntime ? TimeSpan.FromSeconds(RuntimeRefreshSeconds)
-            : IsArea ? TimeSpan.FromSeconds(AreaRefreshSeconds) : TimeSpan.FromMinutes(1);
+            : IsTimeSeries ? TimeSpan.FromSeconds(TimeSeriesRefreshSeconds) : TimeSpan.FromMinutes(1);
         using var timer = new PeriodicTimer(interval);
 
         try
@@ -50,7 +50,7 @@ public partial class DashboardPlotView : IAsyncDisposable
             {
                 await InvokeAsync(async () =>
                 {
-                    if (_areaZoomed)
+                    if (_timeSeriesZoomed)
                         return;
 
                     await LoadAsync(ct);
@@ -74,8 +74,8 @@ public partial class DashboardPlotView : IAsyncDisposable
         _loading = true;
         try
         {
-            if (IsArea)
-                await LoadAreaAsync(ct);
+            if (IsTimeSeries)
+                await LoadTimeSeriesAsync(ct);
             else if (IsRuntime)
                 await LoadRuntimeAsync(ct);
             else
@@ -90,7 +90,7 @@ public partial class DashboardPlotView : IAsyncDisposable
             var source = IsRuntime ? "RunTime" : "Archive";
             _status = _points.Length > 0 ? $"{source} update failed. Displaying the last successful result."
                 : IsRuntime ? "RunTime is unavailable. Retrying shortly."
-                : IsArea ? "The archive is busy or unavailable. Retrying shortly."
+                : IsTimeSeries ? "The archive is busy or unavailable. Retrying shortly."
                 : "The archive is busy or unavailable. Retrying in one minute.";
         }
         finally
@@ -180,15 +180,15 @@ public partial class DashboardPlotView : IAsyncDisposable
     /// <summary>Рисует отдельную серию для каждой группы строк, если график поддерживает группировку.</summary>
     private RenderFragment RenderGroups() => builder =>
     {
-        if (IsArea)
+        if (IsTimeSeries)
         {
             foreach (var series in _points.GroupBy(point => point.Row))
             {
                 var title = string.IsNullOrWhiteSpace(series.Key.Label) ? series.Key.Tags[0] : series.Key.Label;
-                var start = AreaStartUtc;
-                var ticks = (_areaEndUtc - start).Ticks;
-                var from = start.AddTicks((long)(ticks * _areaViewStart));
-                var to = start.AddTicks((long)(ticks * _areaViewEnd));
+                var start = TimeSeriesStartUtc;
+                var ticks = (_timeSeriesEndUtc - start).Ticks;
+                var from = start.AddTicks((long)(ticks * _timeSeriesViewStart));
+                var to = start.AddTicks((long)(ticks * _timeSeriesViewEnd));
                 var lastVisible = series.Where(point => point.Time >= from && point.Time <= to).MaxBy(point => point.Time);
                 builder.AddContent(0, DashboardPlotSeries.Render(Kind, series.ToArray(), title, Settings, ChartOptions.Value, lastVisible));
             }
