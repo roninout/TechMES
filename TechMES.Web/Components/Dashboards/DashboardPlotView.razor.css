@@ -25,6 +25,6 @@
     bottom: calc(-1 * var(--dashboard-chart-scrollbar-space));
 }
 
-.dashboard-plot-view--bar ::deep .dashboard-bar--hide-legend .rz-legend-bottom {
+.dashboard-plot-view ::deep .dashboard-plot--hide-legend .rz-legend-bottom {
     visibility: hidden;
 }

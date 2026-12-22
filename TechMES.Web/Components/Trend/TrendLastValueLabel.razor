@@ -5,7 +5,8 @@
 @code {
     private const int ChipHeight = 18;
 
-    [Parameter] public ScadaTrendChart.TrendPoint? Sample { get; set; }
+    [Parameter] public object? Sample { get; set; }
+    [Parameter] public string? LabelText { get; set; }
     [Parameter] public string Color { get; set; } = "";
     [Parameter] public string Unit { get; set; } = "";
     [Parameter] public string NumberPattern { get; set; } = "0.###";
@@ -36,7 +37,10 @@
             valueScale.OutputSize < ChipHeight || categoryScale.OutputSize <= 0)
             return;
 
-        var text = ScadaTrendChart.FormatPenValue(sample.Value, Unit, NumberPattern);
+        var text = LabelText ?? (sample is ScadaTrendChart.TrendPoint point
+            ? ScadaTrendChart.FormatPenValue(point.Value, Unit, NumberPattern) : "");
+        if (text.Length == 0)
+            return;
         var width = text.Length * 8 + 14;
         if (width > categoryScale.OutputSize)
             return;

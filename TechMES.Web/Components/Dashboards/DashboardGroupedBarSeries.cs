@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Components;
 using Radzen.Blazor;
+using Radzen.Blazor.Rendering;
+using TechMES.Web.Components.Trend;
 using TechMES.Contracts.Dashboards;
 
 namespace TechMES.Web.Components.Dashboards;
@@ -16,6 +18,11 @@ internal sealed class DashboardBarSeries : RadzenBarSeries<DashboardPlotPoint>, 
     public override ScaleBase TransformValueScale(ScaleBase scale) =>
         DashboardBarCategoryScale.Center(Chart, scale, Plot) ?? base.TransformValueScale(scale);
 
+    [Parameter] public string NumberPattern { get; set; } = "0.##";
+
+    public override IEnumerable<ChartDataLabel> GetDataLabels(double offsetX, double offsetY, DataLabelPosition position) =>
+        DashboardBarLabelText.Apply(base.GetDataLabels(offsetX, offsetY, position), Data ?? [], NumberPattern);
+
     protected override string TooltipTitle(DashboardPlotPoint item) => item.Label;
 }
 
@@ -27,6 +34,37 @@ internal sealed class DashboardRangeBarSeries : RadzenRangeBarSeries<DashboardPl
         DashboardBarCategoryScale.Center(Chart, scale, Plot) ?? base.TransformValueScale(scale);
 
     protected override string TooltipTitle(DashboardPlotPoint item) => item.Label;
+}
+
+/// <summary>Сохраняет штатную геометрию подписей Radzen, добавляя единицу конкретной строки.</summary>
+internal static class DashboardBarLabelText
+{
+    public static IEnumerable<ChartDataLabel> Apply(IEnumerable<ChartDataLabel> labels, IEnumerable<DashboardPlotPoint> points,
+        string numberPattern)
+    {
+        return labels.Zip(points, (label, point) =>
+        {
+            if (label.Value is double number)
+                label.Text = ScadaTrendChart.FormatPenValue(number, point.Row.Unit, numberPattern);
+            return label;
+        });
+    }
+}
+
+internal sealed class DashboardStackedBarSeries : RadzenStackedBarSeries<DashboardPlotPoint>
+{
+    [Parameter] public string NumberPattern { get; set; } = "0.##";
+
+    public override IEnumerable<ChartDataLabel> GetDataLabels(double offsetX, double offsetY, DataLabelPosition position) =>
+        DashboardBarLabelText.Apply(base.GetDataLabels(offsetX, offsetY, position), Items, NumberPattern);
+}
+
+internal sealed class DashboardFullStackedBarSeries : RadzenFullStackedBarSeries<DashboardPlotPoint>
+{
+    [Parameter] public string NumberPattern { get; set; } = "0.##";
+
+    public override IEnumerable<ChartDataLabel> GetDataLabels(double offsetX, double offsetY, DataLabelPosition position) =>
+        DashboardBarLabelText.Apply(base.GetDataLabels(offsetX, offsetY, position), Items, NumberPattern);
 }
 
 /// <summary>

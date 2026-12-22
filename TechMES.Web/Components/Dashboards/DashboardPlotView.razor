@@ -63,9 +63,9 @@ else
                 break;
             default:
                 <RadzenChart Style="@ChartStyle" AllowZoom="@IsArea" AllowPan="@IsArea"
-                             class="@(IsBar && !Settings.ShowLegend ? "dashboard-bar--hide-legend" : null)"
+                             class="@((IsBar || IsArea) && !Settings.ShowLegend ? "dashboard-plot--hide-legend" : null)"
                              ViewStart="@_areaViewStart" ViewEnd="@_areaViewEnd" ViewChange="@OnAreaViewChanged">
-                    <RadzenLegend Visible="@(IsBar || Settings.ShowLegend)" Position="LegendPosition.Bottom" />
+                    <RadzenLegend Visible="@(IsBar || IsArea || Settings.ShowLegend)" Position="LegendPosition.Bottom" />
                     <RadzenValueAxis Min="@Settings.Minimum" Max="@Settings.Maximum" FormatString="@ChartOptions.Value.CompositeFormat" />
                     @if (IsArea)
                     {

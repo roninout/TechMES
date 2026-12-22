@@ -13,7 +13,7 @@ internal static class DashboardPlotSeries
 {
     /// <summary>Создаёт серию Radzen и передаёт ей данные и общие поля.</summary>
     public static RenderFragment Render(DashboardChartKind kind, DashboardPlotPoint[] points, string group,
-        DashboardPlot plot, DashboardChartOptions options) => builder =>
+        DashboardPlot plot, DashboardChartOptions options, DashboardPlotPoint? lastVisible = null) => builder =>
     {
         var component = Component(kind);
         var category = DashboardPlotTypes.IsArea(kind)
@@ -28,7 +28,7 @@ internal static class DashboardPlotSeries
         builder.AddComponentParameter(4, "ValueProperty", nameof(DashboardPlotPoint.Value));
         AddSpecificParameters(builder, kind, color, points);
         if (DashboardPlotTypes.IsArea(kind))
-            AddAreaParameters(builder, kind, points, group, plot, options);
+            AddAreaParameters(builder, kind, points, group, plot, options, lastVisible);
         else if (DashboardPlotTypes.IsBar(kind))
             AddBarParameters(builder, kind, points, group, plot, options);
         else if (kind is DashboardChartKind.Radar or DashboardChartKind.RadarColumn)
@@ -41,7 +41,7 @@ internal static class DashboardPlotSeries
 
     /// <summary>Применяет контур, заливку, подписи и единицы выбранного пера Area.</summary>
     private static void AddAreaParameters(RenderTreeBuilder builder, DashboardChartKind kind, DashboardPlotPoint[] points,
-        string title, DashboardPlot plot, DashboardChartOptions options)
+        string title, DashboardPlot plot, DashboardChartOptions options, DashboardPlotPoint? lastVisible)
     {
         var row = points[0].Row;
         var fill = (plot.AreaFill ?? DashboardPlot.DefaultAreaFill(kind)) switch
@@ -68,8 +68,7 @@ internal static class DashboardPlotSeries
             builder.AddComponentParameter(44, "TooltipTemplate", AreaTooltip(kind, row, title, options));
 
         var markSinglePoint = kind == DashboardChartKind.Area && points.Length == 1;
-        if (markSinglePoint || plot.ShowDataLabels)
-            builder.AddComponentParameter(45, "ChildContent", AreaDecorations(row, markSinglePoint, plot.ShowDataLabels, options));
+        builder.AddComponentParameter(45, "ChildContent", AreaDecorations(kind, row, markSinglePoint, plot.ShowDataLabels, options, lastVisible));
     }
 
     /// <summary>Оставляет заголовок времени в общей подсказке Radzen и подписывает значение пера.</summary>
@@ -96,8 +95,8 @@ internal static class DashboardPlotSeries
     };
 
     /// <summary>Подписывает маркеры архива и сохраняет видимость одиночного отсчёта.</summary>
-    private static RenderFragment AreaDecorations(DashboardPlotRow row, bool markSinglePoint, bool showDataLabels,
-        DashboardChartOptions options) => builder =>
+    private static RenderFragment AreaDecorations(DashboardChartKind kind, DashboardPlotRow row, bool markSinglePoint, bool showDataLabels,
+        DashboardChartOptions options, DashboardPlotPoint? lastVisible) => builder =>
     {
         if (markSinglePoint)
         {
@@ -113,6 +112,18 @@ internal static class DashboardPlotSeries
                 (Func<object, string>)(value => value is double number
                     ? ScadaTrendChart.FormatPenValue(number, row.Unit, options.NumberPattern)
                     : Convert.ToString(value, System.Globalization.CultureInfo.InvariantCulture) ?? ""));
+            builder.CloseComponent();
+        }
+        else if (lastVisible is not null)
+        {
+            var text = ScadaTrendChart.FormatPenValue(lastVisible.Value, row.Unit, options.NumberPattern);
+            if (kind == DashboardChartKind.RangeArea)
+                text += " – " + ScadaTrendChart.FormatPenValue(lastVisible.Second, row.Unit, options.NumberPattern);
+
+            builder.OpenComponent<TrendLastValueLabel>(4);
+            builder.AddComponentParameter(5, nameof(TrendLastValueLabel.Sample), lastVisible);
+            builder.AddComponentParameter(6, nameof(TrendLastValueLabel.Color), row.Color);
+            builder.AddComponentParameter(7, nameof(TrendLastValueLabel.LabelText), text);
             builder.CloseComponent();
         }
     };
@@ -151,8 +162,11 @@ internal static class DashboardPlotSeries
                 DashboardBarLabelPosition.Center => DataLabelPosition.Center,
                 _ => DataLabelPosition.Auto
             };
-            builder.AddComponentParameter(57, "ChildContent", BarLabels(position, options));
+            builder.AddComponentParameter(57, "ChildContent", BarLabels(position, options, kind == DashboardChartKind.RangeBar));
         }
+
+        if (kind is DashboardChartKind.Bar or DashboardChartKind.StackedBar or DashboardChartKind.FullStackedBar)
+            builder.AddComponentParameter(59, "NumberPattern", options.NumberPattern);
 
         if (kind is DashboardChartKind.Bar or DashboardChartKind.RangeBar)
             builder.AddComponentParameter(58, nameof(DashboardBarSeries.Plot), plot);
@@ -180,11 +194,12 @@ internal static class DashboardPlotSeries
         };
 
     /// <summary>Использует положение и точность подписей из настроек графика.</summary>
-    private static RenderFragment BarLabels(DataLabelPosition position, DashboardChartOptions options) => builder =>
+    private static RenderFragment BarLabels(DataLabelPosition position, DashboardChartOptions options, bool useFormatString) => builder =>
     {
         builder.OpenComponent<RadzenSeriesDataLabels>(0);
         builder.AddComponentParameter(1, nameof(RadzenSeriesDataLabels.Position), position);
-        builder.AddComponentParameter(2, nameof(RadzenSeriesDataLabels.FormatString), options.CompositeFormat);
+        if (useFormatString)
+            builder.AddComponentParameter(2, nameof(RadzenSeriesDataLabels.FormatString), options.CompositeFormat);
         builder.CloseComponent();
     };
 
@@ -219,11 +234,11 @@ internal static class DashboardPlotSeries
         DashboardChartKind.Column => typeof(RadzenColumnSeries<DashboardPlotPoint>),
         DashboardChartKind.StackedArea => typeof(RadzenStackedAreaSeries<DashboardPlotPoint>),
         DashboardChartKind.StackedLine => typeof(RadzenStackedLineSeries<DashboardPlotPoint>),
-        DashboardChartKind.StackedBar => typeof(RadzenStackedBarSeries<DashboardPlotPoint>),
+        DashboardChartKind.StackedBar => typeof(DashboardStackedBarSeries),
         DashboardChartKind.StackedColumn => typeof(RadzenStackedColumnSeries<DashboardPlotPoint>),
         DashboardChartKind.FullStackedArea => typeof(RadzenFullStackedAreaSeries<DashboardPlotPoint>),
         DashboardChartKind.FullStackedLine => typeof(RadzenFullStackedLineSeries<DashboardPlotPoint>),
-        DashboardChartKind.FullStackedBar => typeof(RadzenFullStackedBarSeries<DashboardPlotPoint>),
+        DashboardChartKind.FullStackedBar => typeof(DashboardFullStackedBarSeries),
         DashboardChartKind.FullStackedColumn => typeof(RadzenFullStackedColumnSeries<DashboardPlotPoint>),
         DashboardChartKind.Pie => typeof(RadzenPieSeries<DashboardPlotPoint>),
         DashboardChartKind.Donut => typeof(RadzenDonutSeries<DashboardPlotPoint>),

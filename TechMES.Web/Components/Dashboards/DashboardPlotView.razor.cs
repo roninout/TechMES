@@ -183,7 +183,12 @@ public partial class DashboardPlotView : IAsyncDisposable
             foreach (var series in _points.GroupBy(point => point.Row))
             {
                 var title = string.IsNullOrWhiteSpace(series.Key.Label) ? series.Key.Tags[0] : series.Key.Label;
-                builder.AddContent(0, DashboardPlotSeries.Render(Kind, series.ToArray(), title, Settings, ChartOptions.Value));
+                var start = AreaStartUtc;
+                var ticks = (_areaEndUtc - start).Ticks;
+                var from = start.AddTicks((long)(ticks * _areaViewStart));
+                var to = start.AddTicks((long)(ticks * _areaViewEnd));
+                var lastVisible = series.Where(point => point.Time >= from && point.Time <= to).MaxBy(point => point.Time);
+                builder.AddContent(0, DashboardPlotSeries.Render(Kind, series.ToArray(), title, Settings, ChartOptions.Value, lastVisible));
             }
 
             return;
