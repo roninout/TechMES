@@ -22,7 +22,9 @@ public partial class DashboardPlotView : IAsyncDisposable
     private Task? _polling;
     private bool _loading;
     private bool IsBar => DashboardPlotTypes.IsBar(Kind);
-    private bool IsRuntime => IsBar && Settings.Aggregation == DashboardAggregation.Runtime;
+    private bool IsColumn => DashboardPlotTypes.IsColumn(Kind);
+    private bool IsBand => DashboardPlotTypes.IsBand(Kind);
+    private bool IsRuntime => IsBand && Settings.Aggregation == DashboardAggregation.Runtime;
     private double ScaleMinimum => Settings.Minimum ?? 0;
     private double ScaleMaximum => Settings.Maximum ?? 100;
 
@@ -195,7 +197,7 @@ public partial class DashboardPlotView : IAsyncDisposable
         }
 
         var groupBy = DashboardPlotTypes.Get(Kind).GroupLabel is not null;
-        var defaultLegend = IsBar ? Settings.Bar?.Legend.Trim() ?? "" : "";
+        var defaultLegend = IsBand ? Settings.GetBandSettings(Kind)?.Legend.Trim() ?? "" : "";
         var groups = _points.GroupBy(point => groupBy && !string.IsNullOrWhiteSpace(point.Group) ? point.Group : defaultLegend,
             StringComparer.OrdinalIgnoreCase);
         foreach (var group in groups)

@@ -29,7 +29,7 @@ internal static class DashboardPlotSeries
         AddSpecificParameters(builder, kind, color, points);
         if (DashboardPlotTypes.IsArea(kind))
             AddAreaParameters(builder, kind, points, group, plot, options, lastVisible);
-        else if (DashboardPlotTypes.IsBar(kind))
+        else if (DashboardPlotTypes.IsBand(kind))
             AddBarParameters(builder, kind, points, group, plot, options);
         else if (kind is DashboardChartKind.Radar or DashboardChartKind.RadarColumn)
             builder.AddComponentParameter(48, "ValueFormatter", (Func<double, string>)options.FormatValue);
@@ -128,11 +128,12 @@ internal static class DashboardPlotSeries
         }
     };
 
-    /// <summary>Применяет индивидуальные цвета баров и общие настройки заливки и подписей.</summary>
+    /// <summary>Применяет индивидуальные цвета Bar и Column, общие настройки заливки и подписей.</summary>
     private static void AddBarParameters(RenderTreeBuilder builder, DashboardChartKind kind, DashboardPlotPoint[] points,
         string title, DashboardPlot plot, DashboardChartOptions options)
     {
-        var fill = plot.Bar?.Fill switch
+        var band = plot.GetBandSettings(kind);
+        var fill = band?.Fill switch
         {
             DashboardBarFill.Gradient => FillMode.Gradient,
             DashboardBarFill.None => FillMode.None,
@@ -151,11 +152,11 @@ internal static class DashboardPlotSeries
         }
 
         if (points.Any(point => !string.IsNullOrWhiteSpace(point.Row.Unit)))
-            builder.AddComponentParameter(56, "TooltipTemplate", BarTooltip(kind == DashboardChartKind.RangeBar, title, options));
+            builder.AddComponentParameter(56, "TooltipTemplate", BarTooltip(kind is DashboardChartKind.RangeBar or DashboardChartKind.RangeColumn, title, options));
 
         if (plot.ShowDataLabels)
         {
-            var position = plot.Bar?.LabelPosition switch
+            var position = band?.LabelPosition switch
             {
                 DashboardBarLabelPosition.Top => DataLabelPosition.Top,
                 DashboardBarLabelPosition.Inside => DataLabelPosition.Inside,
@@ -165,10 +166,10 @@ internal static class DashboardPlotSeries
             builder.AddComponentParameter(57, "ChildContent", BarLabels(position, options, kind == DashboardChartKind.RangeBar));
         }
 
-        if (kind is DashboardChartKind.Bar or DashboardChartKind.StackedBar or DashboardChartKind.FullStackedBar)
+        if (kind != DashboardChartKind.RangeBar)
             builder.AddComponentParameter(59, "NumberPattern", options.NumberPattern);
 
-        if (kind is DashboardChartKind.Bar or DashboardChartKind.RangeBar)
+        if (kind is DashboardChartKind.Bar or DashboardChartKind.RangeBar or DashboardChartKind.Column or DashboardChartKind.RangeColumn)
             builder.AddComponentParameter(58, nameof(DashboardBarSeries.Plot), plot);
     }
 
@@ -231,15 +232,16 @@ internal static class DashboardPlotSeries
         DashboardChartKind.Line or DashboardChartKind.Sparkline => typeof(RadzenLineSeries<DashboardPlotPoint>),
         DashboardChartKind.Area => typeof(RadzenAreaSeries<DashboardPlotPoint>),
         DashboardChartKind.Bar => typeof(DashboardBarSeries),
-        DashboardChartKind.Column => typeof(RadzenColumnSeries<DashboardPlotPoint>),
+        DashboardChartKind.Column => typeof(DashboardColumnSeries),
         DashboardChartKind.StackedArea => typeof(RadzenStackedAreaSeries<DashboardPlotPoint>),
         DashboardChartKind.StackedLine => typeof(RadzenStackedLineSeries<DashboardPlotPoint>),
         DashboardChartKind.StackedBar => typeof(DashboardStackedBarSeries),
-        DashboardChartKind.StackedColumn => typeof(RadzenStackedColumnSeries<DashboardPlotPoint>),
+        DashboardChartKind.NegativeStackedBar => typeof(DashboardNegativeStackedBarSeries),
+        DashboardChartKind.StackedColumn => typeof(DashboardStackedColumnSeries),
         DashboardChartKind.FullStackedArea => typeof(RadzenFullStackedAreaSeries<DashboardPlotPoint>),
         DashboardChartKind.FullStackedLine => typeof(RadzenFullStackedLineSeries<DashboardPlotPoint>),
         DashboardChartKind.FullStackedBar => typeof(DashboardFullStackedBarSeries),
-        DashboardChartKind.FullStackedColumn => typeof(RadzenFullStackedColumnSeries<DashboardPlotPoint>),
+        DashboardChartKind.FullStackedColumn => typeof(DashboardFullStackedColumnSeries),
         DashboardChartKind.Pie => typeof(RadzenPieSeries<DashboardPlotPoint>),
         DashboardChartKind.Donut => typeof(RadzenDonutSeries<DashboardPlotPoint>),
         DashboardChartKind.Funnel => typeof(RadzenFunnelSeries<DashboardPlotPoint>),
@@ -247,7 +249,7 @@ internal static class DashboardPlotSeries
         DashboardChartKind.Scatter => typeof(RadzenScatterSeries<DashboardPlotPoint>),
         DashboardChartKind.Bubble => typeof(RadzenBubbleSeries<DashboardPlotPoint>),
         DashboardChartKind.RangeArea => typeof(RadzenRangeAreaSeries<DashboardPlotPoint>),
-        DashboardChartKind.RangeColumn => typeof(RadzenRangeColumnSeries<DashboardPlotPoint>),
+        DashboardChartKind.RangeColumn => typeof(DashboardRangeColumnSeries),
         DashboardChartKind.RangeBar => typeof(DashboardRangeBarSeries),
         DashboardChartKind.HighLow => typeof(RadzenHighLowSeries<DashboardPlotPoint>),
         DashboardChartKind.Candlestick => typeof(RadzenCandlestickSeries<DashboardPlotPoint>),
@@ -276,23 +278,13 @@ internal static class DashboardPlotSeries
                 builder.AddComponentParameter(5, "Stroke", color);
                 break;
 
-            case DashboardChartKind.Column or DashboardChartKind.StackedColumn or DashboardChartKind.FullStackedColumn:
-                builder.AddComponentParameter(8, "Fill", color);
-                break;
-
             case DashboardChartKind.Pie or DashboardChartKind.Donut or DashboardChartKind.Funnel or DashboardChartKind.Pyramid:
                 builder.AddComponentParameter(9, "Fills", points.Select(point => point.Row.Color).ToArray());
                 break;
 
-            case DashboardChartKind.RangeArea or DashboardChartKind.RangeBar:
+            case DashboardChartKind.RangeArea or DashboardChartKind.RangeBar or DashboardChartKind.RangeColumn:
                 builder.AddComponentParameter(10, "MinProperty", first);
                 builder.AddComponentParameter(11, "MaxProperty", second);
-                break;
-
-            case DashboardChartKind.RangeColumn:
-                builder.AddComponentParameter(10, "MinProperty", first);
-                builder.AddComponentParameter(11, "MaxProperty", second);
-                builder.AddComponentParameter(12, "Fill", color);
                 break;
 
             case DashboardChartKind.HighLow:

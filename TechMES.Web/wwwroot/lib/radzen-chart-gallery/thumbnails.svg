@@ -70,6 +70,11 @@
     <path d="M68 112V100L20 100L20 112L68 112Z" fill="var(--rz-series-1)"/>
     <path d="M90 112V100L68 100L68 112L90 112Z" fill="var(--rz-series-2)"/>
   </symbol>
+  <symbol id="NegativeStackedBar" viewBox="0 0 200 132" fill="none">
+    <path d="M100 16V116" stroke="var(--rz-chart-axis-color)"/>
+    <path d="M40 24H100V38H40Z M60 44H100V58H60Z M30 64H100V78H30Z M72 84H100V98H72Z" fill="var(--rz-series-1)"/>
+    <path d="M100 24H164V38H100Z M100 44H148V58H100Z M100 64H180V78H100Z M100 84H134V98H100Z" fill="var(--rz-series-2)"/>
+  </symbol>
   <symbol id="Column" viewBox="0 0 200 132" fill="none">
     <path d="M156 39C156 37.8954 156.895 37 158 37H168C169.105 37 170 37.8954 170 39V112H156V39Z" fill="var(--rz-series-1)"/>
     <path d="M138 59C138 57.8954 138.895 57 140 57H150C151.105 57 152 57.8954 152 59V112H138V59Z" fill="var(--rz-series-1)"/>

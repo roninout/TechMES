@@ -7,7 +7,7 @@
 }
 else
 {
-    <div class="dashboard-plot-view @(IsBar ? "dashboard-plot-view--bar" : null)">
+    <div class="dashboard-plot-view @(IsBand ? "dashboard-plot-view--bar" : null)">
         @if (_status is not null)
         {
             <div class="dashboard-plot-status" role="status">@_status</div>
@@ -63,10 +63,15 @@ else
                 break;
             default:
                 <RadzenChart Style="@ChartStyle" AllowZoom="@IsArea" AllowPan="@IsArea"
-                             class="@((IsBar || IsArea) && !Settings.ShowLegend ? "dashboard-plot--hide-legend" : null)"
+                             class="@((IsBand || IsArea) && !Settings.ShowLegend ? "dashboard-plot--hide-legend" : null)"
                              ViewStart="@_areaViewStart" ViewEnd="@_areaViewEnd" ViewChange="@OnAreaViewChanged">
-                    <RadzenLegend Visible="@(IsBar || IsArea || Settings.ShowLegend)" Position="LegendPosition.Bottom" />
-                    <RadzenValueAxis Min="@Settings.Minimum" Max="@Settings.Maximum" FormatString="@ChartOptions.Value.CompositeFormat" />
+                    <RadzenLegend Visible="@(IsBand || IsArea || Settings.ShowLegend)" Position="LegendPosition.Bottom" />
+                    <RadzenValueAxis Min="@Settings.Minimum" Max="@Settings.Maximum" FormatString="@ChartOptions.Value.CompositeFormat">
+                        @if (IsBand)
+                        {
+                            <RadzenGridLines Visible="true" />
+                        }
+                    </RadzenValueAxis>
                     @if (IsArea)
                     {
                         <RadzenCategoryAxis Min="@AreaStartUtc" Max="@_areaEndUtc" Formatter="@FormatAreaTime" Padding="0">
@@ -74,9 +79,14 @@ else
                         </RadzenCategoryAxis>
                         <RadzenChartTooltipOptions Shared="true" Trigger="ChartTooltipTrigger.Axis" />
                     }
-                    else if (IsBar && Settings.Bar is { } bars)
+                    else if (IsBar)
                     {
-                        <RadzenBarOptions Margin="@DashboardBarCategoryScale.BarMargin" MaxHeight="@(bars.MaxHeight > 0 ? bars.MaxHeight : null)" CategoryGap="@bars.CategoryGap" />
+                        <RadzenBarOptions Margin="@DashboardBarCategoryScale.BarMargin" MaxHeight="@(Settings.Bar?.MaxHeight > 0 ? Settings.Bar.MaxHeight : null)" CategoryGap="@Settings.Bar?.CategoryGap" />
+                    }
+                    else if (IsColumn)
+                    {
+                        <RadzenCategoryAxis Padding="0" />
+                        <RadzenColumnOptions Margin="@DashboardBarCategoryScale.BarMargin" MaxWidth="@(Settings.Column?.MaxWidth > 0 ? Settings.Column.MaxWidth : null)" CategoryGap="@Settings.Column?.CategoryGap" />
                     }
                     else if (DashboardPlotTypes.Get(Kind).NumericX)
                     {

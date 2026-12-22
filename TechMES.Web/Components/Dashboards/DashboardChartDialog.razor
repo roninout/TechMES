@@ -54,7 +54,7 @@
             </svg>
         </div>
 
-        @if (IsBar)
+        @if (IsBand)
         {
             @BarOptions
         }
@@ -65,7 +65,7 @@
         }
         else
         {
-            @if (IsArea || IsBar)
+            @if (IsArea || IsBand)
             {
                 @PlotPens
             }
@@ -183,7 +183,7 @@
 
     /// <summary>Настройки архивной выборки, масштаба и легенды графика.</summary>
     private RenderFragment PlotOptions => @<div class="dashboard-settings-row">
-        @{ var sourceLabel = IsBar ? "Value source" : IsArea ? "Value per interval" : "Value within period"; }
+        @{ var sourceLabel = IsBand ? "Value source" : IsArea ? "Value per interval" : "Value within period"; }
         @if (!IsRuntime)
         {
             <RadzenFormField Text="Archive period" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-period-field">
@@ -196,7 +196,7 @@
         }
         <RadzenFormField Text="@sourceLabel" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-aggregation-field">
             <RadzenDropDown TValue="DashboardAggregation" @bind-Value="_aggregation"
-                            Data="@(IsBar ? BarAggregations : ArchiveAggregations)"
+                            Data="@(IsBand ? BarAggregations : ArchiveAggregations)"
                             Disabled="@_checking" aria-label="@sourceLabel">
                 <Template Context="item">@AggregationLabel((DashboardAggregation)item)</Template>
                 <ValueTemplate Context="item">@AggregationLabel((DashboardAggregation)item)</ValueTemplate>
@@ -247,13 +247,13 @@
     private static string AggregationLabel(DashboardAggregation aggregation) =>
         aggregation == DashboardAggregation.Runtime ? "RunTime" : aggregation.ToString();
 
-    /// <summary>Настраивает легенду, подписи и размеры горизонтальных баров.</summary>
+    /// <summary>Настраивает легенду, подписи и размеры Bar и Column.</summary>
     private RenderFragment BarOptions => @<div class="dashboard-settings-row dashboard-bar-options">
         @if (_showLegend)
         {
             <RadzenFormField Text="Default legend" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-plot-field"
-                             title="Legend name for bars with an empty Legend field">
-                <RadzenTextBox Value="@_bar.Legend" ValueChanged="@(name => _bar = _bar with { Legend = name })"
+                             title="Legend name for items with an empty Legend field">
+                <RadzenTextBox Value="@_band.Legend" ValueChanged="@(name => _band = _band with { Legend = name })"
                                MaxLength="120" Placeholder="Values" Disabled="@_checking" aria-label="Default legend" />
             </RadzenFormField>
         }
@@ -263,33 +263,33 @@
         </div>
         <div class="dashboard-settings-check" role="group" aria-label="Label Position">
             <RadzenLabel Text="Label Position" />
-            <RadzenSelectBar TValue="DashboardBarLabelPosition" Data="@BarLabelPositions" Value="@_bar.LabelPosition"
-                             ValueChanged="@(position => _bar = _bar with { LabelPosition = position })"
+            <RadzenSelectBar TValue="DashboardBarLabelPosition" Data="@BarLabelPositions" Value="@_band.LabelPosition"
+                             ValueChanged="@(position => _band = _band with { LabelPosition = position })"
                              Size="ButtonSize.Small" Disabled="@(_checking || !_showDataLabels)" />
         </div>
         <div class="dashboard-settings-check" role="group" aria-label="Fill">
             <RadzenLabel Text="Fill" />
-            <RadzenSelectBar TValue="DashboardBarFill" Data="@BarFills" Value="@_bar.Fill"
-                             ValueChanged="@(fill => _bar = _bar with { Fill = fill })"
+            <RadzenSelectBar TValue="DashboardBarFill" Data="@BarFills" Value="@_band.Fill"
+                             ValueChanged="@(fill => _band = _band with { Fill = fill })"
                              Size="ButtonSize.Small" Disabled="@_checking" />
         </div>
-        <RadzenFormField Text="Max Height" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-bar-size">
+        <RadzenFormField Text="@MaxBandSizeLabel" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-bar-size">
             <ChildContent>
-                <RadzenNumeric TValue="double?" Value="@_bar.MaxHeight"
-                               ValueChanged="@(height => _bar = _bar with { MaxHeight = height })"
-                               Min="0" Step="1" Placeholder="Auto" Disabled="@_checking" aria-label="Max Height" />
+                <RadzenNumeric TValue="double?" Value="@_maxBandSize"
+                               ValueChanged="@(size => _maxBandSize = size)"
+                               Min="0" Step="1" Placeholder="Auto" Disabled="@_checking" aria-label="@MaxBandSizeLabel" />
             </ChildContent>
             <End>px</End>
         </RadzenFormField>
         <RadzenFormField Text="Category Gap" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-bar-size"
                          title="Fraction of the category band left empty, from 0 to 1">
-            <RadzenNumeric TValue="double?" Value="@_bar.CategoryGap"
-                           ValueChanged="@(gap => _bar = _bar with { CategoryGap = gap })"
+            <RadzenNumeric TValue="double?" Value="@_band.CategoryGap"
+                           ValueChanged="@(gap => _band = _band with { CategoryGap = gap })"
                            Min="0" Max="1" Step="0.05" Placeholder="Auto" Disabled="@_checking" aria-label="Category Gap" />
         </RadzenFormField>
     </div>;
 
-    /// <summary>Использует общую разметку для перьев Area и Bar.</summary>
+    /// <summary>Использует общую разметку для перьев Area, Bar и Column.</summary>
     private RenderFragment PlotPens => @<div class="dashboard-settings-fragment">
         @for (var index = 0; index < _rows.Count; index++)
         {
@@ -308,10 +308,10 @@
                         <RadzenTextBox @bind-Value="row.Tags[fieldName]" MaxLength="256" Disabled="@_checking" aria-label="@fieldLabel" />
                     </RadzenFormField>
                 }
-                @if (IsBar)
+                @if (IsBand)
                 {
                     <RadzenFormField Text="Category" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-pen-legend"
-                                     title="Use the same category for bars that should appear together">
+                                     title="Use the same category for items that should appear together">
                         <RadzenTextBox @bind-Value="row.Label" MaxLength="120" Disabled="@_checking" aria-label="Category" />
                     </RadzenFormField>
                     <RadzenFormField Text="Legend" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-pen-legend"

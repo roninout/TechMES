@@ -40,7 +40,8 @@ public enum DashboardChartKind
     Sparkline,
     RadialGauge,
     LinearGauge,
-    ArcGauge
+    ArcGauge,
+    NegativeStackedBar
 }
 
 public enum DashboardAggregation { Last, Minimum, Maximum, Average, Runtime }
@@ -49,13 +50,25 @@ public enum DashboardAreaFill { Gradient, Solid, None }
 public enum DashboardBarFill { Gradient, Solid, None }
 public enum DashboardBarLabelPosition { Auto, Top, Inside, Center }
 
-public sealed record DashboardBarSettings
+/// <summary>Общие параметры подписей, легенды и заливки Bar и Column.</summary>
+public record DashboardBandSettings
 {
     public string Legend { get; init; } = "";
     public DashboardBarFill Fill { get; init; } = DashboardBarFill.Solid;
     public DashboardBarLabelPosition LabelPosition { get; init; }
-    public double? MaxHeight { get; init; }
     public double? CategoryGap { get; init; }
+}
+
+/// <summary>Настройки горизонтальных баров с ограничением высоты.</summary>
+public sealed record DashboardBarSettings : DashboardBandSettings
+{
+    public double? MaxHeight { get; init; }
+}
+
+/// <summary>Настройки вертикальных колонок с ограничением ширины.</summary>
+public sealed record DashboardColumnSettings : DashboardBandSettings
+{
+    public double? MaxWidth { get; init; }
 }
 
 public sealed record DashboardPlot(
@@ -72,6 +85,11 @@ public sealed record DashboardPlot(
     public DashboardAreaFill? AreaFill { get; init; }
     public bool ShowDataLabels { get; init; }
     public DashboardBarSettings? Bar { get; init; }
+    public DashboardColumnSettings? Column { get; init; }
+
+    /// <summary>Возвращает параметры полос выбранной ориентации без изменения сохранённых Bar.</summary>
+    public DashboardBandSettings? GetBandSettings(DashboardChartKind kind) =>
+        DashboardPlotTypes.IsColumn(kind) ? Column : Bar;
 
     /// <summary>Сохраняет прежний вид областей, пока тип заливки явно не выбран.</summary>
     public static DashboardAreaFill DefaultAreaFill(DashboardChartKind kind) =>
@@ -106,7 +124,15 @@ public static class DashboardPlotTypes
     /// <summary>Определяет варианты горизонтальных баров с общими настройками.</summary>
     public static bool IsBar(DashboardChartKind kind) =>
         kind is DashboardChartKind.Bar or DashboardChartKind.RangeBar or
-            DashboardChartKind.StackedBar or DashboardChartKind.FullStackedBar;
+            DashboardChartKind.StackedBar or DashboardChartKind.FullStackedBar or DashboardChartKind.NegativeStackedBar;
+
+    /// <summary>Определяет вертикальные колонки с общими настройками.</summary>
+    public static bool IsColumn(DashboardChartKind kind) =>
+        kind is DashboardChartKind.Column or DashboardChartKind.RangeColumn or
+            DashboardChartKind.StackedColumn or DashboardChartKind.FullStackedColumn;
+
+    /// <summary>Определяет графики с категориальными полосами и общим редактором перьев.</summary>
+    public static bool IsBand(DashboardChartKind kind) => IsBar(kind) || IsColumn(kind);
 
     /// <summary>Возвращает поля и возможности графика для редактора и серверной проверки.</summary>
     public static DashboardPlotType Get(DashboardChartKind kind) => kind switch
@@ -118,6 +144,7 @@ public static class DashboardPlotTypes
         DashboardChartKind.Bar => Category("Bar"),
         DashboardChartKind.StackedColumn => Category("Stacked column"),
         DashboardChartKind.StackedBar => Category("Stacked bar"),
+        DashboardChartKind.NegativeStackedBar => Category("Negative stacked bar"),
         DashboardChartKind.StackedLine => Category("Stacked line"),
         DashboardChartKind.StackedArea => Category("Stacked area"),
         DashboardChartKind.FullStackedColumn => Category("100% stacked column"),

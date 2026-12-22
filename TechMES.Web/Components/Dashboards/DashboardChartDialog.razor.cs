@@ -35,13 +35,16 @@ public partial class DashboardChartDialog : IDisposable
     private bool _autoAreaScale = true;
     private DashboardAreaFill? _areaFill;
     private bool _showDataLabels;
-    private DashboardBarSettings _bar = new();
+    private DashboardBandSettings _band = new();
+    private double? _maxBandSize;
     private DashboardAreaFill SelectedAreaFill => _areaFill ?? DashboardPlot.DefaultAreaFill(_kind);
     private DashboardChartFamily SelectedFamily => DashboardChartCatalog.GetFamily(_kind);
     private DashboardPlotType PlotType => DashboardPlotTypes.Get(_kind);
     private bool IsArea => DashboardPlotTypes.IsArea(_kind);
-    private bool IsBar => DashboardPlotTypes.IsBar(_kind);
-    private bool IsRuntime => IsBar && _aggregation == DashboardAggregation.Runtime;
+    private bool IsBand => DashboardPlotTypes.IsBand(_kind);
+    private bool IsColumn => DashboardPlotTypes.IsColumn(_kind);
+    private string MaxBandSizeLabel => IsColumn ? "Max Width" : "Max Height";
+    private bool IsRuntime => IsBand && _aggregation == DashboardAggregation.Runtime;
     private bool ShowPlotLegend => PlotType.HasScale && !PlotType.IsGauge ||
         _kind is DashboardChartKind.Pie or DashboardChartKind.Donut or DashboardChartKind.Funnel or DashboardChartKind.Pyramid or
         DashboardChartKind.Radar or DashboardChartKind.RadarColumn;
@@ -79,7 +82,8 @@ public partial class DashboardChartDialog : IDisposable
             _showLegend = plot.ShowLegend;
             _areaFill = plot.AreaFill;
             _showDataLabels = plot.ShowDataLabels;
-            _bar = plot.Bar ?? new();
+            _band = plot.GetBandSettings(_kind) ?? new();
+            _maxBandSize = IsColumn ? plot.Column?.MaxWidth : plot.Bar?.MaxHeight;
             foreach (var row in plot.Rows)
             {
                 var input = new PlotRowInput(row.Color)
@@ -118,6 +122,11 @@ public partial class DashboardChartDialog : IDisposable
     /// <summary>Выбирает конкретный вариант из Type или Style и обновляет поля диалога.</summary>
     private void SelectKind(DashboardChartKind kind)
     {
+        // При выборе двустороннего стиля не переносим положительную ручную шкалу,
+        // которая скрыла бы отрицательные значения.
+        if (kind == DashboardChartKind.NegativeStackedBar && _plotMinimum >= 0)
+            _plotMinimum = _plotMaximum = null;
+
         _kind = kind;
         ChangeKind();
     }
@@ -127,7 +136,7 @@ public partial class DashboardChartDialog : IDisposable
     {
         _error = null;
         _checkResults.Clear();
-        if (!IsBar && _aggregation == DashboardAggregation.Runtime)
+        if (!IsBand && _aggregation == DashboardAggregation.Runtime)
             _aggregation = DashboardAggregation.Last;
 
         if (_kind == DashboardChartKind.Trend)
@@ -187,14 +196,23 @@ public partial class DashboardChartDialog : IDisposable
             row.Label.Trim(), row.Group.Trim(), row.Color, PlotType.Fields.Select(field => row.Tags[field].Trim()).ToArray(),
             PlotType.HasSummary && row.Summary)
         {
-            Unit = IsArea || IsBar ? row.Unit.Trim() : "",
+            Unit = IsArea || IsBand ? row.Unit.Trim() : "",
             LineStyle = IsArea ? row.LineStyle : DashboardPenLineStyle.Solid,
             Smooth = IsArea && row.Smooth
         }).ToArray())
     {
         AreaFill = IsArea ? _areaFill : null,
-        ShowDataLabels = (IsArea || IsBar) && _showDataLabels,
-        Bar = IsBar ? _bar with { Legend = _bar.Legend.Trim() } : null
+        ShowDataLabels = (IsArea || IsBand) && _showDataLabels,
+        Bar = DashboardPlotTypes.IsBar(_kind) ? new DashboardBarSettings
+        {
+            Legend = _band.Legend.Trim(), Fill = _band.Fill, LabelPosition = _band.LabelPosition,
+            CategoryGap = _band.CategoryGap, MaxHeight = _maxBandSize
+        } : null,
+        Column = IsColumn ? new DashboardColumnSettings
+        {
+            Legend = _band.Legend.Trim(), Fill = _band.Fill, LabelPosition = _band.LabelPosition,
+            CategoryGap = _band.CategoryGap, MaxWidth = _maxBandSize
+        } : null
     };
 
     /// <summary>Проверяет плитку и возвращает настройки в черновик страницы.</summary>

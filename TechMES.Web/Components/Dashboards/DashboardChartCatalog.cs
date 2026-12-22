@@ -10,7 +10,7 @@ internal static class DashboardChartCatalog
     [
         new("Trend", "\uE8E5", DashboardChartKind.Trend),
         new("Area Chart", "\uE770", Area, RangeArea, StackedArea, FullStackedArea),
-        new("Bar Chart", "\uE00D", Bar, RangeBar, StackedBar, FullStackedBar),
+        new("Bar Chart", "\uE00D", Bar, RangeBar, StackedBar, FullStackedBar, NegativeStackedBar),
         new("Column Chart", "\uE015", Column, RangeColumn, StackedColumn, FullStackedColumn),
         new("Line Chart", "\uE922", Line, StackedLine, FullStackedLine),
         new("Waterfall Chart", "\uEA00", Waterfall, HorizontalWaterfall),

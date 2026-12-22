@@ -94,21 +94,21 @@ public static class DashboardPageValidation
     {
         var type = DashboardPlotTypes.Get(kind);
         var isArea = DashboardPlotTypes.IsArea(kind);
-        var isBar = DashboardPlotTypes.IsBar(kind);
+        var isBand = DashboardPlotTypes.IsBand(kind);
         if (plot is null || !Enum.IsDefined(plot.Aggregation))
             return "Choose a value source.";
 
         if (plot.Aggregation == DashboardAggregation.Runtime)
         {
-            if (!isBar)
-                return "RunTime is available for Bar Chart.";
+            if (!isBand)
+                return "RunTime is available for Bar and Column Chart.";
         }
         else if (plot.PeriodMinutes is < 1 or > 60)
         {
             return "Enter an archive period from 1 to 60 minutes.";
         }
 
-        if (isBar && plot.Bar is { } bars)
+        if (isBand && plot.GetBandSettings(kind) is { } bars)
         {
             if (bars.Legend is null || bars.Legend.Length > 120 ||
                 !Enum.IsDefined(bars.Fill) || !Enum.IsDefined(bars.LabelPosition))
@@ -116,10 +116,11 @@ public static class DashboardPageValidation
                 return "Enter a legend up to 120 characters and choose a valid fill and label position.";
             }
 
-            if (bars.MaxHeight is double height && (!double.IsFinite(height) || height < 0) ||
+            var maxSize = DashboardPlotTypes.IsColumn(kind) ? plot.Column?.MaxWidth : plot.Bar?.MaxHeight;
+            if (maxSize is double size && (!double.IsFinite(size) || size < 0) ||
                 bars.CategoryGap is double gap && (!double.IsFinite(gap) || gap < 0 || gap > 1))
             {
-                return "Enter a nonnegative maximum height and a category gap from 0 to 1.";
+                return "Enter a nonnegative maximum size and a category gap from 0 to 1.";
             }
         }
 
@@ -145,7 +146,7 @@ public static class DashboardPageValidation
                 return "Enter a label, a valid color, and the fields required by this chart.";
             }
 
-            if ((isArea || isBar) && (row.Unit is null || row.Unit.Length > DashboardPen.MaxUnitLength))
+            if ((isArea || isBand) && (row.Unit is null || row.Unit.Length > DashboardPen.MaxUnitLength))
                 return $"Enter a pen unit up to {DashboardPen.MaxUnitLength} characters.";
 
             if (isArea && !Enum.IsDefined(row.LineStyle))

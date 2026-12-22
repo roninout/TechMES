@@ -49,11 +49,17 @@ internal static class DashboardBarLabelText
 {
     /// <summary>Форматирует числовые подписи с точностью из настроек Pages и Unit конкретной точки.</summary>
     public static IEnumerable<ChartDataLabel> Apply(IEnumerable<ChartDataLabel> labels, IEnumerable<DashboardPlotPoint> points,
-        string numberPattern)
+        string numberPattern, bool range = false, bool sourceValue = false)
     {
         return labels.Zip(points, (label, point) =>
         {
-            if (label.Value is double number)
+            if (range)
+                label.Text = ScadaTrendChart.FormatPenValue(point.Value, point.Row.Unit, numberPattern) + " – " +
+                    ScadaTrendChart.FormatPenValue(point.Second, point.Row.Unit, numberPattern);
+            // В нормализованной серии Radzen может вернуть процент вместо исходного значения.
+            else if (sourceValue)
+                label.Text = ScadaTrendChart.FormatPenValue(point.Value, point.Row.Unit, numberPattern);
+            else if (label.Value is double number)
                 label.Text = ScadaTrendChart.FormatPenValue(number, point.Row.Unit, numberPattern);
             return label;
         });
@@ -61,7 +67,7 @@ internal static class DashboardBarLabelText
 }
 
 /// <summary>Дополняет подписи накопительных баров, сохраняя стандартный расчёт суммы Radzen.</summary>
-internal sealed class DashboardStackedBarSeries : RadzenStackedBarSeries<DashboardPlotPoint>
+internal class DashboardStackedBarSeries : RadzenStackedBarSeries<DashboardPlotPoint>
 {
     [Parameter] public string NumberPattern { get; set; } = "0.##";
 
@@ -115,18 +121,20 @@ internal sealed class DashboardBarCategoryScale : ScaleBase
     private readonly string[] _categories;
     private readonly Dictionary<string, int> _indices;
     private readonly Dictionary<DashboardPlotPoint, double> _offsets;
-    private readonly DashboardBarSettings? _settings;
+    private readonly DashboardBandSettings? _settings;
+    private readonly double? _maxSize;
     private readonly int _seriesCount;
     private readonly int _maxSeriesItems;
 
     /// <summary>Сохраняет исходную область вывода и формирует индексы и смещения категорий.</summary>
     private DashboardBarCategoryScale(ScaleBase scale, string[] categories, Dictionary<DashboardPlotPoint, double> offsets,
-        DashboardBarSettings? settings, int seriesCount, int maxSeriesItems)
+        DashboardBandSettings? settings, double? maxSize, int seriesCount, int maxSeriesItems)
     {
         _categories = categories;
         _indices = categories.Select((category, index) => (category, index)).ToDictionary(entry => entry.category, entry => entry.index);
         _offsets = offsets;
         _settings = settings;
+        _maxSize = maxSize;
         _seriesCount = seriesCount;
         _maxSeriesItems = maxSeriesItems;
         Input = new ScaleRange { Start = -.5, End = categories.Length - .5 };
@@ -134,7 +142,7 @@ internal sealed class DashboardBarCategoryScale : ScaleBase
     }
 
     /// <summary>Рассчитывает смещения только для категорий с отсутствующими видимыми сериями.</summary>
-    public static ScaleBase? Center(RadzenChart? chart, ScaleBase scale, DashboardPlot plot)
+    public static ScaleBase? Center(RadzenChart? chart, ScaleBase scale, DashboardPlot plot, bool isColumn = false)
     {
         if (scale is DashboardBarCategoryScale)
             return scale;
@@ -169,7 +177,8 @@ internal sealed class DashboardBarCategoryScale : ScaleBase
 
         var visibleCategories = groups.Select(group => group.Key).ToHashSet();
         var categories = plot.Rows.Select(row => row.Label).Where(visibleCategories.Contains).Distinct().ToArray();
-        return new DashboardBarCategoryScale(scale, categories, offsets, plot.Bar, series.Length, series.Max(item => item.Data?.Count() ?? 0));
+        return new DashboardBarCategoryScale(scale, categories, offsets, isColumn ? plot.Column : plot.Bar,
+            isColumn ? plot.Column?.MaxWidth : plot.Bar?.MaxHeight, series.Length, series.Max(item => item.Data?.Count() ?? 0));
     }
 
     /// <summary>Задаёт границы порядковой шкалы с шагом в одну категорию.</summary>
@@ -203,7 +212,7 @@ internal sealed class DashboardBarCategoryScale : ScaleBase
         var band = _settings?.CategoryGap is double gap ? OutputSize / _categories.Length * (1 - gap)
             : OutputSize / (_maxSeriesItems + 2);
         var pitch = (band + BarMargin) / _seriesCount;
-        if (_settings?.MaxHeight is double cap && cap > 0)
+        if (_maxSize is double cap && cap > 0)
             pitch = Math.Min(pitch, cap + BarMargin);
 
         return item => item is DashboardPlotPoint point && _indices.TryGetValue(point.Label, out var index)
