@@ -73,6 +73,10 @@ else
                         </RadzenCategoryAxis>
                         <RadzenChartTooltipOptions Shared="true" Trigger="ChartTooltipTrigger.Axis" />
                     }
+                    else if (IsBar && Settings.Bar is { } bars)
+                    {
+                        <RadzenBarOptions MaxHeight="@(bars.MaxHeight > 0 ? bars.MaxHeight : null)" CategoryGap="@bars.CategoryGap" />
+                    }
                     else if (DashboardPlotTypes.Get(Kind).NumericX)
                     {
                         <RadzenCategoryAxis FormatString="@ChartOptions.Value.CompositeFormat" />

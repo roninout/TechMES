@@ -5,6 +5,7 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components.Authorization;
 using TechMES.Contracts.Param;
+using TechMES.Contracts.Scada;
 using TechMES.Web.Security;
 
 namespace TechMES.Web.Clients;
@@ -221,6 +222,30 @@ public sealed class ParamApiClient
     }
 
     private sealed record RuntimeTrendError(string? Code);
+
+    /// <summary>Читает числовые значения онлайн одним существующим batch-запросом SCADA.</summary>
+    internal async Task<Dictionary<string, double>> ReadNumericTagsAsync(List<string> tags, CancellationToken ct)
+    {
+        using var client = CreateClient();
+        using var response = await client.PostAsJsonAsync("api/scada/tags/read-batch",
+            new ScadaTagBatchReadRequest { TagNames = tags }, ct);
+        response.EnsureSuccessStatusCode();
+        var batch = await response.Content.ReadFromJsonAsync<ScadaTagBatchReadResponse>(cancellationToken: ct)
+            ?? throw new InvalidOperationException("Runtime returned an empty SCADA response.");
+
+        var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in batch.Items)
+        {
+            if (item.Success && item.Quality != ScadaTagQuality.Bad &&
+                double.TryParse(item.Value?.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var value) &&
+                double.IsFinite(value))
+            {
+                values[item.TagName] = value;
+            }
+        }
+
+        return values;
+    }
 
     /// <summary>
     /// Проверяет произвольный числовой Plant SCADA Variable Tag через Runtime.Service.

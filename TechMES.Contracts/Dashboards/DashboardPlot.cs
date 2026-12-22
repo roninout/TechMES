@@ -43,9 +43,20 @@ public enum DashboardChartKind
     ArcGauge
 }
 
-public enum DashboardAggregation { Last, Minimum, Maximum, Average }
+public enum DashboardAggregation { Last, Minimum, Maximum, Average, Runtime }
 
 public enum DashboardAreaFill { Gradient, Solid, None }
+public enum DashboardBarFill { Gradient, Solid, None }
+public enum DashboardBarLabelPosition { Auto, Top, Inside, Center }
+
+public sealed record DashboardBarSettings
+{
+    public string Legend { get; init; } = "";
+    public DashboardBarFill Fill { get; init; } = DashboardBarFill.Solid;
+    public DashboardBarLabelPosition LabelPosition { get; init; }
+    public double? MaxHeight { get; init; }
+    public double? CategoryGap { get; init; }
+}
 
 public sealed record DashboardPlot(
     int PeriodMinutes,
@@ -60,6 +71,7 @@ public sealed record DashboardPlot(
 
     public DashboardAreaFill? AreaFill { get; init; }
     public bool ShowDataLabels { get; init; }
+    public DashboardBarSettings? Bar { get; init; }
 
     /// <summary>Сохраняет прежний вид областей, пока тип заливки явно не выбран.</summary>
     public static DashboardAreaFill DefaultAreaFill(DashboardChartKind kind) =>
@@ -90,6 +102,11 @@ public static class DashboardPlotTypes
     public static bool IsArea(DashboardChartKind kind) =>
         kind is DashboardChartKind.Area or DashboardChartKind.RangeArea or
             DashboardChartKind.StackedArea or DashboardChartKind.FullStackedArea;
+
+    /// <summary>Определяет варианты горизонтальных баров с общими настройками.</summary>
+    public static bool IsBar(DashboardChartKind kind) =>
+        kind is DashboardChartKind.Bar or DashboardChartKind.RangeBar or
+            DashboardChartKind.StackedBar or DashboardChartKind.FullStackedBar;
 
     /// <summary>Возвращает поля и возможности графика для редактора и серверной проверки.</summary>
     public static DashboardPlotType Get(DashboardChartKind kind) => kind switch

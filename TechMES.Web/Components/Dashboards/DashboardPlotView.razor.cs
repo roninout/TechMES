@@ -13,12 +13,16 @@ public partial class DashboardPlotView : IAsyncDisposable
     [Parameter, EditorRequired] public DashboardChartKind Kind { get; set; }
     [Parameter, EditorRequired] public DashboardPlot Settings { get; set; } = default!;
 
+    private const int RuntimeRefreshSeconds = 5;
     private const string ChartStyle = "width:100%; height:100%; min-height:180px;";
     private readonly CancellationTokenSource _lifetime = new();
     private DashboardPlotPoint[] _points = [];
+    private readonly Dictionary<string, string> _runtimeAliases = new(StringComparer.OrdinalIgnoreCase);
     private string? _status;
     private Task? _polling;
     private bool _loading;
+    private bool IsBar => DashboardPlotTypes.IsBar(Kind);
+    private bool IsRuntime => IsBar && Settings.Aggregation == DashboardAggregation.Runtime;
     private double ScaleMinimum => Settings.Minimum ?? 0;
     private double ScaleMaximum => Settings.Maximum ?? 100;
 
@@ -31,10 +35,12 @@ public partial class DashboardPlotView : IAsyncDisposable
             _polling = PollAsync(token);
     }
 
-    /// <summary>Обновляет архивные значения раз в минуту до закрытия плитки.</summary>
+    /// <summary>Обновляет текущие значения или архив по интервалу выбранного типа.</summary>
     private async Task PollAsync(CancellationToken ct)
     {
-        using var timer = new PeriodicTimer(IsArea ? TimeSpan.FromSeconds(AreaRefreshSeconds) : TimeSpan.FromMinutes(1));
+        var interval = IsRuntime ? TimeSpan.FromSeconds(RuntimeRefreshSeconds)
+            : IsArea ? TimeSpan.FromSeconds(AreaRefreshSeconds) : TimeSpan.FromMinutes(1);
+        using var timer = new PeriodicTimer(interval);
 
         try
         {
@@ -57,7 +63,7 @@ public partial class DashboardPlotView : IAsyncDisposable
         }
     }
 
-    /// <summary>Обновляет снимок категорий или скользящее окно Area и обрабатывает сбои чтения.</summary>
+    /// <summary>Обновляет значения выбранного источника и обрабатывает сбои чтения.</summary>
     private async Task LoadAsync(CancellationToken ct)
     {
         if (_loading)
@@ -68,6 +74,8 @@ public partial class DashboardPlotView : IAsyncDisposable
         {
             if (IsArea)
                 await LoadAreaAsync(ct);
+            else if (IsRuntime)
+                await LoadRuntimeAsync(ct);
             else
                 await LoadSnapshotAsync(ct);
         }
@@ -77,7 +85,9 @@ public partial class DashboardPlotView : IAsyncDisposable
         }
         catch (Exception error) when (error is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException)
         {
-            _status = _points.Length > 0 ? "Archive update failed. Displaying the last successful result."
+            var source = IsRuntime ? "RunTime" : "Archive";
+            _status = _points.Length > 0 ? $"{source} update failed. Displaying the last successful result."
+                : IsRuntime ? "RunTime is unavailable. Retrying shortly."
                 : IsArea ? "The archive is busy or unavailable. Retrying shortly."
                 : "The archive is busy or unavailable. Retrying in one minute.";
         }
@@ -85,6 +95,39 @@ public partial class DashboardPlotView : IAsyncDisposable
         {
             _loading = false;
         }
+    }
+
+    /// <summary>Обновляет все бары одним чтением и разрешает ссылки Equipment.ITEM при необходимости.</summary>
+    private async Task LoadRuntimeAsync(CancellationToken ct)
+    {
+        var tags = Settings.Rows.SelectMany(row => row.Tags).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var requests = tags.Select(tag => _runtimeAliases.GetValueOrDefault(tag, tag.Trim()))
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var current = await ParamApi.ReadNumericTagsAsync(requests, ct);
+        var values = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var tag in tags)
+        {
+            if (current.TryGetValue(_runtimeAliases.GetValueOrDefault(tag, tag.Trim()), out var value))
+            {
+                values.Add(tag, value);
+                continue;
+            }
+
+            if (!tag.Contains('.'))
+                continue;
+
+            var check = await ParamApi.CheckNumericTagAsync(new ParamTagCheckRequest { TagName = tag, RequireTrend = false }, ct);
+            if (check.Found && check.CurrentValue is double resolvedValue && double.IsFinite(resolvedValue) &&
+                !string.IsNullOrWhiteSpace(check.TagName))
+            {
+                values.Add(tag, resolvedValue);
+                _runtimeAliases[tag] = check.TagName.Trim();
+            }
+        }
+
+        ct.ThrowIfCancellationRequested();
+        DisplaySnapshot(values, "No complete numeric values available from RunTime.");
     }
 
     /// <summary>Читает уникальные теги и сворачивает историю в одно значение для каждой категории.</summary>
@@ -107,13 +150,19 @@ public partial class DashboardPlotView : IAsyncDisposable
         }
 
         ct.ThrowIfCancellationRequested();
+        DisplaySnapshot(values, "No complete data in the selected archive period.");
+    }
+
+    /// <summary>Передаёт графику только строки с полным набором допустимых значений.</summary>
+    private void DisplaySnapshot(Dictionary<string, double> values, string emptyMessage)
+    {
         var points = Settings.Rows.Where(row => row.Tags.All(values.ContainsKey))
             .Select(row => new DashboardPlotPoint(row, row.Tags.Select(tag => values[tag]).ToArray()))
             .Where(point => point.Values.All(double.IsFinite) && point.Fits(Kind)).ToArray();
 
         _points = points;
         _status = points.Length == Settings.Rows.Length ? null
-            : points.Length == 0 ? "No complete data in the selected archive period."
+            : points.Length == 0 ? emptyMessage
             : $"Displayed {points.Length} of {Settings.Rows.Length} rows. Some rows have missing or invalid values.";
     }
 
@@ -141,7 +190,10 @@ public partial class DashboardPlotView : IAsyncDisposable
         }
 
         var groupBy = DashboardPlotTypes.Get(Kind).GroupLabel is not null;
-        foreach (var group in _points.GroupBy(point => groupBy ? point.Group : "", StringComparer.OrdinalIgnoreCase))
+        var defaultLegend = IsBar ? Settings.Bar?.Legend.Trim() ?? "" : "";
+        var groups = _points.GroupBy(point => groupBy && !string.IsNullOrWhiteSpace(point.Group) ? point.Group : defaultLegend,
+            StringComparer.OrdinalIgnoreCase);
+        foreach (var group in groups)
         {
             builder.AddContent(1, DashboardPlotSeries.Render(Kind, group.ToArray(),
                 string.IsNullOrWhiteSpace(group.Key) ? "Values" : group.Key, Settings, ChartOptions.Value));

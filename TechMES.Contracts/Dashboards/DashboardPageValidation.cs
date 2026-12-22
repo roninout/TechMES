@@ -94,8 +94,34 @@ public static class DashboardPageValidation
     {
         var type = DashboardPlotTypes.Get(kind);
         var isArea = DashboardPlotTypes.IsArea(kind);
-        if (plot is null || plot.PeriodMinutes is < 1 or > 60 || !Enum.IsDefined(plot.Aggregation))
-            return "Enter an archive period from 1 to 60 minutes and choose an aggregation.";
+        var isBar = DashboardPlotTypes.IsBar(kind);
+        if (plot is null || !Enum.IsDefined(plot.Aggregation))
+            return "Choose a value source.";
+
+        if (plot.Aggregation == DashboardAggregation.Runtime)
+        {
+            if (!isBar)
+                return "RunTime is available for Bar Chart.";
+        }
+        else if (plot.PeriodMinutes is < 1 or > 60)
+        {
+            return "Enter an archive period from 1 to 60 minutes.";
+        }
+
+        if (isBar && plot.Bar is { } bars)
+        {
+            if (bars.Legend is null || bars.Legend.Length > 120 ||
+                !Enum.IsDefined(bars.Fill) || !Enum.IsDefined(bars.LabelPosition))
+            {
+                return "Enter a legend up to 120 characters and choose a valid fill and label position.";
+            }
+
+            if (bars.MaxHeight is double height && (!double.IsFinite(height) || height < 0) ||
+                bars.CategoryGap is double gap && (!double.IsFinite(gap) || gap < 0 || gap > 1))
+            {
+                return "Enter a nonnegative maximum height and a category gap from 0 to 1.";
+            }
+        }
 
         if (isArea && plot.AreaFill is { } fill && !Enum.IsDefined(fill))
             return "Choose a valid area fill.";
@@ -119,7 +145,7 @@ public static class DashboardPageValidation
                 return "Enter a label, a valid color, and the fields required by this chart.";
             }
 
-            if (isArea && (row.Unit is null || row.Unit.Length > DashboardPen.MaxUnitLength))
+            if ((isArea || isBar) && (row.Unit is null || row.Unit.Length > DashboardPen.MaxUnitLength))
                 return $"Enter a pen unit up to {DashboardPen.MaxUnitLength} characters.";
 
             if (isArea && !Enum.IsDefined(row.LineStyle))

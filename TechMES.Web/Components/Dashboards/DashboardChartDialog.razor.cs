@@ -18,7 +18,11 @@ public partial class DashboardChartDialog : IDisposable
     private static readonly string[] PenTypes = ["Line", "Area"];
     private static readonly DashboardPenLineStyle[] PenLineStyles = Enum.GetValues<DashboardPenLineStyle>();
     private static readonly DashboardAreaFill[] AreaFills = Enum.GetValues<DashboardAreaFill>();
-    private static readonly DashboardAggregation[] Aggregations = Enum.GetValues<DashboardAggregation>();
+    private static readonly DashboardAggregation[] ArchiveAggregations =
+        [DashboardAggregation.Last, DashboardAggregation.Minimum, DashboardAggregation.Maximum, DashboardAggregation.Average];
+    private static readonly DashboardAggregation[] BarAggregations = [DashboardAggregation.Runtime, .. ArchiveAggregations];
+    private static readonly DashboardBarFill[] BarFills = Enum.GetValues<DashboardBarFill>();
+    private static readonly DashboardBarLabelPosition[] BarLabelPositions = Enum.GetValues<DashboardBarLabelPosition>();
 
     private readonly CancellationTokenSource _lifetime = new();
     private readonly List<PenInput> _pens = [];
@@ -31,10 +35,13 @@ public partial class DashboardChartDialog : IDisposable
     private bool _autoAreaScale = true;
     private DashboardAreaFill? _areaFill;
     private bool _showDataLabels;
+    private DashboardBarSettings _bar = new();
     private DashboardAreaFill SelectedAreaFill => _areaFill ?? DashboardPlot.DefaultAreaFill(_kind);
     private DashboardChartFamily SelectedFamily => DashboardChartCatalog.GetFamily(_kind);
     private DashboardPlotType PlotType => DashboardPlotTypes.Get(_kind);
     private bool IsArea => DashboardPlotTypes.IsArea(_kind);
+    private bool IsBar => DashboardPlotTypes.IsBar(_kind);
+    private bool IsRuntime => IsBar && _aggregation == DashboardAggregation.Runtime;
     private bool ShowPlotLegend => PlotType.HasScale && !PlotType.IsGauge ||
         _kind is DashboardChartKind.Pie or DashboardChartKind.Donut or DashboardChartKind.Funnel or DashboardChartKind.Pyramid or
         DashboardChartKind.Radar or DashboardChartKind.RadarColumn;
@@ -72,6 +79,7 @@ public partial class DashboardChartDialog : IDisposable
             _showLegend = plot.ShowLegend;
             _areaFill = plot.AreaFill;
             _showDataLabels = plot.ShowDataLabels;
+            _bar = plot.Bar ?? new();
             foreach (var row in plot.Rows)
             {
                 var input = new PlotRowInput(row.Color)
@@ -119,6 +127,9 @@ public partial class DashboardChartDialog : IDisposable
     {
         _error = null;
         _checkResults.Clear();
+        if (!IsBar && _aggregation == DashboardAggregation.Runtime)
+            _aggregation = DashboardAggregation.Last;
+
         if (_kind == DashboardChartKind.Trend)
             return;
 
@@ -176,13 +187,14 @@ public partial class DashboardChartDialog : IDisposable
             row.Label.Trim(), row.Group.Trim(), row.Color, PlotType.Fields.Select(field => row.Tags[field].Trim()).ToArray(),
             PlotType.HasSummary && row.Summary)
         {
-            Unit = IsArea ? row.Unit.Trim() : "",
+            Unit = IsArea || IsBar ? row.Unit.Trim() : "",
             LineStyle = IsArea ? row.LineStyle : DashboardPenLineStyle.Solid,
             Smooth = IsArea && row.Smooth
         }).ToArray())
     {
         AreaFill = IsArea ? _areaFill : null,
-        ShowDataLabels = IsArea && _showDataLabels
+        ShowDataLabels = (IsArea || IsBar) && _showDataLabels,
+        Bar = IsBar ? _bar with { Legend = _bar.Legend.Trim() } : null
     };
 
     /// <summary>Проверяет плитку и возвращает настройки в черновик страницы.</summary>
@@ -208,7 +220,8 @@ public partial class DashboardChartDialog : IDisposable
 
         try
         {
-            // Используем тот же вызов проверки, что и Calculations, и пробуем реальное чтение архива.
+            // Проверяем числовой тег тем же вызовом, что и Calculations.
+            var runtime = draft.Plot?.Aggregation == DashboardAggregation.Runtime;
             var now = DateTime.UtcNow;
             var to = DashboardPlotView.RoundTime(now, IsArea ? TimeSpan.TicksPerSecond * 5 : TimeSpan.TicksPerMinute);
             var minutes = IsArea ? draft.Plot!.PeriodMinutes : Math.Min(5, draft.Plot?.PeriodMinutes ?? draft.Trend.PeriodMinutes);
@@ -223,11 +236,19 @@ public partial class DashboardChartDialog : IDisposable
                 var check = await ParamApi.CheckNumericTagAsync(new ParamTagCheckRequest
                 {
                     TagName = tag,
-                    RequireTrend = true
+                    RequireTrend = !runtime
                 }, ct);
                 if (!check.Found)
                 {
-                    _checkResults.Add($"{tag}: {check.Message ?? "Trend tag check failed."}");
+                    _checkResults.Add($"{tag}: {check.Message ?? (runtime ? "Numeric tag check failed." : "Trend tag check failed.")}");
+                    continue;
+                }
+
+                if (runtime)
+                {
+                    var value = check.CurrentValue is double number && double.IsFinite(number)
+                        ? ChartOptions.Value.FormatValue(number) : "No numeric value";
+                    _checkResults.Add($"{tag}: {value}. {check.Message}");
                     continue;
                 }
 
@@ -247,7 +268,8 @@ public partial class DashboardChartDialog : IDisposable
         }
         catch (Exception error) when (error is HttpRequestException or JsonException or OperationCanceledException or InvalidOperationException)
         {
-            _error = "The trend check could not reach Runtime or the archive. Try again.";
+            _error = IsRuntime ? "The numeric tag check could not reach Runtime. Try again."
+                : "The trend check could not reach Runtime or the archive. Try again.";
         }
         finally
         {

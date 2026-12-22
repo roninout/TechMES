@@ -29,6 +29,8 @@ internal static class DashboardPlotSeries
         AddSpecificParameters(builder, kind, color, points);
         if (DashboardPlotTypes.IsArea(kind))
             AddAreaParameters(builder, kind, points, group, plot, options);
+        else if (DashboardPlotTypes.IsBar(kind))
+            AddBarParameters(builder, kind, points, group, plot, options);
         else if (kind is DashboardChartKind.Radar or DashboardChartKind.RadarColumn)
             builder.AddComponentParameter(48, "ValueFormatter", (Func<double, string>)options.FormatValue);
         else if (kind is DashboardChartKind.Heatmap or DashboardChartKind.Contour or DashboardChartKind.Bubble)
@@ -115,6 +117,74 @@ internal static class DashboardPlotSeries
         }
     };
 
+    /// <summary>Применяет индивидуальные цвета баров и общие настройки заливки и подписей.</summary>
+    private static void AddBarParameters(RenderTreeBuilder builder, DashboardChartKind kind, DashboardPlotPoint[] points,
+        string title, DashboardPlot plot, DashboardChartOptions options)
+    {
+        var fill = plot.Bar?.Fill switch
+        {
+            DashboardBarFill.Gradient => FillMode.Gradient,
+            DashboardBarFill.None => FillMode.None,
+            _ => FillMode.Solid
+        };
+        var colors = points.Select(point => point.Row.Color).ToArray();
+        builder.AddComponentParameter(50, "Fill", colors[0]);
+        builder.AddComponentParameter(51, "Fills", colors);
+        builder.AddComponentParameter(52, "FillMode", fill);
+
+        if (fill == FillMode.None)
+        {
+            builder.AddComponentParameter(53, "Stroke", colors[0]);
+            builder.AddComponentParameter(54, "Strokes", colors);
+            builder.AddComponentParameter(55, "StrokeWidth", 2d);
+        }
+
+        if (points.Any(point => !string.IsNullOrWhiteSpace(point.Row.Unit)))
+            builder.AddComponentParameter(56, "TooltipTemplate", BarTooltip(kind == DashboardChartKind.RangeBar, title, options));
+
+        if (plot.ShowDataLabels)
+        {
+            var position = plot.Bar?.LabelPosition switch
+            {
+                DashboardBarLabelPosition.Top => DataLabelPosition.Top,
+                DashboardBarLabelPosition.Inside => DataLabelPosition.Inside,
+                DashboardBarLabelPosition.Center => DataLabelPosition.Center,
+                _ => DataLabelPosition.Auto
+            };
+            builder.AddComponentParameter(57, "ChildContent", BarLabels(position, options));
+        }
+    }
+
+    /// <summary>Показывает категорию и единицу конкретного бара, в том числе обе границы Range Bar.</summary>
+    private static RenderFragment<DashboardPlotPoint> BarTooltip(bool isRange, string title, DashboardChartOptions options) =>
+        point => builder =>
+        {
+            var value = ScadaTrendChart.FormatPenValue(point.Value, point.Row.Unit, options.NumberPattern);
+            if (isRange)
+                value += " – " + ScadaTrendChart.FormatPenValue(point.Second, point.Row.Unit, options.NumberPattern);
+
+            builder.OpenElement(0, "div");
+            builder.AddAttribute(1, "class", "rz-chart-tooltip-title");
+            builder.AddContent(2, point.Label);
+            builder.CloseElement();
+            builder.OpenElement(3, "label");
+            builder.AddContent(4, $"{title}:");
+            builder.OpenElement(5, "span");
+            builder.AddAttribute(6, "class", "rz-chart-tooltip-item-value");
+            builder.AddContent(7, value);
+            builder.CloseElement();
+            builder.CloseElement();
+        };
+
+    /// <summary>Использует положение и точность подписей из настроек графика.</summary>
+    private static RenderFragment BarLabels(DataLabelPosition position, DashboardChartOptions options) => builder =>
+    {
+        builder.OpenComponent<RadzenSeriesDataLabels>(0);
+        builder.AddComponentParameter(1, nameof(RadzenSeriesDataLabels.Position), position);
+        builder.AddComponentParameter(2, nameof(RadzenSeriesDataLabels.FormatString), options.CompositeFormat);
+        builder.CloseComponent();
+    };
+
     /// <summary>Форматирует дополнительные числовые поля, которые Radzen не берёт из шкалы.</summary>
     private static RenderFragment<DashboardPlotPoint> NumericTooltip(DashboardChartKind kind, string group,
         DashboardChartOptions options) => point => builder =>
@@ -188,8 +258,7 @@ internal static class DashboardPlotSeries
                 builder.AddComponentParameter(5, "Stroke", color);
                 break;
 
-            case DashboardChartKind.Column or DashboardChartKind.Bar or DashboardChartKind.StackedBar or
-                 DashboardChartKind.StackedColumn or DashboardChartKind.FullStackedBar or DashboardChartKind.FullStackedColumn:
+            case DashboardChartKind.Column or DashboardChartKind.StackedColumn or DashboardChartKind.FullStackedColumn:
                 builder.AddComponentParameter(8, "Fill", color);
                 break;
 
@@ -197,12 +266,12 @@ internal static class DashboardPlotSeries
                 builder.AddComponentParameter(9, "Fills", points.Select(point => point.Row.Color).ToArray());
                 break;
 
-            case DashboardChartKind.RangeArea:
+            case DashboardChartKind.RangeArea or DashboardChartKind.RangeBar:
                 builder.AddComponentParameter(10, "MinProperty", first);
                 builder.AddComponentParameter(11, "MaxProperty", second);
                 break;
 
-            case DashboardChartKind.RangeBar or DashboardChartKind.RangeColumn:
+            case DashboardChartKind.RangeColumn:
                 builder.AddComponentParameter(10, "MinProperty", first);
                 builder.AddComponentParameter(11, "MaxProperty", second);
                 builder.AddComponentParameter(12, "Fill", color);
