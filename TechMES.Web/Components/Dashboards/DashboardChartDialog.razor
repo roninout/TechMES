@@ -90,6 +90,7 @@
         </ul>
     }
 
+    <p class="rz-text-secondary">Save applies chart settings to the page draft. Use Save page to write all changes to MainDB.</p>
     <div class="dashboard-settings-actions">
         <RadzenButton Text="Check" Icon="fact_check" IsBusy="@_checking" Click="@CheckAsync" />
         <RadzenButton Text="Save" Icon="save" Disabled="@_checking" Click="@Save" />
@@ -155,7 +156,7 @@
                     <RadzenTextBox @bind-Value="pen.Label" MaxLength="120" Disabled="@_checking" aria-label="Legend" />
                 </RadzenFormField>
                 <RadzenFormField Text="Unit" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-pen-unit">
-                    <RadzenTextBox @bind-Value="pen.Unit" MaxLength="@DashboardPen.MaxUnitLength"
+                    <RadzenTextBox @bind-Value="pen.Unit" Immediate="true" MaxLength="@DashboardPen.MaxUnitLength"
                                    Disabled="@_checking" aria-label="Unit" />
                 </RadzenFormField>
                 <DashboardColorPicker @bind-Value="pen.Color" Label="Pen color" Disabled="@_checking" />
@@ -330,7 +331,7 @@
                     </RadzenFormField>
                 }
                 <RadzenFormField Text="Unit" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-pen-unit">
-                    <RadzenTextBox @bind-Value="row.Unit" MaxLength="@DashboardPen.MaxUnitLength"
+                    <RadzenTextBox @bind-Value="row.Unit" Immediate="true" MaxLength="@DashboardPen.MaxUnitLength"
                                    Disabled="@_checking" aria-label="Unit" />
                 </RadzenFormField>
                 <DashboardColorPicker @bind-Value="row.Color" Label="Pen color" Disabled="@_checking" />
@@ -340,10 +341,13 @@
                         <RadzenDropDown TValue="DashboardPenLineStyle" @bind-Value="row.LineStyle" Data="@PenLineStyles"
                                         Disabled="@_checking" aria-label="Pen line style" />
                     </RadzenFormField>
-                    <div class="dashboard-settings-check">
-                        <RadzenCheckBox TValue="bool" @bind-Value="row.Smooth" Name="@smoothName" Disabled="@_checking" />
-                        <RadzenLabel Text="Smooth" Component="@smoothName" />
-                    </div>
+                    @if (!IsStep)
+                    {
+                        <div class="dashboard-settings-check">
+                            <RadzenCheckBox TValue="bool" @bind-Value="row.Smooth" Name="@smoothName" Disabled="@_checking" />
+                            <RadzenLabel Text="Smooth" Component="@smoothName" />
+                        </div>
+                    }
                 }
                 <RadzenButton Icon="remove_circle_outline" aria-label="@($"Remove pen {number}")" title="Remove pen"
                               Variant="Variant.Text" ButtonStyle="ButtonStyle.Danger"

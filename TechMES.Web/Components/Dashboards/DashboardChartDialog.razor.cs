@@ -42,6 +42,7 @@ public partial class DashboardChartDialog : IDisposable
     private DashboardPlotType PlotType => DashboardPlotTypes.Get(_kind);
     private bool IsArea => DashboardPlotTypes.IsArea(_kind);
     private bool IsTimeSeries => DashboardPlotTypes.IsTimeSeries(_kind);
+    private bool IsStep => DashboardPlotTypes.IsStep(_kind);
     private bool IsBand => DashboardPlotTypes.IsBand(_kind);
     private bool IsColumn => DashboardPlotTypes.IsColumn(_kind);
     private string MaxBandSizeLabel => IsColumn ? "Max Width" : "Max Height";
@@ -199,7 +200,7 @@ public partial class DashboardChartDialog : IDisposable
         {
             Unit = IsTimeSeries || IsBand ? row.Unit.Trim() : "",
             LineStyle = IsTimeSeries ? row.LineStyle : DashboardPenLineStyle.Solid,
-            Smooth = IsTimeSeries && row.Smooth
+            Smooth = IsTimeSeries && !IsStep && row.Smooth
         }).ToArray())
     {
         AreaFill = IsArea ? _areaFill : null,

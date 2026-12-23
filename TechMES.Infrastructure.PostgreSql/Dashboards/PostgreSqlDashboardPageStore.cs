@@ -45,17 +45,7 @@ public sealed class PostgreSqlDashboardPageStore(MainDatabaseFailover database) 
         if (!await reader.ReadAsync(ct))
             return null;
 
-        var tiles = JsonSerializer.Deserialize<DashboardTile[]>(reader.GetString(2), Json)
-            ?? throw new InvalidDataException("Dashboard tiles were not found in the saved page.");
-
-        // Страницы, сохранённые до появления настройки сетки, хранят координаты ячеек 12 × 100.
-        var grid = reader.IsDBNull(3)
-            ? DashboardGridSettings.Legacy
-            : JsonSerializer.Deserialize<DashboardGridSettings>(reader.GetString(3), Json);
-        if (grid is null || !grid.IsValid())
-            throw new InvalidDataException("The saved dashboard has invalid grid settings.");
-
-        return new DashboardPage(id, reader.GetInt64(0), reader.GetString(1), tiles) { Grid = grid };
+        return ReadPage(id, reader);
     }
 
     /// <inheritdoc />
@@ -66,14 +56,14 @@ public sealed class PostgreSqlDashboardPageStore(MainDatabaseFailover database) 
             INSERT INTO public.dashboard_page (id, title, tiles, grid, updated_by)
             VALUES (@id, @title, @tiles, @grid, @actor)
             ON CONFLICT (id) DO NOTHING
-            RETURNING revision;
+            RETURNING revision, title, tiles, grid;
             """;
         const string update = """
             UPDATE public.dashboard_page
             SET revision = revision + 1, title = @title, tiles = @tiles, grid = @grid,
                 updated_by = @actor, updated_at = now()
             WHERE id = @id AND revision = @revision
-            RETURNING revision;
+            RETURNING revision, title, tiles, grid;
             """;
 
         await using var connection = await database.OpenAsync(ct);
@@ -87,8 +77,24 @@ public sealed class PostgreSqlDashboardPageStore(MainDatabaseFailover database) 
         if (page.Revision != 0)
             command.Parameters.AddWithValue("revision", page.Revision);
 
-        return await command.ExecuteScalarAsync(ct) is long revision
-            ? page with { Title = page.Title.Trim(), Revision = revision }
-            : null;
+        // RETURNING читает сохранённый JSONB, а не возвращает исходный объект запроса.
+        await using var reader = await command.ExecuteReaderAsync(ct);
+        return await reader.ReadAsync(ct) ? ReadPage(page.Id, reader) : null;
+    }
+
+    /// <summary>Восстанавливает страницу из полей PostgreSQL одинаково при GET и после записи.</summary>
+    private static DashboardPage ReadPage(Guid id, NpgsqlDataReader reader)
+    {
+        var tiles = JsonSerializer.Deserialize<DashboardTile[]>(reader.GetString(2), Json)
+            ?? throw new InvalidDataException("Dashboard tiles were not found in the saved page.");
+
+        // Страницы, сохранённые до появления настройки сетки, хранят координаты ячеек 12 × 100.
+        var grid = reader.IsDBNull(3)
+            ? DashboardGridSettings.Legacy
+            : JsonSerializer.Deserialize<DashboardGridSettings>(reader.GetString(3), Json);
+        if (grid is null || !grid.IsValid())
+            throw new InvalidDataException("The saved dashboard has invalid grid settings.");
+
+        return new DashboardPage(id, reader.GetInt64(0), reader.GetString(1), tiles) { Grid = grid };
     }
 }

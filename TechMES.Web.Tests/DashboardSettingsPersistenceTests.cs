@@ -1,0 +1,162 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Http;
+using TechMES.Contracts.Dashboards;
+using TechMES.Web.Clients;
+
+namespace TechMES.Web.Tests;
+
+/// <summary>Проверяет полный HTTP/JSON цикл конфигурации Pages без подключения к рабочей MainDB.</summary>
+public sealed class DashboardSettingsPersistenceTests
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    // Все проверенные семейства, включая новые ступенчатые стили.
+    [Theory]
+    [InlineData(DashboardChartKind.Trend)]
+    [InlineData(DashboardChartKind.Area)]
+    [InlineData(DashboardChartKind.RangeArea)]
+    [InlineData(DashboardChartKind.StackedArea)]
+    [InlineData(DashboardChartKind.FullStackedArea)]
+    [InlineData(DashboardChartKind.StepArea)]
+    [InlineData(DashboardChartKind.Line)]
+    [InlineData(DashboardChartKind.StackedLine)]
+    [InlineData(DashboardChartKind.FullStackedLine)]
+    [InlineData(DashboardChartKind.StepLine)]
+    [InlineData(DashboardChartKind.Bar)]
+    [InlineData(DashboardChartKind.RangeBar)]
+    [InlineData(DashboardChartKind.StackedBar)]
+    [InlineData(DashboardChartKind.FullStackedBar)]
+    [InlineData(DashboardChartKind.NegativeStackedBar)]
+    [InlineData(DashboardChartKind.Column)]
+    [InlineData(DashboardChartKind.RangeColumn)]
+    [InlineData(DashboardChartKind.StackedColumn)]
+    [InlineData(DashboardChartKind.FullStackedColumn)]
+    public async Task SettingsSurviveSaveAndReopen(DashboardChartKind kind)
+    {
+        var page = CreatePage(kind);
+        Assert.Null(DashboardPageValidation.Validate(page));
+        string? storedJson = null;
+        var api = CreateClient(async (request, ct) =>
+        {
+            if (request.Method == HttpMethod.Post)
+            {
+                Assert.Equal("/api/dashboards/v2", request.RequestUri!.AbsolutePath);
+                var save = (await request.Content!.ReadFromJsonAsync<DashboardSaveRequest>(cancellationToken: ct))!;
+                Assert.Equal("tester", save.Actor);
+                Assert.Null(DashboardPageValidation.Validate(save.Page));
+                // Та же сериализация, что в PostgreSqlDashboardPageStore для JSONB.
+                storedJson = JsonSerializer.Serialize(save.Page with { Revision = save.Page.Revision + 1 }, Json);
+            }
+
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(storedJson!, System.Text.Encoding.UTF8, "application/json")
+            };
+        });
+
+        var saved = await api.SaveAsync(page, TestContext.Current.CancellationToken);
+        var reloaded = await api.GetAsync(page.Id, TestContext.Current.CancellationToken);
+        Assert.Equal(JsonSerializer.Serialize(saved, Json), JsonSerializer.Serialize(reloaded, Json));
+        if (kind == DashboardChartKind.Trend)
+        {
+            Assert.Equal("kg/m³", reloaded.Tiles[0].Trend.Pens[0].Unit);
+            return;
+        }
+
+        Assert.Equal("kg/m³", reloaded.Tiles[0].Plot!.Rows[0].Unit);
+        Assert.True(reloaded.Tiles[0].Plot!.ShowDataLabels);
+
+        var disabled = reloaded with
+        {
+            Tiles = [reloaded.Tiles[0] with { Plot = reloaded.Tiles[0].Plot! with { ShowDataLabels = false } }]
+        };
+        await api.SaveAsync(disabled, TestContext.Current.CancellationToken);
+        reloaded = await api.GetAsync(page.Id, TestContext.Current.CancellationToken);
+        Assert.False(reloaded.Tiles[0].Plot!.ShowDataLabels);
+        Assert.Equal("kg/m³", reloaded.Tiles[0].Plot!.Rows[0].Unit);
+    }
+
+    // Несовместимый Runtime не должен выдавать успешное сохранение.
+    [Fact]
+    public async Task RejectsOutdatedRuntime()
+    {
+        var api = CreateClient((request, _) =>
+        {
+            Assert.Equal("/api/dashboards/v2", request.RequestUri!.AbsolutePath);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        });
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            api.SaveAsync(CreatePage(DashboardChartKind.StepArea), TestContext.Current.CancellationToken));
+        Assert.Contains("older Pages contract", error.Message);
+    }
+
+    // Потерю любого поля в ответе MainDB нельзя считать успешным сохранением.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task RejectsMissingSettingsInSavedResponse(bool dropUnit)
+    {
+        var page = CreatePage(DashboardChartKind.Bar);
+        var tile = page.Tiles[0];
+        var plot = tile.Plot!;
+        var changed = dropUnit
+            ? plot with { Rows = [plot.Rows[0] with { Unit = "" }] }
+            : plot with { ShowDataLabels = false };
+        var api = CreateClient((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = JsonContent.Create(page with { Revision = 1, Tiles = [tile with { Plot = changed }] })
+        }));
+        await Assert.ThrowsAsync<InvalidDataException>(() => api.SaveAsync(page, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Формирует допустимую плитку с единицами, стилем и включёнными подписями.</summary>
+    private static DashboardPage CreatePage(DashboardChartKind kind)
+    {
+        var trend = new DashboardTrend(5, true, null, null, [new("TAG_1", "Pen", "#4076ed", false) { Unit = "kg/m³" }]);
+        var tile = new DashboardTile(Guid.NewGuid(), "Chart", 0, 0, 6, 4, trend) { Kind = kind };
+        if (kind != DashboardChartKind.Trend)
+        {
+            var tags = DashboardPlotTypes.Get(kind).Fields.Select((_, index) => $"TAG_{index + 1}").ToArray();
+            tile = tile with
+            {
+                Plot = new DashboardPlot(5, DashboardAggregation.Average, null, null, true,
+                    [new("Pen", "Series", "#4076ed", tags, false) { Unit = "kg/m³", LineStyle = DashboardPenLineStyle.Dashed }])
+                {
+                    ShowDataLabels = true,
+                    AreaFill = DashboardPlotTypes.IsArea(kind) ? DashboardAreaFill.Gradient : null,
+                    Bar = DashboardPlotTypes.IsBar(kind) ? new() { MaxHeight = 24, CategoryGap = .2 } : null,
+                    Column = DashboardPlotTypes.IsColumn(kind) ? new() { MaxWidth = 24, CategoryGap = .2 } : null
+                }
+            };
+        }
+        return new DashboardPage(Guid.NewGuid(), 0, "Test", [tile]);
+    }
+
+    /// <summary>Создаёт клиент с имитированным Runtime и авторизованным тестовым пользователем.</summary>
+    private static DashboardApiClient CreateClient(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send)
+    {
+        var factory = new TestFactory(send);
+        return new DashboardApiClient(factory, new ParamApiClient(factory, new TestAuthentication(), new HttpContextAccessor()));
+    }
+
+    private sealed class TestFactory(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : IHttpClientFactory
+    {
+        public HttpClient CreateClient(string name) => new(new TestHandler(send)) { BaseAddress = new Uri("http://runtime/") };
+    }
+
+    private sealed class TestHandler(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            send(request, cancellationToken);
+    }
+
+    private sealed class TestAuthentication : AuthenticationStateProvider
+    {
+        public override Task<AuthenticationState> GetAuthenticationStateAsync() => Task.FromResult(new AuthenticationState(
+            new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "tester")], "test"))));
+    }
+}

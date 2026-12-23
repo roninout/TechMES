@@ -15,8 +15,14 @@ public static class DashboardEndpoints
         var group = app.MapGroup("/api/dashboards");
         group.MapGet("", ListAsync);
         group.MapGet("/{id:guid}", GetAsync);
-        group.MapPost("", SaveAsync);
+        // Старый Web не должен перезаписывать новые поля конфигурацией устаревшего контракта.
+        group.MapPost("", RejectLegacySave);
+        group.MapPost("/v2", SaveAsync);
     }
+
+    /// <summary>Отклоняет сохранение из старого Web, чтобы не потерять настройки новых графиков.</summary>
+    private static IResult RejectLegacySave() =>
+        Results.Problem("Update TechMES Web and Runtime Service to the same version before saving Pages.", statusCode: 409);
 
     /// <summary>Возвращает заголовки страниц из MainDB.</summary>
     private static Task<IResult> ListAsync(IDashboardPageStore store, ILoggerFactory logger, CancellationToken ct) =>

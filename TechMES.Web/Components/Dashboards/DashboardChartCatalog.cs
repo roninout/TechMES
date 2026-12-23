@@ -9,10 +9,10 @@ internal static class DashboardChartCatalog
     public static IReadOnlyList<DashboardChartFamily> Families { get; } =
     [
         new("Trend", "\uE8E5", DashboardChartKind.Trend),
-        new("Area Chart", "\uE770", Area, RangeArea, StackedArea, FullStackedArea),
+        new("Area Chart", "\uE770", Area, RangeArea, StackedArea, FullStackedArea, StepArea),
         new("Bar Chart", "\uE00D", Bar, RangeBar, StackedBar, FullStackedBar, NegativeStackedBar),
         new("Column Chart", "\uE015", Column, RangeColumn, StackedColumn, FullStackedColumn),
-        new("Line Chart", "\uE922", Line, StackedLine, FullStackedLine),
+        new("Line Chart", "\uE922", Line, StackedLine, FullStackedLine, StepLine),
         new("Waterfall Chart", "\uEA00", Waterfall, HorizontalWaterfall),
         new("Part-to-Whole Charts", "\uF724", Pie, Donut, Funnel, Pyramid),
         new("Scatter & Bubble", "\uE268", Scatter, Bubble, Contour),

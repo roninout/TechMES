@@ -41,7 +41,9 @@ public enum DashboardChartKind
     RadialGauge,
     LinearGauge,
     ArcGauge,
-    NegativeStackedBar
+    NegativeStackedBar,
+    StepLine,
+    StepArea
 }
 
 public enum DashboardAggregation { Last, Minimum, Maximum, Average, Runtime }
@@ -93,7 +95,7 @@ public sealed record DashboardPlot(
 
     /// <summary>Сохраняет прежний вид областей, пока тип заливки явно не выбран.</summary>
     public static DashboardAreaFill DefaultAreaFill(DashboardChartKind kind) =>
-        kind == DashboardChartKind.Area ? DashboardAreaFill.Gradient : DashboardAreaFill.Solid;
+        kind is DashboardChartKind.Area or DashboardChartKind.StepArea ? DashboardAreaFill.Gradient : DashboardAreaFill.Solid;
 }
 
 public sealed record DashboardPlotRow(string Label, string Group, string Color, string[] Tags, bool Summary)
@@ -118,12 +120,16 @@ public static class DashboardPlotTypes
 {
     /// <summary>Определяет стили Area, где каждая строка задаёт отдельную временную серию.</summary>
     public static bool IsArea(DashboardChartKind kind) =>
-        kind is DashboardChartKind.Area or DashboardChartKind.RangeArea or
+        kind is DashboardChartKind.Area or DashboardChartKind.StepArea or DashboardChartKind.RangeArea or
             DashboardChartKind.StackedArea or DashboardChartKind.FullStackedArea;
 
     /// <summary>Определяет стили Line Chart, где каждое перо отображает архивный ряд.</summary>
     public static bool IsLine(DashboardChartKind kind) =>
-        kind is DashboardChartKind.Line or DashboardChartKind.StackedLine or DashboardChartKind.FullStackedLine;
+        kind is DashboardChartKind.Line or DashboardChartKind.StepLine or DashboardChartKind.StackedLine or DashboardChartKind.FullStackedLine;
+
+    /// <summary>Определяет ступенчатые графики, в которых сглаживание не используется.</summary>
+    public static bool IsStep(DashboardChartKind kind) =>
+        kind is DashboardChartKind.StepLine or DashboardChartKind.StepArea;
 
     /// <summary>Определяет графики с общей временной шкалой, архивными перьями и масштабированием.</summary>
     public static bool IsTimeSeries(DashboardChartKind kind) => IsArea(kind) || IsLine(kind);
@@ -146,7 +152,9 @@ public static class DashboardPlotTypes
     {
         DashboardChartKind.Trend => new("Trend", []),
         DashboardChartKind.Line => Category("Line"),
+        DashboardChartKind.StepLine => Category("Step line"),
         DashboardChartKind.Area => Category("Area"),
+        DashboardChartKind.StepArea => Category("Step area"),
         DashboardChartKind.Column => Category("Column"),
         DashboardChartKind.Bar => Category("Bar"),
         DashboardChartKind.StackedColumn => Category("Stacked column"),

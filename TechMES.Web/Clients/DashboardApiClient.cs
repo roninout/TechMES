@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using TechMES.Contracts.Dashboards;
 using TechMES.Contracts.Param;
@@ -31,8 +32,25 @@ public sealed class DashboardApiClient(IHttpClientFactory clients, ParamApiClien
 
         using var client = clients.CreateClient("RuntimeService");
         var request = new DashboardSaveRequest(page, actor.Actor, actor.ActorGroups?.ToArray());
-        using var response = await client.PostAsJsonAsync("api/dashboards", request, ct);
-        return await ReadAsync<DashboardPage>(response, ct);
+        // Отдельный маршрут защищает от записи в Runtime со старым контрактом, включая резервный узел.
+        using var response = await client.PostAsJsonAsync("api/dashboards/v2", request, ct);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            throw new InvalidDataException("Runtime Service uses an older Pages contract. Update Web and both Runtime nodes before saving.");
+
+        var saved = await ReadAsync<DashboardPage>(response, ct);
+        VerifySavedPage(page, saved);
+        return saved;
+    }
+
+    /// <summary>Проверяет всю конфигурацию плиток и сетки, возвращённую из MainDB, исключая новую ревизию.</summary>
+    private static void VerifySavedPage(DashboardPage expected, DashboardPage saved)
+    {
+        if (saved.Id != expected.Id || saved.Title != expected.Title.Trim() || saved.Grid != expected.Grid ||
+            saved.Revision <= expected.Revision ||
+            JsonSerializer.Serialize(saved.Tiles) != JsonSerializer.Serialize(expected.Tiles))
+        {
+            throw new InvalidDataException("MainDB returned different chart settings. Reopen the page and check Runtime versions before saving again.");
+        }
     }
 
     /// <summary>Читает ответ Runtime и передаёт диагностическое сообщение в редактор при сбое.</summary>

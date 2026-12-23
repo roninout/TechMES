@@ -67,11 +67,16 @@ internal static class DashboardPlotSeries
 
         builder.AddComponentParameter(38, "Stroke", row.Color);
         builder.AddComponentParameter(42, "LineType", lineType);
-        builder.AddComponentParameter(43, "Smooth", row.Smooth);
+        // Step использует штатную интерполяцию Radzen без искусственных архивных точек.
+        // Не передаём Smooth одновременно: его setter может заменить интерполяцию.
+        if (DashboardPlotTypes.IsStep(kind))
+            builder.AddComponentParameter(43, "Interpolation", Interpolation.Step);
+        else
+            builder.AddComponentParameter(43, "Smooth", row.Smooth);
         if (!string.IsNullOrWhiteSpace(row.Unit))
             builder.AddComponentParameter(44, "TooltipTemplate", TimeSeriesTooltip(kind, row, title, options));
 
-        var markSinglePoint = (kind == DashboardChartKind.Area || kind == DashboardChartKind.Line) && points.Length == 1;
+        var markSinglePoint = (kind is DashboardChartKind.Area or DashboardChartKind.Line or DashboardChartKind.StepArea or DashboardChartKind.StepLine) && points.Length == 1;
         builder.AddComponentParameter(45, "ChildContent", TimeSeriesDecorations(kind, row, markSinglePoint, plot.ShowDataLabels, options, lastVisible));
     }
 
@@ -233,8 +238,8 @@ internal static class DashboardPlotSeries
     /// <summary>Сопоставляет тип графика с компонентом серии Radzen.</summary>
     private static Type Component(DashboardChartKind kind) => kind switch
     {
-        DashboardChartKind.Line or DashboardChartKind.Sparkline => typeof(RadzenLineSeries<DashboardPlotPoint>),
-        DashboardChartKind.Area => typeof(RadzenAreaSeries<DashboardPlotPoint>),
+        DashboardChartKind.Line or DashboardChartKind.StepLine or DashboardChartKind.Sparkline => typeof(RadzenLineSeries<DashboardPlotPoint>),
+        DashboardChartKind.Area or DashboardChartKind.StepArea => typeof(RadzenAreaSeries<DashboardPlotPoint>),
         DashboardChartKind.Bar => typeof(DashboardBarSeries),
         DashboardChartKind.Column => typeof(DashboardColumnSeries),
         DashboardChartKind.StackedArea => typeof(RadzenStackedAreaSeries<DashboardPlotPoint>),
