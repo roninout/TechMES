@@ -113,6 +113,8 @@ public sealed class DashboardSettingsPersistenceTests
         // Сохраняем не только значения по умолчанию, но и изменённый пользователем параметр.
         var changed = definitions.First(option => option.IsToggle);
         settings[changed.Key] = (!bool.Parse(changed.Default)).ToString();
+        if (DashboardSpecialOptions.IsWaterfall(kind))
+            settings["LegendText"] = "Материальный баланс";
         var plot = tile.Plot! with
         {
             Minimum = DashboardPlotTypes.Get(kind).IsGauge ? 0 : null,
@@ -194,6 +196,37 @@ public sealed class DashboardSettingsPersistenceTests
         Assert.True(saved.Plot.Rows[0].Summary);
         Assert.Equal("kg/m³", saved.Plot.Rows[0].Unit);
         Assert.Equal("False", DashboardSpecialOptions.Read(DashboardChartKind.Scatter, special, "Grid"));
+    }
+
+    /// <summary>Проверяет пользовательскую легенду Waterfall, включая сохранение при скрытой легенде.</summary>
+    [Theory]
+    [InlineData(DashboardChartKind.Waterfall)]
+    [InlineData(DashboardChartKind.HorizontalWaterfall)]
+    public void WaterfallLegendSurvivesHiddenLegendAndReopen(DashboardChartKind kind)
+    {
+        var page = CreatePage(kind);
+        var tile = page.Tiles[0];
+        var special = new DashboardSpecialSettings(new() { ["LegendText"] = "Материальный баланс", ["Legend"] = "Top" });
+        tile = tile with { Plot = tile.Plot! with { Special = special, ShowLegend = false } };
+        Assert.Null(DashboardPageValidation.Validate(page with { Tiles = [tile] }));
+
+        using var dialog = new TestDialog(tile);
+        var draft = dialog.GetDraft();
+        var saved = JsonSerializer.Deserialize<DashboardTile>(JsonSerializer.Serialize(draft, Json), Json)!;
+        Assert.False(saved.Plot!.ShowLegend);
+        Assert.Equal("Материальный баланс", saved.Plot.Special!.Values["LegendText"]);
+        Assert.Equal("Top", saved.Plot.Special.Values["Legend"]);
+
+        // Повторное включение легенды использует сохранённое имя, а не Values.
+        using var reopened = new TestDialog(saved with { Plot = saved.Plot with { ShowLegend = true } });
+        var visible = reopened.GetDraft().Plot!;
+        Assert.True(visible.ShowLegend);
+        Assert.Equal("Материальный баланс", new DashboardSpecialReader(kind, visible.Special).WaterfallLegend());
+        Assert.Equal("Values", new DashboardSpecialReader(kind, null).WaterfallLegend());
+        Assert.Equal("Values", new DashboardSpecialReader(kind, new(new() { ["Legend"] = "Bottom" })).WaterfallLegend());
+        Assert.Equal("Values", new DashboardSpecialReader(kind, new(new() { ["LegendText"] = "   " })).WaterfallLegend());
+        Assert.NotNull(DashboardSpecialOptions.Validate(kind, new(new() { ["LegendText"] = new string('x', 121) })));
+        Assert.NotNull(DashboardSpecialOptions.Validate(DashboardChartKind.Pie, special));
     }
 
     /// <summary>Итоговые строки не меняют накопление и не используют значение собственного тега.</summary>

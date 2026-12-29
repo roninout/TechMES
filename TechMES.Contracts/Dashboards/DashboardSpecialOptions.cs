@@ -9,8 +9,11 @@ public sealed record DashboardSpecialSettings(Dictionary<string, string> Values)
 public sealed record DashboardSpecialOption(string Key, string Label, string Default, string[]? Choices = null,
     double? Min = null, double? Max = null, bool Color = false)
 {
+    /// <summary>Ограничение длины свободного текста; null для остальных типов параметров.</summary>
+    public int? MaxTextLength { get; init; }
+    public bool IsText => MaxTextLength.HasValue;
     public bool IsNumber => Min.HasValue;
-    public bool IsToggle => Choices is null && !IsNumber && !Color;
+    public bool IsToggle => Choices is null && !IsNumber && !Color && !IsText;
 }
 
 /// <summary>Единый каталог параметров, используемый редактором, проверкой и визуализацией.</summary>
@@ -35,6 +38,7 @@ public static class DashboardSpecialOptions
     private static readonly DashboardSpecialOption[] Financial = [Legend, Grid, Stroke,
         Color("BullColor", "Rising color", "#16a34a"), Color("BearColor", "Falling color", "#dc3545"), Width];
     private static readonly DashboardSpecialOption[] Waterfall = [Grid, Legend, Labels, Fill, Stroke, Width,
+        new DashboardSpecialOption("LegendText", "Legend", "Values") { MaxTextLength = 120 },
         Number("CategoryGap", "Category gap", .2, 0, 1), Color("PositiveColor", "Positive color", "#16a34a"),
         Color("NegativeColor", "Negative color", "#dc3545"), Color("SummaryColor", "Total color", "#4076ed")];
     private static readonly DashboardSpecialOption[] Radar = [Legend, Palette, Stroke,
@@ -114,6 +118,7 @@ public static class DashboardSpecialOptions
             if (!definitions.TryGetValue(key, out var option) || value is null ||
                 (option.IsNumber ? !double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number) || number < option.Min || number > option.Max :
                  option.Color ? value.Length is not (7 or 9) || value[0] != '#' || !value.Skip(1).All(char.IsAsciiHexDigit) :
+                 option.IsText ? value.Length > option.MaxTextLength!.Value :
                  option.IsToggle ? !bool.TryParse(value, out _) : !option.Choices!.Contains(value)))
                 return $"Invalid chart setting: {key}.";
         }

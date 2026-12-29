@@ -25,6 +25,13 @@ internal sealed class DashboardSpecialReader(DashboardChartKind kind, DashboardS
     /// <summary>Преобразует выбранный вариант в перечисление Radzen.</summary>
     public T Choice<T>(string key) where T : struct, Enum => Enum.Parse<T>(Text(key));
 
+    /// <summary>Возвращает название общей серии Waterfall, сохраняя Values для пустого имени и старых плиток.</summary>
+    public string WaterfallLegend()
+    {
+        var title = Text("LegendText").Trim();
+        return string.IsNullOrEmpty(title) ? "Values" : title;
+    }
+
     /// <summary>Не приписывает общую единицу значениям с разными единицами.</summary>
     public static string CommonUnit(IEnumerable<DashboardPlotPoint> points)
     {

@@ -367,10 +367,14 @@
         <div class="dashboard-settings-row">
             @WaterfallField("Width")
             @WaterfallField("CategoryGap")
-            @PlotLegendOption
         </div>
         <div class="dashboard-settings-row">
+            @if (_showLegend)
+            {
+                @WaterfallField("LegendText")
+            }
             @WaterfallField("Legend", disabled: !_showLegend)
+            @PlotLegendOption
             @WaterfallField("LabelPosition", disabled: !_showDataLabels)
             <div class="dashboard-settings-check">
                 <RadzenCheckBox TValue="bool" @bind-Value="_showDataLabels" Name="DashboardWaterfallLabels" Disabled="@_checking" />
@@ -389,6 +393,12 @@
             {
                 <DashboardColorPicker Value="@SpecialValue(option)" ValueChanged="@(value => SetSpecial(option, value))"
                                       Label="@option.Label" Disabled="@_checking" />
+            }
+            else if (option.IsText)
+            {
+                <RadzenTextBox Value="@SpecialValue(option)" ValueChanged="@(value => SetSpecial(option, value))"
+                               MaxLength="@(option.MaxTextLength.GetValueOrDefault())" Immediate="true"
+                               Disabled="@(_checking || disabled)" aria-label="@option.Label" />
             }
             else if (option.IsNumber)
             {

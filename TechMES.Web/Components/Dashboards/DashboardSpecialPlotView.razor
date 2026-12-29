@@ -141,7 +141,11 @@
         // Для Waterfall приводим отображаемое значение Total к геометрии Radzen для текущего снимка.
         var points = DashboardSpecialOptions.IsWaterfall(Kind) ? DashboardPlotPoint.WithWaterfallTotals(Points) : Points;
         foreach (var group in points.GroupBy(point => groupBy ? point.Group : "", StringComparer.OrdinalIgnoreCase))
-            builder.AddContent(1, DashboardPlotSeries.RenderSpecial(Kind, group.ToArray(),
-                string.IsNullOrWhiteSpace(group.Key) ? "Values" : group.Key, Settings, ChartOptions.Value));
+        {
+            // Название Waterfall относится ко всей серии, а не к отдельной категории или перу.
+            var title = DashboardSpecialOptions.IsWaterfall(Kind) ? Options.WaterfallLegend() :
+                string.IsNullOrWhiteSpace(group.Key) ? "Values" : group.Key;
+            builder.AddContent(1, DashboardPlotSeries.RenderSpecial(Kind, group.ToArray(), title, Settings, ChartOptions.Value));
+        }
     };
 }
