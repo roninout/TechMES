@@ -100,8 +100,8 @@ public static class DashboardPageValidation
 
         if (plot.Aggregation == DashboardAggregation.Runtime)
         {
-            if (!isBand)
-                return "RunTime is available for Bar and Column Chart.";
+            if (!DashboardSpecialOptions.SupportsRuntime(kind))
+                return "RunTime is not available for this historical chart.";
         }
         else if (plot.PeriodMinutes is < 1 or > 60)
         {
@@ -123,6 +123,9 @@ public static class DashboardPageValidation
                 return "Enter a nonnegative maximum size and a category gap from 0 to 1.";
             }
         }
+
+        if (DashboardSpecialOptions.IsSpecial(kind) && DashboardSpecialOptions.Validate(kind, plot.Special) is { } specialError)
+            return specialError;
 
         if (DashboardPlotTypes.IsArea(kind) && plot.AreaFill is { } fill && !Enum.IsDefined(fill))
             return "Choose a valid area fill.";
@@ -146,10 +149,10 @@ public static class DashboardPageValidation
                 return "Enter a label, a valid color, and the fields required by this chart.";
             }
 
-            if ((isTimeSeries || isBand) && (row.Unit is null || row.Unit.Length > DashboardPen.MaxUnitLength))
+            if ((isTimeSeries || isBand || DashboardSpecialOptions.IsSpecial(kind)) && (row.Unit is null || row.Unit.Length > DashboardPen.MaxUnitLength))
                 return $"Enter a pen unit up to {DashboardPen.MaxUnitLength} characters.";
 
-            if (isTimeSeries && !Enum.IsDefined(row.LineStyle))
+            if ((DashboardSpecialOptions.UsesHistory(kind) || kind == DashboardChartKind.HighLow) && !Enum.IsDefined(row.LineStyle))
                 return "Choose a valid pen line style.";
 
             if (kind == DashboardChartKind.Sankey &&

@@ -88,6 +88,8 @@ public sealed record DashboardPlot(
     public bool ShowDataLabels { get; init; }
     public DashboardBarSettings? Bar { get; init; }
     public DashboardColumnSettings? Column { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DashboardSpecialSettings? Special { get; init; }
 
     /// <summary>Возвращает параметры полос выбранной ориентации без изменения сохранённых Bar.</summary>
     public DashboardBandSettings? GetBandSettings(DashboardChartKind kind) =>

@@ -9,7 +9,7 @@ using TechMES.Web.Settings;
 namespace TechMES.Web.Components.Dashboards;
 
 /// <summary>Соединяет типы Radzen с полями соответствующей строки редактора.</summary>
-internal static class DashboardPlotSeries
+internal static partial class DashboardPlotSeries
 {
     /// <summary>Создаёт серию Radzen и передаёт ей данные и общие поля.</summary>
     public static RenderFragment Render(DashboardChartKind kind, DashboardPlotPoint[] points, string group,

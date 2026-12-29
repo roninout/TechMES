@@ -24,7 +24,8 @@ public partial class DashboardPlotView : IAsyncDisposable
     private bool IsBar => DashboardPlotTypes.IsBar(Kind);
     private bool IsColumn => DashboardPlotTypes.IsColumn(Kind);
     private bool IsBand => DashboardPlotTypes.IsBand(Kind);
-    private bool IsRuntime => IsBand && Settings.Aggregation == DashboardAggregation.Runtime;
+    private bool UsesHistory => DashboardSpecialOptions.UsesHistory(Kind);
+    private bool IsRuntime => DashboardSpecialOptions.SupportsRuntime(Kind) && Settings.Aggregation == DashboardAggregation.Runtime;
     private double ScaleMinimum => Settings.Minimum ?? 0;
     private double ScaleMaximum => Settings.Maximum ?? 100;
 
@@ -41,7 +42,7 @@ public partial class DashboardPlotView : IAsyncDisposable
     private async Task PollAsync(CancellationToken ct)
     {
         var interval = IsRuntime ? TimeSpan.FromSeconds(RuntimeRefreshSeconds)
-            : IsTimeSeries ? TimeSpan.FromSeconds(TimeSeriesRefreshSeconds) : TimeSpan.FromMinutes(1);
+            : UsesHistory ? TimeSpan.FromSeconds(TimeSeriesRefreshSeconds) : TimeSpan.FromMinutes(1);
         using var timer = new PeriodicTimer(interval);
 
         try
@@ -74,7 +75,7 @@ public partial class DashboardPlotView : IAsyncDisposable
         _loading = true;
         try
         {
-            if (IsTimeSeries)
+            if (UsesHistory)
                 await LoadTimeSeriesAsync(ct);
             else if (IsRuntime)
                 await LoadRuntimeAsync(ct);
@@ -90,7 +91,7 @@ public partial class DashboardPlotView : IAsyncDisposable
             var source = IsRuntime ? "RunTime" : "Archive";
             _status = _points.Length > 0 ? $"{source} update failed. Displaying the last successful result."
                 : IsRuntime ? "RunTime is unavailable. Retrying shortly."
-                : IsTimeSeries ? "The archive is busy or unavailable. Retrying shortly."
+                : UsesHistory ? "The archive is busy or unavailable. Retrying shortly."
                 : "The archive is busy or unavailable. Retrying in one minute.";
         }
         finally

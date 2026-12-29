@@ -80,6 +80,72 @@ public sealed class DashboardSettingsPersistenceTests
         Assert.Equal("kg/m³", reloaded.Tiles[0].Plot!.Rows[0].Unit);
     }
 
+    // Все новые типы сохраняют параметры, Unit, подписи и выбранный источник в JSONB.
+    public static IEnumerable<object[]> SpecialKinds => Enum.GetValues<DashboardChartKind>()
+        .Where(DashboardSpecialOptions.IsSpecial).Select(kind => new object[] { kind });
+
+    [Theory]
+    [MemberData(nameof(SpecialKinds))]
+    public async Task SpecialSettingsSurviveSaveAndReopen(DashboardChartKind kind)
+    {
+        var page = CreatePage(kind);
+        var tile = page.Tiles[0];
+        var definitions = DashboardSpecialOptions.For(kind);
+        var settings = definitions.ToDictionary(option => option.Key, option => option.Default);
+        // Сохраняем не только значения по умолчанию, но и изменённый пользователем параметр.
+        var changed = definitions.First(option => option.IsToggle);
+        settings[changed.Key] = (!bool.Parse(changed.Default)).ToString();
+        var plot = tile.Plot! with
+        {
+            Minimum = DashboardPlotTypes.Get(kind).IsGauge ? 0 : null,
+            Maximum = DashboardPlotTypes.Get(kind).IsGauge ? 100 : null,
+            Aggregation = DashboardSpecialOptions.SupportsRuntime(kind) ? DashboardAggregation.Runtime : DashboardAggregation.Last,
+            Special = new(settings),
+            ShowDataLabels = DashboardSpecialOptions.SupportsLabels(kind)
+        };
+        page = page with { Tiles = [tile with { Plot = plot }] };
+        Assert.Null(DashboardPageValidation.Validate(page));
+        string? storedJson = null;
+        var api = CreateClient(async (request, ct) =>
+        {
+            if (request.Method == HttpMethod.Post)
+            {
+                var save = (await request.Content!.ReadFromJsonAsync<DashboardSaveRequest>(cancellationToken: ct))!;
+                Assert.Null(DashboardPageValidation.Validate(save.Page));
+                var saved = save.Page with { Revision = save.Page.Revision + 1 };
+                // PostgreSQL JSONB не гарантирует исходный порядок ключей объекта.
+                var reordered = saved.Tiles[0].Plot!.Special!.Values.Reverse().ToDictionary();
+                saved = saved with { Tiles = [saved.Tiles[0] with { Plot = saved.Tiles[0].Plot! with { Special = new(reordered) } }] };
+                storedJson = JsonSerializer.Serialize(saved, Json);
+            }
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(storedJson!, System.Text.Encoding.UTF8, "application/json")
+            };
+        });
+
+        await api.SaveAsync(page, TestContext.Current.CancellationToken);
+        var reopened = await api.GetAsync(page.Id, TestContext.Current.CancellationToken);
+        var actual = reopened.Tiles[0].Plot!;
+        Assert.Equal(plot.Aggregation, actual.Aggregation);
+        Assert.Equal(plot.ShowDataLabels, actual.ShowDataLabels);
+        Assert.Equal("kg/m³", actual.Rows[0].Unit);
+        foreach (var (key, value) in settings)
+            Assert.Equal(value, actual.Special!.Values[key]);
+        Assert.NotNull(DashboardSpecialOptions.Validate(kind, new(new() { ["Unknown"] = "1" })));
+    }
+
+    // Проверяем ограничение значений и запрет снимка RunTime для исторического Sparkline.
+    [Fact]
+    public void SpecialSettingsRejectInvalidRanges()
+    {
+        Assert.NotNull(DashboardSpecialOptions.Validate(DashboardChartKind.Bubble, new(new() { ["MinSize"] = "40", ["MaxSize"] = "10" })));
+        Assert.NotNull(DashboardSpecialOptions.Validate(DashboardChartKind.Scatter, new(new() { ["ManualX"] = "True", ["XMin"] = "100", ["XMax"] = "0" })));
+        Assert.NotNull(DashboardSpecialOptions.Validate(DashboardChartKind.LinearGauge, new(new() { ["TickStep"] = "NaN" })));
+        Assert.False(DashboardSpecialOptions.SupportsRuntime(DashboardChartKind.Sparkline));
+        Assert.True(DashboardSpecialOptions.UsesHistory(DashboardChartKind.Sparkline));
+    }
+
     // Несовместимый Runtime не должен выдавать успешное сохранение.
     [Fact]
     public async Task RejectsOutdatedRuntime()

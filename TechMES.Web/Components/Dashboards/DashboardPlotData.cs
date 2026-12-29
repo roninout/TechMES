@@ -3,7 +3,7 @@ using TechMES.Contracts.Dashboards;
 namespace TechMES.Web.Components.Dashboards;
 
 /// <summary>Точка, сформированная из независимо привязанных полей архива.</summary>
-internal sealed record DashboardPlotPoint(DashboardPlotRow Row, double[] Values)
+public sealed record DashboardPlotPoint(DashboardPlotRow Row, double[] Values)
 {
     public DateTime Time { get; init; }
     public string Label => Row.Label;

@@ -19,47 +19,8 @@ else
         }
         @switch (Kind)
         {
-            case DashboardChartKind.Treemap:
-                <RadzenTreemap Data="@_points" TextProperty="Label" ValueProperty="Value"
-                               Colors="@_points.Select(point => point.Row.Color).ToArray()" Style="@ChartStyle" />
-                break;
-            case DashboardChartKind.Sankey:
-                <RadzenSankeyDiagram TItem="DashboardPlotPoint" Data="@_points" SourceProperty="Label"
-                                     TargetProperty="Group" ValueProperty="Value" ValueFormatter="@ChartOptions.Value.FormatValue" Style="@ChartStyle" />
-                break;
-            case DashboardChartKind.Sparkline:
-                <RadzenSparkline Style="@ChartStyle">
-                    <RadzenValueAxis Visible="false" FormatString="@ChartOptions.Value.CompositeFormat" />
-                    @DashboardPlotSeries.Render(Kind, _points, "", Settings, ChartOptions.Value)
-                </RadzenSparkline>
-                break;
-            case DashboardChartKind.Radar:
-            case DashboardChartKind.RadarColumn:
-                <RadzenSpiderChart Style="@ChartStyle">
-                    <RadzenSpiderLegend Visible="@Settings.ShowLegend" Position="LegendPosition.Bottom" />
-                    @RenderGroups()
-                </RadzenSpiderChart>
-                break;
-            case DashboardChartKind.ArcGauge:
-                <RadzenArcGauge Style="@ChartStyle">
-                    <RadzenArcGaugeScale Min="@ScaleMinimum" Max="@ScaleMaximum" Formatter="@ChartOptions.Value.FormatValue">
-                        <RadzenArcGaugeScaleValue Value="@_points[0].Value" Fill="@_points[0].Row.Color" FormatString="@ChartOptions.Value.CompositeFormat" />
-                    </RadzenArcGaugeScale>
-                </RadzenArcGauge>
-                break;
-            case DashboardChartKind.RadialGauge:
-                <RadzenRadialGauge Style="@ChartStyle">
-                    <RadzenRadialGaugeScale Min="@ScaleMinimum" Max="@ScaleMaximum" Formatter="@ChartOptions.Value.FormatValue">
-                        <RadzenRadialGaugeScalePointer Value="@_points[0].Value" Fill="@_points[0].Row.Color" FormatString="@ChartOptions.Value.CompositeFormat" />
-                    </RadzenRadialGaugeScale>
-                </RadzenRadialGauge>
-                break;
-            case DashboardChartKind.LinearGauge:
-                <RadzenLinearGauge Style="@ChartStyle">
-                    <RadzenLinearGaugeScale Min="@ScaleMinimum" Max="@ScaleMaximum" Formatter="@ChartOptions.Value.FormatValue">
-                        <RadzenLinearGaugeScalePointer Value="@_points[0].Value" Fill="@_points[0].Row.Color" FormatString="@ChartOptions.Value.CompositeFormat" />
-                    </RadzenLinearGaugeScale>
-                </RadzenLinearGauge>
+            case var kind when DashboardSpecialOptions.IsSpecial(kind):
+                <DashboardSpecialPlotView Kind="@Kind" Settings="@Settings" Points="@_points" />
                 break;
             default:
                 <RadzenChart Style="@ChartStyle" AllowZoom="@IsTimeSeries" AllowPan="@IsTimeSeries"

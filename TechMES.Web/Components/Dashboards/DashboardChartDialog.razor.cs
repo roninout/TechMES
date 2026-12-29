@@ -46,13 +46,30 @@ public partial class DashboardChartDialog : IDisposable
     private bool IsBand => DashboardPlotTypes.IsBand(_kind);
     private bool IsColumn => DashboardPlotTypes.IsColumn(_kind);
     private string MaxBandSizeLabel => IsColumn ? "Max Width" : "Max Height";
-    private bool IsRuntime => IsBand && _aggregation == DashboardAggregation.Runtime;
-    private bool ShowPlotLegend => PlotType.HasScale && !PlotType.IsGauge ||
+    private bool IsSpecial => DashboardSpecialOptions.IsSpecial(_kind);
+    private bool HasAutoScale => IsTimeSeries || IsSpecial && PlotType.HasScale && !PlotType.IsGauge;
+    private bool UsesHistory => DashboardSpecialOptions.UsesHistory(_kind);
+    private bool SupportsRuntime => DashboardSpecialOptions.SupportsRuntime(_kind);
+    private readonly Dictionary<string, string> _specialValues = new();
+
+    /// <summary>Получает значение настройки текущего стиля с учётом сохранённого черновика.</summary>
+    private string SpecialValue(DashboardSpecialOption option) => _specialValues.GetValueOrDefault(option.Key, option.Default);
+
+    /// <summary>Запоминает изменённый параметр в черновике до сохранения страницы.</summary>
+    private void SetSpecial(DashboardSpecialOption option, string value) => _specialValues[option.Key] = value;
+
+    /// <summary>Собирает только настройки, применимые к текущему стилю.</summary>
+    private DashboardSpecialSettings GetSpecial() => new(DashboardSpecialOptions.For(_kind).ToDictionary(option => option.Key, SpecialValue));
+
+    private bool IsRuntime => SupportsRuntime && _aggregation == DashboardAggregation.Runtime;
+    private bool ShowPlotLegend => !IsSpecial && PlotType.HasScale && !PlotType.IsGauge ||
+        IsSpecial && DashboardSpecialOptions.For(_kind).Any(option => option.Key == "Legend") ||
         _kind is DashboardChartKind.Pie or DashboardChartKind.Donut or DashboardChartKind.Funnel or DashboardChartKind.Pyramid or
         DashboardChartKind.Radar or DashboardChartKind.RadarColumn;
     private bool SupportsRowColor => _kind is not (
         DashboardChartKind.Heatmap or DashboardChartKind.Contour or DashboardChartKind.Waterfall or
-        DashboardChartKind.HorizontalWaterfall or DashboardChartKind.Sankey);
+        DashboardChartKind.HorizontalWaterfall or DashboardChartKind.Sankey or DashboardChartKind.Radar or DashboardChartKind.RadarColumn or
+        DashboardChartKind.Candlestick or DashboardChartKind.Ohlc);
 
     private readonly List<string> _checkResults = [];
     private string _title = "";
@@ -76,6 +93,8 @@ public partial class DashboardChartDialog : IDisposable
 
         if (Tile.Plot is { } plot)
         {
+            if (plot.Special?.Values is { } values)
+                foreach (var (key, value) in values) _specialValues[key] = value;
             _plotPeriod = plot.PeriodMinutes;
             _aggregation = plot.Aggregation;
             _plotMinimum = plot.Minimum;
@@ -129,6 +148,7 @@ public partial class DashboardChartDialog : IDisposable
         if (kind == DashboardChartKind.NegativeStackedBar && _plotMinimum >= 0)
             _plotMinimum = _plotMaximum = null;
 
+        if (_kind != kind) _specialValues.Clear();
         _kind = kind;
         ChangeKind();
     }
@@ -138,7 +158,7 @@ public partial class DashboardChartDialog : IDisposable
     {
         _error = null;
         _checkResults.Clear();
-        if (!IsBand && _aggregation == DashboardAggregation.Runtime)
+        if (!SupportsRuntime && _aggregation == DashboardAggregation.Runtime)
             _aggregation = DashboardAggregation.Last;
 
         if (_kind == DashboardChartKind.Trend)
@@ -191,20 +211,21 @@ public partial class DashboardChartDialog : IDisposable
 
     /// <summary>Сохраняет поля и шкалу, которые поддерживает выбранный тип графика.</summary>
     private DashboardPlot GetPlot() => new(_plotPeriod, _aggregation,
-        PlotType.HasScale && (!IsTimeSeries || !_autoTimeScale) ? _plotMinimum : null,
-        PlotType.HasScale && (!IsTimeSeries || !_autoTimeScale) ? _plotMaximum : null,
+        PlotType.HasScale && (!HasAutoScale || !_autoTimeScale) ? _plotMinimum : null,
+        PlotType.HasScale && (!HasAutoScale || !_autoTimeScale) ? _plotMaximum : null,
         _showLegend,
         _rows.Take(PlotType.IsGauge ? 1 : _rows.Count).Select(row => new DashboardPlotRow(
             row.Label.Trim(), row.Group.Trim(), row.Color, PlotType.Fields.Select(field => row.Tags[field].Trim()).ToArray(),
             PlotType.HasSummary && row.Summary)
         {
-            Unit = IsTimeSeries || IsBand ? row.Unit.Trim() : "",
-            LineStyle = IsTimeSeries ? row.LineStyle : DashboardPenLineStyle.Solid,
-            Smooth = IsTimeSeries && !IsStep && row.Smooth
+            Unit = row.Unit.Trim(),
+            LineStyle = UsesHistory || _kind == DashboardChartKind.HighLow ? row.LineStyle : DashboardPenLineStyle.Solid,
+            Smooth = UsesHistory && !IsStep && row.Smooth
         }).ToArray())
     {
         AreaFill = IsArea ? _areaFill : null,
-        ShowDataLabels = (IsTimeSeries || IsBand) && _showDataLabels,
+        ShowDataLabels = (IsTimeSeries || IsBand || DashboardSpecialOptions.SupportsLabels(_kind)) && _showDataLabels,
+        Special = IsSpecial ? GetSpecial() : null,
         Bar = DashboardPlotTypes.IsBar(_kind) ? new DashboardBarSettings
         {
             Legend = _band.Legend.Trim(), Fill = _band.Fill, LabelPosition = _band.LabelPosition,
@@ -243,8 +264,8 @@ public partial class DashboardChartDialog : IDisposable
             // Проверяем числовой тег тем же вызовом, что и Calculations.
             var runtime = draft.Plot?.Aggregation == DashboardAggregation.Runtime;
             var now = DateTime.UtcNow;
-            var to = DashboardPlotView.RoundTime(now, IsTimeSeries ? TimeSpan.TicksPerSecond * 5 : TimeSpan.TicksPerMinute);
-            var minutes = IsTimeSeries ? draft.Plot!.PeriodMinutes : Math.Min(5, draft.Plot?.PeriodMinutes ?? draft.Trend.PeriodMinutes);
+            var to = DashboardPlotView.RoundTime(now, UsesHistory ? TimeSpan.TicksPerSecond * 5 : TimeSpan.TicksPerMinute);
+            var minutes = UsesHistory ? draft.Plot!.PeriodMinutes : Math.Min(5, draft.Plot?.PeriodMinutes ?? draft.Trend.PeriodMinutes);
             var from = to.AddMinutes(-minutes);
             var tags = draft.Plot is { } plot
                 ? plot.Rows.SelectMany(row => row.Tags).Distinct(StringComparer.OrdinalIgnoreCase)
@@ -273,11 +294,11 @@ public partial class DashboardChartDialog : IDisposable
                 }
 
                 var history = await ParamApi.GetTagTrendAsync(tag, from, to, route, ct, shareRead: true);
-                var period = IsTimeSeries ? "minutes" : "complete minutes";
+                var period = UsesHistory ? "minutes" : "complete minutes";
                 var message = history.Points.Count > 0
                     ? $"{history.Points.Count} archive samples in the last {minutes} {period}."
                     : history.Message ?? "No archive samples in the check period.";
-                if (IsTimeSeries && history.Points.Count == 1)
+                if (UsesHistory && history.Points.Count == 1)
                     message += IsArea ? " Extend the archive period to draw an area." : " Extend the archive period to draw a line.";
                 _checkResults.Add($"{tag}: {message}");
             }

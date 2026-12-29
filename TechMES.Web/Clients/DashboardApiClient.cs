@@ -45,9 +45,10 @@ public sealed class DashboardApiClient(IHttpClientFactory clients, ParamApiClien
     /// <summary>Проверяет всю конфигурацию плиток и сетки, возвращённую из MainDB, исключая новую ревизию.</summary>
     private static void VerifySavedPage(DashboardPage expected, DashboardPage saved)
     {
+        // JSONB может изменить порядок ключей словаря настроек; сравниваем содержимое, а не порядок свойств.
         if (saved.Id != expected.Id || saved.Title != expected.Title.Trim() || saved.Grid != expected.Grid ||
             saved.Revision <= expected.Revision ||
-            JsonSerializer.Serialize(saved.Tiles) != JsonSerializer.Serialize(expected.Tiles))
+            !JsonElement.DeepEquals(JsonSerializer.SerializeToElement(saved.Tiles), JsonSerializer.SerializeToElement(expected.Tiles)))
         {
             throw new InvalidDataException("MainDB returned different chart settings. Reopen the page and check Runtime versions before saving again.");
         }

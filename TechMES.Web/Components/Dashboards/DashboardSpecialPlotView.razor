@@ -1,0 +1,145 @@
+@using TechMES.Contracts.Dashboards
+@inject Microsoft.Extensions.Options.IOptions<DashboardChartOptions> ChartOptions
+
+@switch (Kind)
+{
+    case DashboardChartKind.Treemap:
+        <RadzenTreemap Data="@TreemapData" TextProperty="Label" ValueProperty="Value"
+                       Colors="@Points.Select(point => point.Row.Color).ToArray()" Padding="@Options.Number("Padding")"
+                       ShowLabels="@(Options.Flag("CategoryLabels") || Settings.ShowDataLabels)" ShowValues="false" Style="@ChartStyle" />
+        break;
+    case DashboardChartKind.Sankey:
+        <RadzenSankeyDiagram TItem="DashboardPlotPoint" Data="@Points" SourceProperty="Label"
+                             TargetProperty="Group" ValueProperty="Value" ValueFormatter="@FormatCommonValue"
+                             ColorScheme="@(Options.Choice<ColorScheme>("Palette"))" NodeWidth="@Options.Number("NodeWidth")"
+                             NodePadding="@Options.Number("NodePadding")" NodeAlignment="@(Options.Choice<SankeyAlignment>("Alignment"))"
+                             Animated="@Options.Flag("Animated")" Style="@ChartStyle" />
+        break;
+    case DashboardChartKind.Sparkline:
+        <RadzenSparkline Style="@ChartStyle">
+            <RadzenValueAxis Visible="false" FormatString="@ChartOptions.Value.CompositeFormat" />
+            @RenderGroups()
+        </RadzenSparkline>
+        break;
+    case DashboardChartKind.Radar:
+    case DashboardChartKind.RadarColumn:
+        <RadzenSpiderChart Style="@ChartStyle" GridShape="@(Options.Choice<SpiderChartGridShape>("GridShape"))"
+                           ColorScheme="@(Options.Choice<ColorScheme>("Palette"))" ShowMarkers="@Options.Flag("Markers")"
+                           ShowTooltip="@Options.Flag("Tooltip")" ShowAxisValues="@Options.Flag("AxisValues")">
+            <RadzenSpiderLegend Visible="@Settings.ShowLegend" Position="@(Options.Choice<LegendPosition>("Legend"))" />
+            @RenderGroups()
+        </RadzenSpiderChart>
+        break;
+    case DashboardChartKind.ArcGauge:
+        <RadzenArcGauge Style="@ChartStyle">
+            <RadzenArcGaugeScale Min="@Minimum" Max="@Maximum" Step="@TickStep" Formatter="@ChartOptions.Value.FormatValue"
+                                 StartAngle="@Options.Number("StartAngle")" EndAngle="@Options.Number("EndAngle")" Height="@(Options.Number("ArcHeight") / 100)"
+                                 TickPosition="@(Options.Choice<GaugeTickPosition>("TickPosition"))" ShowTickLabels="@Options.Flag("TickLabels")"
+                                 ShowFirstTick="@Options.Flag("FirstTick")" ShowLastTick="@Options.Flag("LastTick")">
+                <RadzenArcGaugeScaleValue Value="@Points[0].Value" Fill="@Points[0].Row.Color" ShowValue="@Options.Flag("ShowValue")"
+                                          FormatString="@GaugeFormat" />
+            </RadzenArcGaugeScale>
+        </RadzenArcGauge>
+        break;
+    case DashboardChartKind.RadialGauge:
+        <RadzenRadialGauge Style="@ChartStyle">
+            <RadzenRadialGaugeScale Min="@Minimum" Max="@Maximum" Step="@TickStep" Formatter="@ChartOptions.Value.FormatValue"
+                                    StartAngle="@Options.Number("StartAngle")" EndAngle="@Options.Number("EndAngle")"
+                                    TickPosition="@(Options.Choice<GaugeTickPosition>("TickPosition"))" ShowTickLabels="@Options.Flag("TickLabels")"
+                                    ShowFirstTick="@Options.Flag("FirstTick")" ShowLastTick="@Options.Flag("LastTick")">
+                <RadzenRadialGaugeScalePointer Value="@Points[0].Value" Fill="@Points[0].Row.Color" ShowValue="@Options.Flag("ShowValue")"
+                                              Length="@Options.Number("PointerLength")" FormatString="@GaugeFormat" />
+            </RadzenRadialGaugeScale>
+        </RadzenRadialGauge>
+        break;
+    case DashboardChartKind.LinearGauge:
+        <RadzenLinearGauge Style="@ChartStyle">
+            <RadzenLinearGaugeScale Min="@Minimum" Max="@Maximum" Step="@TickStep" Formatter="@ChartOptions.Value.FormatValue"
+                                    Orientation="@(Options.Choice<Orientation>("Orientation"))" Reversed="@Options.Flag("Reversed")"
+                                    TickPosition="@(Options.Choice<GaugeTickPosition>("TickPosition"))" ShowTickLabels="@Options.Flag("TickLabels")"
+                                    ShowFirstTick="@Options.Flag("FirstTick")" ShowLastTick="@Options.Flag("LastTick")">
+                <RadzenLinearGaugeScalePointer Value="@Points[0].Value" Fill="@Points[0].Row.Color" ShowValue="@Options.Flag("ShowValue")"
+                                              PointerType="@(Options.Choice<LinearGaugePointerType>("Pointer"))" Size="@Options.Number("PointerSize")"
+                                              FormatString="@GaugeFormat" />
+            </RadzenLinearGaugeScale>
+        </RadzenLinearGauge>
+        break;
+    case DashboardChartKind.Contour when !HasContourGrid:
+        <p role="status">Contour requires a complete grid of at least 2 × 2 unique X/Y points.</p>
+        break;
+    default:
+        <RadzenChart Style="@ChartStyle">
+            <RadzenLegend Visible="@(Settings.ShowLegend && Options.Has("Legend"))" Position="@(Options.Has("Legend") ? Options.Choice<LegendPosition>("Legend") : LegendPosition.Bottom)" />
+            <RadzenValueAxis Min="@Settings.Minimum" Max="@Settings.Maximum" FormatString="@ChartOptions.Value.CompositeFormat">
+                <RadzenGridLines Visible="@(Options.Has("Grid") && Options.Flag("Grid"))" />
+            </RadzenValueAxis>
+            @if (DashboardPlotTypes.Get(Kind).NumericX)
+            {
+                <RadzenCategoryAxis Min="@(Options.Flag("ManualX") ? Options.Number("XMin") : null)" Max="@(Options.Flag("ManualX") ? Options.Number("XMax") : null)"
+                                    FormatString="@ChartOptions.Value.CompositeFormat">
+                    <RadzenGridLines Visible="@Options.Flag("Grid")" />
+                </RadzenCategoryAxis>
+            }
+            @if (Kind == DashboardChartKind.HorizontalWaterfall)
+            {
+                <RadzenBarOptions MaxHeight="@Options.Optional("Width")" CategoryGap="@Options.Number("CategoryGap")" />
+            }
+            else if (Kind == DashboardChartKind.Waterfall)
+            {
+                <RadzenColumnOptions MaxWidth="@Options.Optional("Width")" CategoryGap="@Options.Number("CategoryGap")" />
+            }
+            @RenderGroups()
+        </RadzenChart>
+        break;
+}
+
+@code {
+    [Parameter, EditorRequired] public DashboardChartKind Kind { get; set; }
+    [Parameter, EditorRequired] public DashboardPlot Settings { get; set; } = default!;
+    [Parameter, EditorRequired] public DashboardPlotPoint[] Points { get; set; } = [];
+    private const string ChartStyle = "width:100%; height:100%; min-height:180px;";
+    private DashboardSpecialReader Options => new(Kind, Settings.Special);
+    private double Minimum => Settings.Minimum ?? 0;
+    private double Maximum => Settings.Maximum ?? 100;
+    // Ограничиваем частоту делений даже при слишком малом ручном шаге.
+    private double TickStep => Options.Number("TickStep") > 0
+        ? Math.Max(Options.Number("TickStep"), (Maximum - Minimum) / 100)
+        : (Maximum - Minimum) / 5;
+    private string GaugeFormat => ChartOptions.Value.CompositeFormat +
+        ScadaTrendChart.FormatPenValue(0, Points[0].Row.Unit, ChartOptions.Value.NumberPattern)[1..]
+            .Replace("{", "{{", StringComparison.Ordinal).Replace("}", "}}", StringComparison.Ordinal);
+
+    /// <summary>Не строит контуры по вымышленным или повторяющимся координатам.</summary>
+    private bool HasContourGrid => Points.Select(point => point.Second).Distinct().Count() >= 2 &&
+        Points.Select(point => point.Value).Distinct().Count() >= 2 &&
+        Points.Select(point => (point.Second, point.Value)).Distinct().Count() == Points.Length &&
+        Points.Select(point => point.Second).Distinct().Count() * Points.Select(point => point.Value).Distinct().Count() == Points.Length;
+
+    /// <summary>Подписывает прямоугольники единицей конкретного пера, не меняя числовую площадь.</summary>
+    private IEnumerable<object> TreemapData => Points.Select(point => new
+    {
+        point.Value,
+        Label = string.Join(" ", new[] { Options.Flag("CategoryLabels") ? point.Label : "",
+            Settings.ShowDataLabels ? ScadaTrendChart.FormatPenValue(point.Value, point.Row.Unit, ChartOptions.Value.NumberPattern) : "" }.Where(value => value.Length > 0))
+    });
+
+    /// <summary>Форматирует общую для Sankey единицу, если все потоки используют её.</summary>
+    private string FormatCommonValue(double value) => ScadaTrendChart.FormatPenValue(value,
+        DashboardSpecialReader.CommonUnit(Points), ChartOptions.Value.NumberPattern);
+
+    /// <summary>Разделяет исторические перья Sparkline и серии снимков, не объединяя их значения.</summary>
+    private RenderFragment RenderGroups() => builder =>
+    {
+        if (Kind == DashboardChartKind.Sparkline)
+        {
+            foreach (var group in Points.GroupBy(point => point.Row))
+                builder.AddContent(0, DashboardPlotSeries.RenderSpecial(Kind, group.ToArray(), group.Key.Label, Settings, ChartOptions.Value));
+            return;
+        }
+
+        var groupBy = DashboardPlotTypes.Get(Kind).GroupLabel is not null;
+        foreach (var group in Points.GroupBy(point => groupBy ? point.Group : "", StringComparer.OrdinalIgnoreCase))
+            builder.AddContent(1, DashboardPlotSeries.RenderSpecial(Kind, group.ToArray(),
+                string.IsNullOrWhiteSpace(group.Key) ? "Values" : group.Key, Settings, ChartOptions.Value));
+    };
+}
