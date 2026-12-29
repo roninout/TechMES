@@ -46,6 +46,10 @@ public partial class DashboardChartDialog : IDisposable
     private bool IsStep => DashboardPlotTypes.IsStep(_kind);
     /// <summary>Использует общий макет настроек обоих направлений Waterfall.</summary>
     private bool IsWaterfall => DashboardSpecialOptions.IsWaterfall(_kind);
+    /// <summary>Использует отдельный макет параметров Part-to-Whole.</summary>
+    private bool IsPartToWhole => DashboardSpecialOptions.IsPartToWhole(_kind);
+    /// <summary>Определяет стили с радиусами и углами вместо инверсии.</summary>
+    private bool IsCircularPartToWhole => _kind is DashboardChartKind.Pie or DashboardChartKind.Donut;
     private bool IsBand => DashboardPlotTypes.IsBand(_kind);
     private bool IsColumn => DashboardPlotTypes.IsColumn(_kind);
     /// <summary>Подписывает числовую ось в соответствии с физической ориентацией графика.</summary>
@@ -58,8 +62,13 @@ public partial class DashboardChartDialog : IDisposable
     private readonly Dictionary<string, string> _specialValues = new();
 
     /// <summary>Получает значение настройки текущего стиля с учётом сохранённого черновика.</summary>
-    private string SpecialValue(DashboardSpecialOption option) =>
-        IsWaterfall && option.Key == "Grid" ? bool.TrueString : _specialValues.GetValueOrDefault(option.Key, option.Default);
+    private string SpecialValue(DashboardSpecialOption option)
+    {
+        if (IsWaterfall && option.Key == "Grid")
+            return bool.TrueString;
+        var value = _specialValues.GetValueOrDefault(option.Key, option.Default);
+        return option.Key == "LabelPosition" ? DashboardSpecialOptions.NormalizeLabelPosition(_kind, value) : value;
+    }
 
     /// <summary>Запоминает изменённый параметр в черновике до сохранения страницы.</summary>
     private void SetSpecial(DashboardSpecialOption option, string value) => _specialValues[option.Key] = value;
@@ -165,8 +174,9 @@ public partial class DashboardChartDialog : IDisposable
             _autoTimeScale = true;
         }
 
-        // Вертикальный и горизонтальный Waterfall используют одинаковые настройки.
-        if (_kind != kind && !(IsWaterfall && DashboardSpecialOptions.IsWaterfall(kind)))
+        // Сохраняем общие настройки при переключении направления Waterfall или стиля Part-to-Whole.
+        if (_kind != kind && !(IsWaterfall && DashboardSpecialOptions.IsWaterfall(kind)) &&
+            !(IsPartToWhole && DashboardSpecialOptions.IsPartToWhole(kind)))
             _specialValues.Clear();
         _kind = kind;
         ChangeKind();

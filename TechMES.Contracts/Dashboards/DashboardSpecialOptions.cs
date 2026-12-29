@@ -23,10 +23,13 @@ public static class DashboardSpecialOptions
     private static readonly DashboardSpecialOption Grid = Toggle("Grid", "Show grid lines", true);
     private static readonly DashboardSpecialOption Fill = Choice("Fill", "Fill", "Solid", "Solid", "Gradient", "None");
     private static readonly DashboardSpecialOption Labels = Choice("LabelPosition", "Label position", "Auto", "Auto", "Top", "Bottom", "Inside", "Center");
+    // Radzen использует радиальные позиции для Pie/Donut и вертикальные для Funnel/Pyramid.
+    private static readonly DashboardSpecialOption CircularLabels = Choice("LabelPosition", "Label position", "Auto", "Auto", "Inside", "Center");
+    private static readonly DashboardSpecialOption FunnelLabels = Choice("LabelPosition", "Label position", "Auto", "Auto", "Top", "Bottom", "Center");
     private static readonly DashboardSpecialOption Stroke = Number("StrokeWidth", "Stroke width", 2, 0, 12);
     private static readonly DashboardSpecialOption Width = Number("Width", "Width (0 = auto)", 0, 0, 250);
     private static readonly DashboardSpecialOption Palette = Choice("Palette", "Color scheme", "Palette", "Palette", "Pastel", "Divergent", "Monochrome");
-    private static readonly DashboardSpecialOption[] Pie = [Legend, Labels, Fill, Number("Radius", "Radius (0 = auto)", 0, 0, 500),
+    private static readonly DashboardSpecialOption[] Pie = [Legend, CircularLabels, Fill, Number("Radius", "Radius (0 = auto)", 0, 0, 500),
         Number("CornerRadius", "Corner radius", 0, 0, 50), Number("SegmentGap", "Segment gap", 0, 0, 20),
         Number("StartAngle", "Start angle", 90, -360, 360), Number("TotalAngle", "Total angle", 360, 1, 360),
         Toggle("LegendTooltip", "Tooltip on legend", false)];
@@ -56,8 +59,8 @@ public static class DashboardSpecialOptions
     {
         [DashboardChartKind.Pie] = Pie,
         [DashboardChartKind.Donut] = [.. Pie, Number("InnerRadius", "Inner radius (0 = auto)", 0, 0, 500), Toggle("CenterTotal", "Show center total", false)],
-        [DashboardChartKind.Funnel] = [Legend, Labels, Fill, Toggle("Inverted", "Inverted", false)],
-        [DashboardChartKind.Pyramid] = [Legend, Labels, Fill, Toggle("Inverted", "Inverted", false)],
+        [DashboardChartKind.Funnel] = [Legend, FunnelLabels, Fill, Toggle("Inverted", "Inverted", false)],
+        [DashboardChartKind.Pyramid] = [Legend, FunnelLabels, Fill, Toggle("Inverted", "Inverted", false)],
         [DashboardChartKind.Scatter] = [.. XY, Choice("Marker", "Marker", "Circle", "Circle", "Square", "Triangle", "Diamond"), Number("MarkerSize", "Marker size", 6, 1, 30)],
         [DashboardChartKind.Bubble] = [.. XY, Number("MinSize", "Min bubble size", 5, 1, 100), Number("MaxSize", "Max bubble size", 30, 1, 150)],
         [DashboardChartKind.HighLow] = [Legend, Grid, Stroke],
@@ -93,6 +96,15 @@ public static class DashboardSpecialOptions
     public static bool IsWaterfall(DashboardChartKind kind) =>
         kind is DashboardChartKind.Waterfall or DashboardChartKind.HorizontalWaterfall;
 
+    /// <summary>Определяет семейство диаграмм долей целого.</summary>
+    public static bool IsPartToWhole(DashboardChartKind kind) =>
+        kind is DashboardChartKind.Pie or DashboardChartKind.Donut or DashboardChartKind.Funnel or DashboardChartKind.Pyramid;
+
+    /// <summary>Преобразует неподдерживаемую старую позицию в Auto, сохраняя прежнее поведение Radzen.</summary>
+    public static string NormalizeLabelPosition(DashboardChartKind kind, string value) =>
+        IsPartToWhole(kind) && !For(kind).First(option => option.Key == "LabelPosition").Choices!.Contains(value)
+            ? "Auto" : value;
+
     /// <summary>Разрешает прямое чтение значений для графиков снимка, но не для архивного Sparkline.</summary>
     public static bool SupportsRuntime(DashboardChartKind kind) => DashboardPlotTypes.IsBand(kind) || IsSpecial(kind) && kind != DashboardChartKind.Sparkline;
 
@@ -100,12 +112,22 @@ public static class DashboardSpecialOptions
     public static bool UsesHistory(DashboardChartKind kind) => DashboardPlotTypes.IsTimeSeries(kind) || kind == DashboardChartKind.Sparkline;
 
     /// <summary>Определяет компоненты, поддерживающие подписи значений.</summary>
-    public static bool SupportsLabels(DashboardChartKind kind) => For(kind).Contains(Labels) || kind == DashboardChartKind.Treemap;
+    public static bool SupportsLabels(DashboardChartKind kind) => For(kind).Any(option => option.Key == Labels.Key) || kind == DashboardChartKind.Treemap;
 
     /// <summary>Читает сохранённое значение либо значение по умолчанию; сетка Waterfall всегда включена.</summary>
-    public static string Read(DashboardChartKind kind, DashboardSpecialSettings? settings, string key) =>
-        IsWaterfall(kind) && key == "Grid" ? bool.TrueString :
-            settings?.Values?.GetValueOrDefault(key) ?? For(kind).First(option => option.Key == key).Default;
+    public static string Read(DashboardChartKind kind, DashboardSpecialSettings? settings, string key)
+    {
+        if (IsWaterfall(kind) && key == "Grid")
+            return bool.TrueString;
+
+        var value = settings?.Values?.GetValueOrDefault(key) ?? For(kind).First(option => option.Key == key).Default;
+        return key == "LabelPosition" ? NormalizeLabelPosition(kind, value) : value;
+    }
+
+    /// <summary>Принимает ранее сохранённые позиции Part-to-Whole, не предлагая их в новом редакторе.</summary>
+    private static bool IsAllowedChoice(DashboardChartKind kind, DashboardSpecialOption option, string value) =>
+        option.Choices!.Contains(value) ||
+        IsPartToWhole(kind) && option.Key == "LabelPosition" && Labels.Choices!.Contains(value);
 
     /// <summary>Проверяет тип, диапазон и согласованность параметров до записи на сервере.</summary>
     public static string? Validate(DashboardChartKind kind, DashboardSpecialSettings? settings)
@@ -119,7 +141,7 @@ public static class DashboardSpecialOptions
                 (option.IsNumber ? !double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out var number) || !double.IsFinite(number) || number < option.Min || number > option.Max :
                  option.Color ? value.Length is not (7 or 9) || value[0] != '#' || !value.Skip(1).All(char.IsAsciiHexDigit) :
                  option.IsText ? value.Length > option.MaxTextLength!.Value :
-                 option.IsToggle ? !bool.TryParse(value, out _) : !option.Choices!.Contains(value)))
+                 option.IsToggle ? !bool.TryParse(value, out _) : !IsAllowedChoice(kind, option, value)))
                 return $"Invalid chart setting: {key}.";
         }
         double N(string key) => double.Parse(Read(kind, settings, key), CultureInfo.InvariantCulture);

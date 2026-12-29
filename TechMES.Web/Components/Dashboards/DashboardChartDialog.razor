@@ -2,7 +2,7 @@
 @using System.Globalization
 @inject Microsoft.Extensions.Options.IOptions<DashboardChartOptions> ChartOptions
 
-<div class="dashboard-chart-settings @(IsTimeSeries ? "dashboard-time-series-settings" : IsBand ? "dashboard-band-settings" : IsWaterfall ? "dashboard-waterfall-settings" : null)">
+<div class="dashboard-chart-settings @(IsTimeSeries ? "dashboard-time-series-settings" : IsBand ? "dashboard-band-settings" : IsWaterfall ? "dashboard-waterfall-settings" : IsPartToWhole ? "dashboard-part-to-whole-settings" : null)">
     <fieldset disabled="@_checking">
         @if (_kind == DashboardChartKind.Trend)
         {
@@ -11,7 +11,7 @@
                 @ChartTypeField
             </div>
         }
-        else if (IsTimeSeries || IsBand || IsWaterfall)
+        else if (IsTimeSeries || IsBand || IsWaterfall || IsPartToWhole)
         {
             <div class="dashboard-time-series-heading">
                 @ChartTitleField
@@ -26,7 +26,7 @@
 
         <div class="dashboard-settings-overview">
             <div class="dashboard-settings-options">
-                @if (_kind != DashboardChartKind.Trend && !IsTimeSeries && !IsBand && !IsWaterfall)
+                @if (_kind != DashboardChartKind.Trend && !IsTimeSeries && !IsBand && !IsWaterfall && !IsPartToWhole)
                 {
                     <div class="dashboard-settings-row">
                         @ChartTypeField
@@ -56,6 +56,10 @@
                     {
                         @WaterfallOptions
                     }
+                    else if (IsPartToWhole)
+                    {
+                        @PartToWholeOptions
+                    }
                 }
             </div>
 
@@ -65,7 +69,7 @@
             </svg>
         </div>
 
-        @if (IsSpecial && !IsWaterfall)
+        @if (IsSpecial && !IsWaterfall && !IsPartToWhole)
         {
             @SpecialOptions
         }
@@ -265,7 +269,7 @@
                                Disabled="@_checking" aria-label="Scale maximum" />
             </RadzenFormField>
         }
-        @if (ShowPlotLegend && !IsTimeSeries && !IsBand && !IsWaterfall)
+        @if (ShowPlotLegend && !IsTimeSeries && !IsBand && !IsWaterfall && !IsPartToWhole)
         {
             @PlotLegendOption
         }
@@ -383,12 +387,16 @@
         </div>
     </div>;
 
-    /// <summary>Переиспользует сохранённые параметры Waterfall, не меняя их ключи и допустимые значения.</summary>
-    private RenderFragment WaterfallField(string key, string cssClass = "", bool disabled = false)
+    /// <summary>Переиспользует прежние поля Waterfall с прежними классами и ключами.</summary>
+    private RenderFragment WaterfallField(string key, string cssClass = "", bool disabled = false) =>
+        SpecialFormField(key, $"dashboard-waterfall-field {cssClass}", disabled);
+
+    /// <summary>Отображает числовые, текстовые, цветовые и списочные параметры выбранного специального графика.</summary>
+    private RenderFragment SpecialFormField(string key, string cssClass, bool disabled)
     {
         var option = DashboardSpecialOptions.For(_kind).First(item => item.Key == key);
         return @<RadzenFormField Text="@option.Label" Variant="Variant.Outlined" AllowFloatingLabel="false"
-                                class="@($"dashboard-waterfall-field {cssClass}")">
+                                class="@cssClass">
             @if (option.Color)
             {
                 <DashboardColorPicker Value="@SpecialValue(option)" ValueChanged="@(value => SetSpecial(option, value))"
@@ -414,6 +422,79 @@
                                 Disabled="@(_checking || disabled)" aria-label="@option.Label" />
             }
         </RadzenFormField>;
+    }
+
+    /// <summary>Размещает параметры Part-to-Whole в соответствии с макетом; набор зависит от стиля диаграммы.</summary>
+    private RenderFragment PartToWholeOptions => @<div class="dashboard-part-to-whole-options">
+        <div class="dashboard-settings-row dashboard-part-to-whole-appearance">
+            @PartToWholeChoiceBar("LabelPosition", "Label Position", !_showDataLabels)
+            @PartToWholeChoiceBar("Fill", "Fill")
+            <div class="dashboard-settings-check">
+                <RadzenCheckBox TValue="bool" @bind-Value="_showDataLabels" Name="DashboardPartToWholeLabels" Disabled="@_checking" />
+                <RadzenLabel Text="Show Data Labels" Component="DashboardPartToWholeLabels" />
+            </div>
+        </div>
+        @if (IsCircularPartToWhole)
+        {
+            <div class="dashboard-settings-row">
+                @PartToWholeField("SegmentGap")
+                @PartToWholeField("StartAngle")
+                @PartToWholeField("TotalAngle")
+            </div>
+            <div class="dashboard-settings-row">
+                @PartToWholeField("Radius")
+                @PartToWholeField("CornerRadius")
+                @if (_kind == DashboardChartKind.Donut)
+                {
+                    @PartToWholeField("InnerRadius")
+                    @PartToWholeToggle("CenterTotal")
+                }
+            </div>
+        }
+        else
+        {
+            <div class="dashboard-settings-row">
+                @PartToWholeToggle("Inverted")
+            </div>
+        }
+        <div class="dashboard-settings-row">
+            @PartToWholeField("Legend", !_showLegend)
+            @PlotLegendOption
+            @if (IsCircularPartToWhole)
+            {
+                @PartToWholeToggle("LegendTooltip", !_showLegend)
+            }
+        </div>
+    </div>;
+
+    /// <summary>Использует единый размер рамок для числовых полей и позиции легенды.</summary>
+    private RenderFragment PartToWholeField(string key, bool disabled = false) =>
+        SpecialFormField(key, "dashboard-part-to-whole-field", disabled);
+
+    /// <summary>Показывает только поддерживаемые позиции подписей и варианты заливки кнопками выбора.</summary>
+    private RenderFragment PartToWholeChoiceBar(string key, string label, bool disabled = false)
+    {
+        var option = DashboardSpecialOptions.For(_kind).First(item => item.Key == key);
+        var choices = key == "Fill" ? new[] { "Gradient", "Solid", "None" } : option.Choices!;
+        return @<div class="dashboard-settings-check" role="group" aria-label="@label">
+            <RadzenLabel Text="@label" />
+            <RadzenSelectBar TValue="string" Data="@choices" Value="@SpecialValue(option)"
+                             ValueChanged="@(value => SetSpecial(option, value))"
+                             Size="ButtonSize.Small" Disabled="@(_checking || disabled)" />
+        </div>;
+    }
+
+    /// <summary>Связывает чекбокс с существующим сохраняемым параметром Part-to-Whole.</summary>
+    private RenderFragment PartToWholeToggle(string key, bool disabled = false)
+    {
+        var option = DashboardSpecialOptions.For(_kind).First(item => item.Key == key);
+        var name = $"DashboardPartToWhole{key}";
+        return @<div class="dashboard-settings-check">
+            <RadzenCheckBox TValue="bool" Value="@bool.Parse(SpecialValue(option))"
+                            ValueChanged="@(value => SetSpecial(option, value.ToString()))" Name="@name"
+                            Disabled="@(_checking || disabled)" />
+            <RadzenLabel Text="@option.Label" Component="@name" />
+        </div>;
     }
 
     /// <summary>Использует общую разметку для перьев Area, Line, Bar и Column.</summary>
@@ -536,7 +617,8 @@
         {
             var row = _rows[index];
             var number = index + 1;
-            var label = _kind == DashboardChartKind.Sankey ? "Source node" : _kind == DashboardChartKind.Sparkline ? "Legend" : "Category";
+            var label = _kind == DashboardChartKind.Sankey ? "Source node" :
+                IsPartToWhole || _kind == DashboardChartKind.Sparkline ? "Legend" : "Category";
             var totalName = $"DashboardTotal{index}";
             var smoothName = $"DashboardSpecialSmooth{index}";
 
@@ -599,7 +681,7 @@
 
         @if (!PlotType.IsGauge)
         {
-            <RadzenButton Text="Add pen" Icon="add" Variant="Variant.Text" class="@(IsWaterfall ? "dashboard-waterfall-add-pen" : null)"
+            <RadzenButton Text="Add pen" Icon="add" Variant="Variant.Text" class="@(IsWaterfall ? "dashboard-waterfall-add-pen" : IsPartToWhole ? "dashboard-part-to-whole-add-pen" : null)"
                           Disabled="@(_checking || _rows.Count >= DashboardPlot.MaxRows)" Click="@AddRow" />
         }
     </div>;

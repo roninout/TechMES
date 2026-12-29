@@ -51,7 +51,9 @@ internal static partial class DashboardPlotSeries
         var spider = kind is DashboardChartKind.Radar or DashboardChartKind.RadarColumn;
         builder.OpenComponent(0, SpecialComponent(kind));
         builder.AddComponentParameter(1, "Data", points);
-        builder.AddComponentParameter(2, "Title", title);
+        // Для Donut Title без TitleTemplate отображается как текст в отверстии.
+        // Не показываем служебное Values, когда пользователь отключил Show center total.
+        builder.AddComponentParameter(2, "Title", kind == DashboardChartKind.Donut ? "" : title);
         builder.AddComponentParameter(3, "CategoryProperty", kind == DashboardChartKind.Sparkline ? nameof(DashboardPlotPoint.Time) :
             DashboardPlotTypes.Get(kind).NumericX ? nameof(DashboardPlotPoint.Second) : nameof(DashboardPlotPoint.Label));
         builder.AddComponentParameter(4, "ValueProperty", nameof(DashboardPlotPoint.Value));
@@ -110,9 +112,7 @@ internal static partial class DashboardPlotSeries
                 {
                     b.AddComponentParameter(16, "InnerRadius", o.Optional("InnerRadius"));
                     if (o.Flag("CenterTotal"))
-                        b.AddComponentParameter(17, "TitleTemplate", (RenderFragment)(content =>
-                            content.AddContent(0, ScadaTrendChart.FormatPenValue(points.Sum(point => point.Value),
-                                DashboardSpecialReader.CommonUnit(points), options.NumberPattern))));
+                        b.AddComponentParameter(17, "TitleTemplate", DonutTotal(points, options));
                 }
                 break;
             case DashboardChartKind.Funnel:
@@ -213,6 +213,16 @@ internal static partial class DashboardPlotSeries
             new SeriesColorRange { Min = min + 2 * step, Max = max, Color = options.Text("HighColor") }
         ];
     }
+
+    /// <summary>Центрирует сумму внутри контейнера отверстия, который рассчитывает Radzen с учётом размеров и легенды.</summary>
+    private static RenderFragment DonutTotal(DashboardPlotPoint[] points, DashboardChartOptions options) => content =>
+    {
+        content.OpenElement(0, "div");
+        content.AddAttribute(1, "style", "width:100%;height:100%;display:flex;align-items:center;justify-content:center;text-align:center;pointer-events:none;");
+        content.AddContent(2, ScadaTrendChart.FormatPenValue(points.Sum(point => point.Value),
+            DashboardSpecialReader.CommonUnit(points), options.NumberPattern));
+        content.CloseElement();
+    };
 
     /// <summary>Показывает все привязанные поля; единица относится к измеряемому значению, а не к координатам или размеру.</summary>
     private static RenderFragment<DashboardPlotPoint> SpecialTooltip(DashboardChartKind kind, DashboardChartOptions options) => point => b =>

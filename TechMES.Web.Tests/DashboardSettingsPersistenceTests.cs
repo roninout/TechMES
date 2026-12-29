@@ -155,6 +155,66 @@ public sealed class DashboardSettingsPersistenceTests
         Assert.NotNull(DashboardSpecialOptions.Validate(kind, new(new() { ["Unknown"] = "1" })));
     }
 
+    /// <summary>Проверяет позиции подписей Radzen и совместимость ранее сохранённых настроек Part-to-Whole.</summary>
+    [Theory]
+    [InlineData(DashboardChartKind.Pie, "Auto,Inside,Center", "Top", "Inside")]
+    [InlineData(DashboardChartKind.Donut, "Auto,Inside,Center", "Bottom", "Center")]
+    [InlineData(DashboardChartKind.Funnel, "Auto,Top,Bottom,Center", "Inside", "Top")]
+    [InlineData(DashboardChartKind.Pyramid, "Auto,Top,Bottom,Center", "Inside", "Bottom")]
+    public void PartToWholeLabelPositionsAndSettingsRoundTrip(DashboardChartKind kind,
+        string positions, string legacyPosition, string selectedPosition)
+    {
+        var definition = DashboardSpecialOptions.For(kind).Single(option => option.Key == "LabelPosition");
+        Assert.Equal(positions.Split(','), definition.Choices!);
+        Assert.True(DashboardSpecialOptions.SupportsLabels(kind));
+
+        var page = CreatePage(kind);
+        var tile = page.Tiles[0];
+        var settings = new Dictionary<string, string>
+        {
+            ["LabelPosition"] = legacyPosition,
+            ["Fill"] = "Gradient",
+            ["Legend"] = "Top"
+        };
+        if (kind is DashboardChartKind.Pie or DashboardChartKind.Donut)
+        {
+            settings["SegmentGap"] = "5";
+            settings["StartAngle"] = "90";
+            settings["TotalAngle"] = "360";
+            settings["Radius"] = "0";
+            settings["CornerRadius"] = "0";
+            settings["LegendTooltip"] = "True";
+            if (kind == DashboardChartKind.Donut)
+            {
+                settings["InnerRadius"] = "0";
+                settings["CenterTotal"] = "True";
+            }
+        }
+        else
+            settings["Inverted"] = "True";
+
+        tile = tile with { Plot = tile.Plot! with { Special = new(settings) } };
+        Assert.Null(DashboardPageValidation.Validate(page with { Tiles = [tile] }));
+        Assert.Equal("Auto", DashboardSpecialOptions.Read(kind, tile.Plot!.Special, "LabelPosition"));
+        using (var legacyDialog = new TestDialog(tile))
+            Assert.Equal("Auto", legacyDialog.GetDraft().Plot!.Special!.Values["LabelPosition"]);
+
+        // Сохраняем выбранную допустимую позицию, остальные настройки и исходные имена перьев.
+        settings["LabelPosition"] = selectedPosition;
+        using var dialog = new TestDialog(tile);
+        var draft = dialog.GetDraft();
+        var saved = JsonSerializer.Deserialize<DashboardTile>(JsonSerializer.Serialize(draft, Json), Json)!;
+        Assert.Null(DashboardPageValidation.Validate(page with { Tiles = [saved] }));
+        foreach (var (key, value) in settings)
+            Assert.Equal(value, saved.Plot!.Special!.Values[key]);
+        Assert.Equal(selectedPosition, DashboardSpecialOptions.Read(kind, saved.Plot!.Special, "LabelPosition"));
+        Assert.True(saved.Plot.ShowLegend);
+        Assert.True(saved.Plot.ShowDataLabels);
+        Assert.Equal(tile.Plot.Rows[0].Label, saved.Plot.Rows[0].Label);
+        Assert.Equal("kg/m³", saved.Plot.Rows[0].Unit);
+        Assert.NotNull(DashboardSpecialOptions.Validate(kind, new(new() { ["LabelPosition"] = "Unknown" })));
+    }
+
     /// <summary>Открывает старые настройки Waterfall и сохраняет сетку включённой без потери остальных полей.</summary>
     [Theory]
     [InlineData(DashboardChartKind.Waterfall)]

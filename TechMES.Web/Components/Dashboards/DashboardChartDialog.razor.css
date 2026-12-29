@@ -289,3 +289,37 @@
 .dashboard-waterfall-settings .dashboard-trend-pen {
     align-items: end;
 }
+
+/* Part-to-Whole: параметры выровнены по отдельным строкам, миниатюра находится вверху справа. */
+.dashboard-part-to-whole-settings .dashboard-settings-overview {
+    align-items: start;
+}
+
+.dashboard-part-to-whole-options {
+    display: grid;
+    gap: .75rem;
+}
+
+.dashboard-part-to-whole-appearance {
+    align-items: center;
+}
+
+.dashboard-part-to-whole-options ::deep .dashboard-part-to-whole-field {
+    width: min(100%, 8rem);
+    min-width: 0;
+}
+
+.dashboard-part-to-whole-settings ::deep .dashboard-part-to-whole-add-pen {
+    justify-self: center;
+}
+
+/* Та же минимальная высота окна и расположение кнопок, что у проверенных временных графиков. */
+.dashboard-part-to-whole-settings {
+    display: flex;
+    flex-direction: column;
+    min-height: min(36rem, 75vh);
+}
+
+.dashboard-part-to-whole-settings > .rz-text-secondary {
+    margin-top: auto;
+}
