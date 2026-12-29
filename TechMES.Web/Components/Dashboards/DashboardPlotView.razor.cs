@@ -1,5 +1,7 @@
 using System.Text.Json;
 using Microsoft.AspNetCore.Components;
+using Radzen.Blazor;
+using Radzen.Blazor.Rendering;
 using TechMES.Contracts.Dashboards;
 using TechMES.Contracts.Param;
 using TechMES.Web.Clients;
@@ -17,6 +19,7 @@ public partial class DashboardPlotView : IAsyncDisposable
     private const string ChartStyle = "width:100%; height:100%; min-height:180px;";
     private readonly CancellationTokenSource _lifetime = new();
     private DashboardPlotPoint[] _points = [];
+    private DashboardColumnOptions? _columnOptions;
     private readonly Dictionary<string, string> _runtimeAliases = new(StringComparer.OrdinalIgnoreCase);
     private string? _status;
     private Task? _polling;
@@ -178,6 +181,19 @@ public partial class DashboardPlotView : IAsyncDisposable
         _ => samples.MaxBy(sample => sample.Time)!.Value
     };
 
+    /// <summary>Пересчитывает абсолютный зазор по окончательной шкале при каждом рендере, в том числе после изменения размера плитки.</summary>
+    private void ApplyColumnGap(ScaleBase scale, RadzenChart? chart)
+    {
+        if (Settings.Column?.CategoryGapPixels is not double pixels || _columnOptions is null)
+            return;
+
+        // В обычных и интервальных колонках отдельный слот занимает каждая видимая серия.
+        // Накопительные колонки делят один слот, независимо от числа сегментов.
+        var slots = Kind is DashboardChartKind.Column or DashboardChartKind.RangeColumn
+            ? chart?.GetSeries().Count(series => series.Visible) ?? 1 : 1;
+        _columnOptions.ApplyPixelGap(scale, pixels, slots);
+    }
+
     /// <summary>Рисует отдельную серию для каждой группы строк, если график поддерживает группировку.</summary>
     private RenderFragment RenderGroups() => builder =>
     {
@@ -197,9 +213,20 @@ public partial class DashboardPlotView : IAsyncDisposable
             return;
         }
 
+        if (IsBand)
+        {
+            // Повторное сочетание категории и легенды требует отдельного слота серии.
+            foreach (var (legend, points) in DashboardBandGroups.Build(_points, Settings.GetBandSettings(Kind)?.Legend ?? ""))
+            {
+                builder.AddContent(1, DashboardPlotSeries.Render(Kind, points, legend, Settings, ChartOptions.Value,
+                    configureColumnGap: IsColumn ? ApplyColumnGap : null));
+            }
+
+            return;
+        }
+
         var groupBy = DashboardPlotTypes.Get(Kind).GroupLabel is not null;
-        var defaultLegend = IsBand ? Settings.GetBandSettings(Kind)?.Legend.Trim() ?? "" : "";
-        var groups = _points.GroupBy(point => groupBy && !string.IsNullOrWhiteSpace(point.Group) ? point.Group : defaultLegend,
+        var groups = _points.GroupBy(point => groupBy && !string.IsNullOrWhiteSpace(point.Group) ? point.Group : "",
             StringComparer.OrdinalIgnoreCase);
         foreach (var group in groups)
         {

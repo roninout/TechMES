@@ -37,6 +37,7 @@ public partial class DashboardChartDialog : IDisposable
     private bool _showDataLabels;
     private DashboardBandSettings _band = new();
     private double? _maxBandSize;
+    private double? _columnGapPixels;
     private DashboardAreaFill SelectedAreaFill => _areaFill ?? DashboardPlot.DefaultAreaFill(_kind);
     private DashboardChartFamily SelectedFamily => DashboardChartCatalog.GetFamily(_kind);
     private DashboardPlotType PlotType => DashboardPlotTypes.Get(_kind);
@@ -47,7 +48,7 @@ public partial class DashboardChartDialog : IDisposable
     private bool IsColumn => DashboardPlotTypes.IsColumn(_kind);
     private string MaxBandSizeLabel => IsColumn ? "Max Width" : "Max Height";
     private bool IsSpecial => DashboardSpecialOptions.IsSpecial(_kind);
-    private bool HasAutoScale => IsTimeSeries || IsSpecial && PlotType.HasScale && !PlotType.IsGauge;
+    private bool HasAutoScale => IsTimeSeries || IsColumn || IsSpecial && PlotType.HasScale && !PlotType.IsGauge;
     private bool UsesHistory => DashboardSpecialOptions.UsesHistory(_kind);
     private bool SupportsRuntime => DashboardSpecialOptions.SupportsRuntime(_kind);
     private readonly Dictionary<string, string> _specialValues = new();
@@ -105,6 +106,7 @@ public partial class DashboardChartDialog : IDisposable
             _showDataLabels = plot.ShowDataLabels;
             _band = plot.GetBandSettings(_kind) ?? new();
             _maxBandSize = IsColumn ? plot.Column?.MaxWidth : plot.Bar?.MaxHeight;
+            _columnGapPixels = plot.Column?.CategoryGapPixels;
             foreach (var row in plot.Rows)
             {
                 var input = new PlotRowInput(row.Color)
@@ -134,6 +136,13 @@ public partial class DashboardChartDialog : IDisposable
 
         _plotMinimum ??= 0;
         _plotMaximum ??= 100;
+    }
+
+    /// <summary>Запоминает пиксельный отступ Column и отменяет прежнюю настройку в долях.</summary>
+    private void SetColumnGap(double? pixels)
+    {
+        _columnGapPixels = pixels;
+        _band = _band with { CategoryGap = null };
     }
 
     /// <summary>Добавляет перо тренда со следующим цветом из палитры.</summary>
@@ -234,7 +243,7 @@ public partial class DashboardChartDialog : IDisposable
         Column = IsColumn ? new DashboardColumnSettings
         {
             Legend = _band.Legend.Trim(), Fill = _band.Fill, LabelPosition = _band.LabelPosition,
-            CategoryGap = _band.CategoryGap, MaxWidth = _maxBandSize
+            CategoryGap = _columnGapPixels is null ? _band.CategoryGap : null, CategoryGapPixels = _columnGapPixels, MaxWidth = _maxBandSize
         } : null
     };
 

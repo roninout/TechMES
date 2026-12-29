@@ -25,6 +25,12 @@
     text-align: center;
 }
 
+/* FocusOnNavigate переводит фокус на h1 после открытия страницы.
+   Заголовок не является управляющим элементом; рамки кнопок и полей сохраняем. */
+.dashboard-page-header h1:focus {
+    outline: none;
+}
+
 .dashboard-page-header ::deep .dashboard-sidebar-toggle {
     justify-self: start;
     background: transparent;

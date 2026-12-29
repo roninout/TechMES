@@ -13,7 +13,8 @@ internal static partial class DashboardPlotSeries
 {
     /// <summary>Создаёт серию Radzen и передаёт ей данные и общие поля.</summary>
     public static RenderFragment Render(DashboardChartKind kind, DashboardPlotPoint[] points, string group,
-        DashboardPlot plot, DashboardChartOptions options, DashboardPlotPoint? lastVisible = null) => builder =>
+        DashboardPlot plot, DashboardChartOptions options, DashboardPlotPoint? lastVisible = null,
+        Action<ScaleBase, RadzenChart?>? configureColumnGap = null) => builder =>
     {
         var component = Component(kind);
         var category = DashboardPlotTypes.IsTimeSeries(kind)
@@ -30,7 +31,11 @@ internal static partial class DashboardPlotSeries
         if (DashboardPlotTypes.IsTimeSeries(kind))
             AddTimeSeriesParameters(builder, kind, points, group, plot, options, lastVisible);
         else if (DashboardPlotTypes.IsBand(kind))
+        {
             AddBarParameters(builder, kind, points, group, plot, options);
+            if (DashboardPlotTypes.IsColumn(kind))
+                builder.AddComponentParameter(60, nameof(DashboardColumnSeries.ConfigureGap), configureColumnGap);
+        }
         else if (kind is DashboardChartKind.Radar or DashboardChartKind.RadarColumn)
             builder.AddComponentParameter(48, "ValueFormatter", (Func<double, string>)options.FormatValue);
         else if (kind is DashboardChartKind.Heatmap or DashboardChartKind.Contour or DashboardChartKind.Bubble)

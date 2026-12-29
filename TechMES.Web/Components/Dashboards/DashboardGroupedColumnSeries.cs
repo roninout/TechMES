@@ -11,6 +11,15 @@ internal sealed class DashboardColumnSeries : RadzenColumnSeries<DashboardPlotPo
     [Parameter, EditorRequired] public DashboardPlot Plot { get; set; } = default!;
     [Parameter] public string NumberPattern { get; set; } = "0.##";
 
+    [Parameter] public Action<ScaleBase, RadzenChart?>? ConfigureGap { get; set; }
+
+    /// <summary>Применяет пиксельный зазор по окончательному размеру оси до вычисления геометрии Radzen.</summary>
+    public override RenderFragment Render(ScaleBase categoryScale, ScaleBase valueScale)
+    {
+        ConfigureGap?.Invoke(categoryScale, Chart);
+        return base.Render(categoryScale, valueScale);
+    }
+
     /// <summary>Центрирует неполные группы и нормализует границы категорий остальных колонок.</summary>
     public override ScaleBase TransformCategoryScale(ScaleBase scale) =>
         DashboardBarCategoryScale.Center(Chart, scale, Plot, isColumn: true) ??
@@ -27,6 +36,15 @@ internal sealed class DashboardRangeColumnSeries : RadzenRangeColumnSeries<Dashb
     [Parameter, EditorRequired] public DashboardPlot Plot { get; set; } = default!;
     [Parameter] public string NumberPattern { get; set; } = "0.##";
 
+    [Parameter] public Action<ScaleBase, RadzenChart?>? ConfigureGap { get; set; }
+
+    /// <summary>Применяет пиксельный зазор по окончательному размеру оси до вычисления геометрии Radzen.</summary>
+    public override RenderFragment Render(ScaleBase categoryScale, ScaleBase valueScale)
+    {
+        ConfigureGap?.Invoke(categoryScale, Chart);
+        return base.Render(categoryScale, valueScale);
+    }
+
     /// <summary>Применяет ту же порядковую шкалу, что и для обычных вертикальных колонок.</summary>
     public override ScaleBase TransformCategoryScale(ScaleBase scale) =>
         DashboardBarCategoryScale.Center(Chart, scale, Plot, isColumn: true) ??
@@ -41,6 +59,15 @@ internal sealed class DashboardRangeColumnSeries : RadzenRangeColumnSeries<Dashb
 internal sealed class DashboardStackedColumnSeries : RadzenStackedColumnSeries<DashboardPlotPoint>
 {
     [Parameter] public string NumberPattern { get; set; } = "0.##";
+
+    [Parameter] public Action<ScaleBase, RadzenChart?>? ConfigureGap { get; set; }
+
+    /// <summary>Применяет пиксельный зазор по окончательному размеру оси до вычисления геометрии Radzen.</summary>
+    public override RenderFragment Render(ScaleBase categoryScale, ScaleBase valueScale)
+    {
+        ConfigureGap?.Invoke(categoryScale, Chart);
+        return base.Render(categoryScale, valueScale);
+    }
 
     /// <summary>Исключает фиктивный индекс -1 из границ разреженной порядковой шкалы.</summary>
     public override ScaleBase TransformCategoryScale(ScaleBase scale) =>
@@ -59,6 +86,15 @@ internal sealed class DashboardStackedColumnSeries : RadzenStackedColumnSeries<D
 internal sealed class DashboardFullStackedColumnSeries : RadzenFullStackedColumnSeries<DashboardPlotPoint>
 {
     [Parameter] public string NumberPattern { get; set; } = "0.##";
+
+    [Parameter] public Action<ScaleBase, RadzenChart?>? ConfigureGap { get; set; }
+
+    /// <summary>Применяет пиксельный зазор по окончательному размеру оси до вычисления геометрии Radzen.</summary>
+    public override RenderFragment Render(ScaleBase categoryScale, ScaleBase valueScale)
+    {
+        ConfigureGap?.Invoke(categoryScale, Chart);
+        return base.Render(categoryScale, valueScale);
+    }
 
     /// <summary>Согласует границы оси X с полосами категорий.</summary>
     public override ScaleBase TransformCategoryScale(ScaleBase scale) =>

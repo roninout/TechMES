@@ -147,7 +147,13 @@
     gap: .75rem;
 }
 
-.dashboard-trend-options .dashboard-settings-row {
+/* В первой строке рамка Period смещена вниз плавающим заголовком.
+   Выравниваем Auto Y axis по центру самой рамки, а не всего FormField. */
+.dashboard-trend-options .dashboard-settings-row:first-child {
+    align-items: end;
+}
+
+.dashboard-trend-options .dashboard-settings-row:last-child {
     align-items: center;
 }
 
@@ -216,4 +222,26 @@
         grid-template-columns: minmax(0, 1fr);
         gap: .75rem;
     }
+}
+
+/* Column: источник/шкала, внешний вид и размеры расположены слева от миниатюры. */
+.dashboard-column-options {
+    display: grid;
+    gap: .75rem;
+}
+
+.dashboard-column-appearance {
+    align-items: center;
+}
+
+.dashboard-column-sizes {
+    align-items: end;
+}
+
+.dashboard-column-sizes ::deep .dashboard-bar-size {
+    width: 8rem;
+}
+
+.dashboard-column-settings ::deep .dashboard-time-series-add-pen {
+    justify-self: center;
 }

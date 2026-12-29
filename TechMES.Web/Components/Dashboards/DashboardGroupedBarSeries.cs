@@ -211,9 +211,19 @@ internal sealed class DashboardBarCategoryScale : ScaleBase
         // Шаг слотов Radzen равен высоте бара плюс отступ между барами.
         var band = _settings?.CategoryGap is double gap ? OutputSize / _categories.Length * (1 - gap)
             : OutputSize / (_maxSeriesItems + 2);
-        var pitch = (band + BarMargin) / _seriesCount;
+        var margin = (double)BarMargin;
+        if (_settings is DashboardColumnSettings { CategoryGapPixels: double pixels })
+        {
+            // Используем ту же ширину полосы и межсерийный отступ, что и RadzenColumnOptions.
+            var step = OutputSize / _categories.Length;
+            var layout = DashboardColumnOptions.ResolvePixelGap(step, pixels, _seriesCount);
+            band = step * (1 - layout.Gap);
+            margin = layout.Margin;
+        }
+
+        var pitch = (band + margin) / _seriesCount;
         if (_maxSize is double cap && cap > 0)
-            pitch = Math.Min(pitch, cap + BarMargin);
+            pitch = Math.Min(pitch, cap + margin);
 
         return item => item is DashboardPlotPoint point && _indices.TryGetValue(point.Label, out var index)
             ? Scale(index) + _offsets.GetValueOrDefault(point) * pitch

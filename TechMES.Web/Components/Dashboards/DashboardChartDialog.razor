@@ -2,7 +2,7 @@
 @using System.Globalization
 @inject Microsoft.Extensions.Options.IOptions<DashboardChartOptions> ChartOptions
 
-<div class="dashboard-chart-settings @(IsTimeSeries ? "dashboard-time-series-settings" : null)">
+<div class="dashboard-chart-settings @(IsTimeSeries ? "dashboard-time-series-settings" : IsColumn ? "dashboard-column-settings" : null)">
     <fieldset disabled="@_checking">
         @if (_kind == DashboardChartKind.Trend)
         {
@@ -11,7 +11,7 @@
                 @ChartTypeField
             </div>
         }
-        else if (IsTimeSeries)
+        else if (IsTimeSeries || IsColumn)
         {
             <div class="dashboard-time-series-heading">
                 @ChartTitleField
@@ -26,7 +26,7 @@
 
         <div class="dashboard-settings-overview">
             <div class="dashboard-settings-options">
-                @if (_kind != DashboardChartKind.Trend && !IsTimeSeries)
+                @if (_kind != DashboardChartKind.Trend && !IsTimeSeries && !IsColumn)
                 {
                     <div class="dashboard-settings-row">
                         @ChartTypeField
@@ -48,6 +48,10 @@
                     {
                         @TimeSeriesOptions
                     }
+                    else if (IsColumn)
+                    {
+                        @ColumnOptions
+                    }
                 }
             </div>
 
@@ -57,7 +61,7 @@
             </svg>
         </div>
 
-        @if (IsBand)
+        @if (IsBand && !IsColumn)
         {
             @BarOptions
         }
@@ -248,21 +252,21 @@
             <div class="dashboard-settings-check">
                 <RadzenCheckBox TValue="bool" @bind-Value="_autoTimeScale" @bind-Value:after="SetTimeScale"
                                 Name="DashboardAutoTimeScale" Disabled="@_checking" />
-                <RadzenLabel Text="Auto Y axis" Component="DashboardAutoTimeScale" />
+                <RadzenLabel Text="@(IsColumn && !_autoTimeScale ? "Manual Y axis" : "Auto Y axis")" Component="DashboardAutoTimeScale" />
             </div>
         }
         @if (PlotType.HasScale && (!HasAutoScale || !_autoTimeScale))
         {
-            <RadzenFormField Text="Scale min" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-scale-field">
+            <RadzenFormField Text="@(IsColumn ? "Min" : "Scale min")" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-scale-field">
                 <RadzenNumeric TValue="double?" @bind-Value="_plotMinimum" ShowUpDown="false" TextAlign="TextAlign.Right"
                                Disabled="@_checking" aria-label="Scale minimum" />
             </RadzenFormField>
-            <RadzenFormField Text="Scale max" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-scale-field">
+            <RadzenFormField Text="@(IsColumn ? "Max" : "Scale max")" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-scale-field">
                 <RadzenNumeric TValue="double?" @bind-Value="_plotMaximum" ShowUpDown="false" TextAlign="TextAlign.Right"
                                Disabled="@_checking" aria-label="Scale maximum" />
             </RadzenFormField>
         }
-        @if (ShowPlotLegend && !IsTimeSeries)
+        @if (ShowPlotLegend && !IsTimeSeries && !IsColumn)
         {
             @PlotLegendOption
         }
@@ -308,36 +312,70 @@
                                MaxLength="120" Placeholder="Values" Disabled="@_checking" aria-label="Default legend" />
             </RadzenFormField>
         }
-        <div class="dashboard-settings-check">
-            <RadzenCheckBox TValue="bool" @bind-Value="_showDataLabels" Name="DashboardBarLabels" Disabled="@_checking" />
-            <RadzenLabel Text="Show Data Labels" Component="DashboardBarLabels" />
-        </div>
-        <div class="dashboard-settings-check" role="group" aria-label="Label Position">
-            <RadzenLabel Text="Label Position" />
-            <RadzenSelectBar TValue="DashboardBarLabelPosition" Data="@BarLabelPositions" Value="@_band.LabelPosition"
-                             ValueChanged="@(position => _band = _band with { LabelPosition = position })"
-                             Size="ButtonSize.Small" Disabled="@(_checking || !_showDataLabels)" />
-        </div>
-        <div class="dashboard-settings-check" role="group" aria-label="Fill">
-            <RadzenLabel Text="Fill" />
-            <RadzenSelectBar TValue="DashboardBarFill" Data="@BarFills" Value="@_band.Fill"
-                             ValueChanged="@(fill => _band = _band with { Fill = fill })"
-                             Size="ButtonSize.Small" Disabled="@_checking" />
-        </div>
-        <RadzenFormField Text="@MaxBandSizeLabel" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-bar-size">
-            <ChildContent>
-                <RadzenNumeric TValue="double?" Value="@_maxBandSize"
-                               ValueChanged="@(size => _maxBandSize = size)"
-                               Min="0" Step="1" Placeholder="Auto" Disabled="@_checking" aria-label="@MaxBandSizeLabel" />
-            </ChildContent>
-            <End>px</End>
-        </RadzenFormField>
+        @BandLabelsOption
+        @BandLabelPositionOption
+        @BandFillOption
+        @BandMaxSizeOption
         <RadzenFormField Text="Category Gap" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-bar-size"
                          title="Fraction of the category band left empty, from 0 to 1">
             <RadzenNumeric TValue="double?" Value="@_band.CategoryGap"
                            ValueChanged="@(gap => _band = _band with { CategoryGap = gap })"
                            Min="0" Max="1" Step="0.05" Placeholder="Auto" Disabled="@_checking" aria-label="Category Gap" />
         </RadzenFormField>
+    </div>;
+
+    /// <summary>Переключает подписи значений для Bar и Column.</summary>
+    private RenderFragment BandLabelsOption => @<div class="dashboard-settings-check">
+        <RadzenCheckBox TValue="bool" @bind-Value="_showDataLabels" Name="DashboardBarLabels" Disabled="@_checking" />
+        <RadzenLabel Text="Show Data Labels" Component="DashboardBarLabels" />
+    </div>;
+
+    /// <summary>Выбирает положение подписей; недоступно при выключенных подписях.</summary>
+    private RenderFragment BandLabelPositionOption => @<div class="dashboard-settings-check" role="group" aria-label="Label Position">
+        <RadzenLabel Text="Label Position" />
+        <RadzenSelectBar TValue="DashboardBarLabelPosition" Data="@BarLabelPositions" Value="@_band.LabelPosition"
+                         ValueChanged="@(position => _band = _band with { LabelPosition = position })"
+                         Size="ButtonSize.Small" Disabled="@(_checking || !_showDataLabels)" />
+    </div>;
+
+    /// <summary>Выбирает заливку полос без изменения цвета пера.</summary>
+    private RenderFragment BandFillOption => @<div class="dashboard-settings-check" role="group" aria-label="Fill">
+        <RadzenLabel Text="Fill" />
+        <RadzenSelectBar TValue="DashboardBarFill" Data="@BarFills" Value="@_band.Fill"
+                         ValueChanged="@(fill => _band = _band with { Fill = fill })"
+                         Size="ButtonSize.Small" Disabled="@_checking" />
+    </div>;
+
+    /// <summary>Ограничивает размер полос в пикселях.</summary>
+    private RenderFragment BandMaxSizeOption => @<RadzenFormField Text="@MaxBandSizeLabel" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-bar-size">
+        <ChildContent>
+            <RadzenNumeric TValue="double?" Value="@_maxBandSize"
+                           ValueChanged="@(size => _maxBandSize = size)"
+                           Min="0" Step="1" ShowUpDown="@(!IsColumn)" Placeholder="Auto" Disabled="@_checking" aria-label="@MaxBandSizeLabel" />
+        </ChildContent>
+        <End>px</End>
+    </RadzenFormField>;
+
+    /// <summary>Две отдельные строки настроек Column: подписи/заливка и размеры/видимость.</summary>
+    private RenderFragment ColumnOptions => @<div class="dashboard-column-options">
+        <div class="dashboard-settings-row dashboard-column-appearance">
+            @BandLabelPositionOption
+            @BandFillOption
+        </div>
+        <div class="dashboard-settings-row dashboard-column-sizes">
+            @BandMaxSizeOption
+            <RadzenFormField Text="Category Gap" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-bar-size"
+                             title="Gap between category bands in pixels. Legacy uses the previously saved fraction.">
+                <ChildContent>
+                    <RadzenNumeric TValue="double?" Value="@_columnGapPixels" ValueChanged="@SetColumnGap"
+                                   Min="0" Step="1" ShowUpDown="false" Placeholder="@(_band.CategoryGap.HasValue ? "Legacy" : "Auto")"
+                                   Disabled="@_checking" aria-label="Category Gap in pixels" />
+                </ChildContent>
+                <End>px</End>
+            </RadzenFormField>
+            @BandLabelsOption
+            @PlotLegendOption
+        </div>
     </div>;
 
     /// <summary>Использует общую разметку для перьев Area, Line, Bar и Column.</summary>
@@ -367,7 +405,7 @@
                     </RadzenFormField>
                     <RadzenFormField Text="Legend" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-pen-legend"
                                      title="Use the same legend name for the same series across categories">
-                        <RadzenTextBox @bind-Value="row.Group" MaxLength="120" Placeholder="Default legend"
+                        <RadzenTextBox @bind-Value="row.Group" MaxLength="120" Placeholder="@(IsColumn ? (string.IsNullOrWhiteSpace(_band.Legend) ? "Values" : _band.Legend) : "Default legend")"
                                        Disabled="@_checking" aria-label="Legend" />
                     </RadzenFormField>
                 }
@@ -403,7 +441,7 @@
             </div>
         }
 
-        <RadzenButton Text="Add pen" Icon="add" Variant="Variant.Text" class="@(IsTimeSeries ? "dashboard-time-series-add-pen" : null)"
+        <RadzenButton Text="Add pen" Icon="add" Variant="Variant.Text" class="@(IsTimeSeries || IsColumn ? "dashboard-time-series-add-pen" : null)"
                       Disabled="@(_checking || _rows.Count >= DashboardPlot.MaxRows)" Click="@AddRow" />
     </div>;
 

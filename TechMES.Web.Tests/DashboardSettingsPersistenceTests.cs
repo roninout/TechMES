@@ -69,6 +69,8 @@ public sealed class DashboardSettingsPersistenceTests
 
         Assert.Equal("kg/m³", reloaded.Tiles[0].Plot!.Rows[0].Unit);
         Assert.True(reloaded.Tiles[0].Plot!.ShowDataLabels);
+        if (DashboardPlotTypes.IsColumn(kind))
+            Assert.Equal(18d, reloaded.Tiles[0].Plot!.Column!.CategoryGapPixels);
 
         var disabled = reloaded with
         {
@@ -179,6 +181,44 @@ public sealed class DashboardSettingsPersistenceTests
         await Assert.ThrowsAsync<InvalidDataException>(() => api.SaveAsync(page, TestContext.Current.CancellationToken));
     }
 
+    /// <summary>Старые настройки остаются действительными, а новая шкала и пиксели переживают JSON MainDB.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ColumnScaleAndGapRoundTrip(bool autoScale)
+    {
+        var page = CreatePage(DashboardChartKind.Column);
+        var tile = page.Tiles[0];
+        var plot = tile.Plot! with
+        {
+            Minimum = autoScale ? null : -20d,
+            Maximum = autoScale ? null : 120d,
+            Column = new() { MaxWidth = 24, CategoryGap = .2 }
+        };
+        var legacy = JsonSerializer.Deserialize<DashboardPlot>(JsonSerializer.Serialize(plot, Json), Json)!;
+        Assert.Equal(.2, legacy.Column!.CategoryGap);
+        Assert.Null(legacy.Column.CategoryGapPixels);
+        var changed = plot with { Column = plot.Column! with { CategoryGap = null, CategoryGapPixels = 18 } };
+        var saved = JsonSerializer.Deserialize<DashboardPlot>(JsonSerializer.Serialize(changed, Json), Json)!;
+        Assert.Equal(plot.Minimum, saved.Minimum);
+        Assert.Equal(plot.Maximum, saved.Maximum);
+        Assert.Equal(18d, saved.Column!.CategoryGapPixels);
+        Assert.Null(saved.Column.CategoryGap);
+        Assert.Null(DashboardPageValidation.Validate(page with { Tiles = [tile with { Plot = saved }] }));
+    }
+
+    /// <summary>Запрещает отрицательный зазор, не ограничивая пиксельный параметр диапазоном 0..1.</summary>
+    [Fact]
+    public void ColumnRejectsNegativePixelGap()
+    {
+        var page = CreatePage(DashboardChartKind.Column);
+        var tile = page.Tiles[0];
+        var plot = tile.Plot!;
+        Assert.Null(DashboardPageValidation.Validate(page));
+        var invalid = plot with { Column = plot.Column! with { CategoryGapPixels = -1 } };
+        Assert.NotNull(DashboardPageValidation.Validate(page with { Tiles = [tile with { Plot = invalid }] }));
+    }
+
     /// <summary>Формирует допустимую плитку с единицами, стилем и включёнными подписями.</summary>
     private static DashboardPage CreatePage(DashboardChartKind kind)
     {
@@ -195,7 +235,7 @@ public sealed class DashboardSettingsPersistenceTests
                     ShowDataLabels = true,
                     AreaFill = DashboardPlotTypes.IsArea(kind) ? DashboardAreaFill.Gradient : null,
                     Bar = DashboardPlotTypes.IsBar(kind) ? new() { MaxHeight = 24, CategoryGap = .2 } : null,
-                    Column = DashboardPlotTypes.IsColumn(kind) ? new() { MaxWidth = 24, CategoryGap = .2 } : null
+                    Column = DashboardPlotTypes.IsColumn(kind) ? new() { MaxWidth = 24, CategoryGapPixels = 18 } : null
                 }
             };
         }

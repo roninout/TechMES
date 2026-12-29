@@ -47,7 +47,8 @@ else
                     else if (IsColumn)
                     {
                         <RadzenCategoryAxis Padding="0" />
-                        <RadzenColumnOptions Margin="@DashboardBarCategoryScale.BarMargin" MaxWidth="@(Settings.Column?.MaxWidth > 0 ? Settings.Column.MaxWidth : null)" CategoryGap="@Settings.Column?.CategoryGap" />
+                        <DashboardColumnOptions @ref="_columnOptions" MaxWidth="@(Settings.Column?.MaxWidth > 0 ? Settings.Column.MaxWidth : null)"
+                                                LegacyCategoryGap="@Settings.Column?.CategoryGap" PixelGap="@Settings.Column?.CategoryGapPixels" />
                     }
                     else if (DashboardPlotTypes.Get(Kind).NumericX)
                     {

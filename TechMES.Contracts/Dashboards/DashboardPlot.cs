@@ -71,6 +71,10 @@ public sealed record DashboardBarSettings : DashboardBandSettings
 public sealed record DashboardColumnSettings : DashboardBandSettings
 {
     public double? MaxWidth { get; init; }
+
+    /// <summary>Отступ полосы категории в пикселях; null сохраняет прежний CategoryGap в долях или Auto.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? CategoryGapPixels { get; init; }
 }
 
 public sealed record DashboardPlot(
