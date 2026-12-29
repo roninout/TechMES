@@ -2,13 +2,21 @@
 @using System.Globalization
 @inject Microsoft.Extensions.Options.IOptions<DashboardChartOptions> ChartOptions
 
-<div class="dashboard-chart-settings">
+<div class="dashboard-chart-settings @(IsTimeSeries ? "dashboard-time-series-settings" : null)">
     <fieldset disabled="@_checking">
         @if (_kind == DashboardChartKind.Trend)
         {
             <div class="dashboard-trend-heading">
                 @ChartTitleField
                 @ChartTypeField
+            </div>
+        }
+        else if (IsTimeSeries)
+        {
+            <div class="dashboard-time-series-heading">
+                @ChartTitleField
+                @ChartTypeField
+                @ChartStyleField
             </div>
         }
         else
@@ -18,18 +26,13 @@
 
         <div class="dashboard-settings-overview">
             <div class="dashboard-settings-options">
-                @if (_kind != DashboardChartKind.Trend)
+                @if (_kind != DashboardChartKind.Trend && !IsTimeSeries)
                 {
                     <div class="dashboard-settings-row">
                         @ChartTypeField
                         @if (SelectedFamily.Styles.Count > 1)
                         {
-                            <RadzenFormField Text="Style" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-chart-choice">
-                                <RadzenDropDown TValue="DashboardChartKind" Data="@SelectedFamily.Styles"
-                                                Value="@_kind" ValueChanged="@SelectKind" Disabled="@_checking"
-                                                ValueProperty="@nameof(DashboardChartStyle.Kind)" TextProperty="@nameof(DashboardChartStyle.Title)"
-                                                aria-label="Chart style" />
-                            </RadzenFormField>
+                            @ChartStyleField
                         }
                     </div>
                 }
@@ -128,6 +131,14 @@
                 @FamilyLabel((DashboardChartFamily)item)
             </ValueTemplate>
         </RadzenDropDown>
+    </RadzenFormField>;
+
+    /// <summary>Отображает выбор стиля выбранного семейства в общем редакторе графиков.</summary>
+    private RenderFragment ChartStyleField => @<RadzenFormField Text="Style" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-chart-choice">
+        <RadzenDropDown TValue="DashboardChartKind" Data="@SelectedFamily.Styles"
+                        Value="@_kind" ValueChanged="@SelectKind" Disabled="@_checking"
+                        ValueProperty="@nameof(DashboardChartStyle.Kind)" TextProperty="@nameof(DashboardChartStyle.Title)"
+                        aria-label="Chart style" />
     </RadzenFormField>;
 
     /// <summary>Настройки периода и оси в первой строке, видимости элементов тренда — во второй.</summary>
@@ -251,16 +262,19 @@
                                Disabled="@_checking" aria-label="Scale maximum" />
             </RadzenFormField>
         }
-        @if (ShowPlotLegend)
+        @if (ShowPlotLegend && !IsTimeSeries)
         {
-            <div class="dashboard-settings-check">
-                <RadzenCheckBox TValue="bool" @bind-Value="_showLegend" Name="DashboardShowLegend" Disabled="@_checking" />
-                <RadzenLabel Text="Show legend" Component="DashboardShowLegend" />
-            </div>
+            @PlotLegendOption
         }
     </div>;
 
-    /// <summary>Управляет подписями временного ряда и заливкой только для Area.</summary>
+    /// <summary>Отображает общую настройку видимости легенды с прежней привязкой.</summary>
+    private RenderFragment PlotLegendOption => @<div class="dashboard-settings-check">
+        <RadzenCheckBox TValue="bool" @bind-Value="_showLegend" Name="DashboardShowLegend" Disabled="@_checking" />
+        <RadzenLabel Text="Show legend" Component="DashboardShowLegend" />
+    </div>;
+
+    /// <summary>Управляет подписями и легендой временного ряда, а также заливкой только для Area.</summary>
     private RenderFragment TimeSeriesOptions => @<div class="dashboard-settings-row dashboard-area-options">
         <div class="dashboard-settings-check">
             <RadzenCheckBox TValue="bool" @bind-Value="_showDataLabels" Name="DashboardTimeSeriesLabels" Disabled="@_checking" />
@@ -274,6 +288,10 @@
                                  ValueChanged="@(fill => _areaFill = fill)" Size="ButtonSize.Small"
                                  Disabled="@_checking" aria-label="Area fill" />
             </div>
+        }
+        @if (ShowPlotLegend)
+        {
+            @PlotLegendOption
         }
     </div>;
 
@@ -385,7 +403,7 @@
             </div>
         }
 
-        <RadzenButton Text="Add pen" Icon="add" Variant="Variant.Text"
+        <RadzenButton Text="Add pen" Icon="add" Variant="Variant.Text" class="@(IsTimeSeries ? "dashboard-time-series-add-pen" : null)"
                       Disabled="@(_checking || _rows.Count >= DashboardPlot.MaxRows)" Click="@AddRow" />
     </div>;
 

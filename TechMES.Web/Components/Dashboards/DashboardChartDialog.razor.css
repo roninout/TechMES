@@ -167,3 +167,49 @@
         gap: .75rem;
     }
 }
+
+/* Area и Line: три поля в строке заголовка, остальные параметры — слева от миниатюры. */
+.dashboard-time-series-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 13rem) minmax(0, 13rem);
+    align-items: end;
+    gap: .55rem;
+}
+
+.dashboard-time-series-heading ::deep .rz-form-field {
+    min-width: 0;
+    width: 100%;
+}
+
+.dashboard-time-series-settings .dashboard-settings-overview .dashboard-settings-row {
+    align-items: center;
+}
+
+/* Используем те же отступы и вертикальное выравнивание перьев, что и у Trend. */
+.dashboard-time-series-settings .dashboard-trend-pen {
+    align-items: center;
+    padding-top: 1.25rem;
+}
+
+.dashboard-time-series-settings ::deep .dashboard-time-series-add-pen {
+    justify-self: center;
+}
+
+/* При небольшом количестве перьев кнопки остаются в нижней части окна.
+   Минимальная высота уменьшается на невысоких экранах и не ограничивает рост списка. */
+.dashboard-time-series-settings {
+    display: flex;
+    flex-direction: column;
+    min-height: min(36rem, 75vh);
+}
+
+.dashboard-time-series-settings > .rz-text-secondary {
+    margin-top: auto;
+}
+
+@media (max-width: 640px) {
+    .dashboard-time-series-heading {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .75rem;
+    }
+}
