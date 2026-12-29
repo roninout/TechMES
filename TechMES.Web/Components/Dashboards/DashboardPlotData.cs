@@ -15,6 +15,26 @@ public sealed record DashboardPlotPoint(DashboardPlotRow Row, double[] Values)
     public double Fifth => Values[4];
     public bool Summary => Row.Summary;
 
+    /// <summary>Подставляет накопленный итог в подписи Total, не меняя исходные данные и порядок строк.</summary>
+    internal static DashboardPlotPoint[] WithWaterfallTotals(IEnumerable<DashboardPlotPoint> points)
+    {
+        var total = 0d;
+        return points.Select(point =>
+        {
+            if (!point.Summary)
+            {
+                total += point.Value;
+                return point;
+            }
+
+            // Radzen строит итог от нуля до накопленной суммы, не прибавляя значение самого Total.
+            // Используем ту же сумму в Value для подписей и пользовательской подсказки.
+            var values = point.Values.ToArray();
+            values[0] = total;
+            return point with { Values = values };
+        }).ToArray();
+    }
+
     /// <summary>Проверяет согласованность значений точки по правилам выбранного графика.</summary>
     public bool Fits(DashboardChartKind kind)
     {

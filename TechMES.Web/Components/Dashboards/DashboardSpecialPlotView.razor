@@ -138,7 +138,9 @@
         }
 
         var groupBy = DashboardPlotTypes.Get(Kind).GroupLabel is not null;
-        foreach (var group in Points.GroupBy(point => groupBy ? point.Group : "", StringComparer.OrdinalIgnoreCase))
+        // Для Waterfall приводим отображаемое значение Total к геометрии Radzen для текущего снимка.
+        var points = DashboardSpecialOptions.IsWaterfall(Kind) ? DashboardPlotPoint.WithWaterfallTotals(Points) : Points;
+        foreach (var group in points.GroupBy(point => groupBy ? point.Group : "", StringComparer.OrdinalIgnoreCase))
             builder.AddContent(1, DashboardPlotSeries.RenderSpecial(Kind, group.ToArray(),
                 string.IsNullOrWhiteSpace(group.Key) ? "Values" : group.Key, Settings, ChartOptions.Value));
     };

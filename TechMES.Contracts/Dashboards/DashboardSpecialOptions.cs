@@ -85,6 +85,10 @@ public static class DashboardSpecialOptions
     /// <summary>Определяет отдельную группу ещё не проверенных типов.</summary>
     public static bool IsSpecial(DashboardChartKind kind) => Catalog.ContainsKey(kind);
 
+    /// <summary>Определяет оба направления каскадной диаграммы.</summary>
+    public static bool IsWaterfall(DashboardChartKind kind) =>
+        kind is DashboardChartKind.Waterfall or DashboardChartKind.HorizontalWaterfall;
+
     /// <summary>Разрешает прямое чтение значений для графиков снимка, но не для архивного Sparkline.</summary>
     public static bool SupportsRuntime(DashboardChartKind kind) => DashboardPlotTypes.IsBand(kind) || IsSpecial(kind) && kind != DashboardChartKind.Sparkline;
 
@@ -94,9 +98,10 @@ public static class DashboardSpecialOptions
     /// <summary>Определяет компоненты, поддерживающие подписи значений.</summary>
     public static bool SupportsLabels(DashboardChartKind kind) => For(kind).Contains(Labels) || kind == DashboardChartKind.Treemap;
 
-    /// <summary>Читает сохранённое значение либо значение по умолчанию.</summary>
+    /// <summary>Читает сохранённое значение либо значение по умолчанию; сетка Waterfall всегда включена.</summary>
     public static string Read(DashboardChartKind kind, DashboardSpecialSettings? settings, string key) =>
-        settings?.Values?.GetValueOrDefault(key) ?? For(kind).First(option => option.Key == key).Default;
+        IsWaterfall(kind) && key == "Grid" ? bool.TrueString :
+            settings?.Values?.GetValueOrDefault(key) ?? For(kind).First(option => option.Key == key).Default;
 
     /// <summary>Проверяет тип, диапазон и согласованность параметров до записи на сервере.</summary>
     public static string? Validate(DashboardChartKind kind, DashboardSpecialSettings? settings)

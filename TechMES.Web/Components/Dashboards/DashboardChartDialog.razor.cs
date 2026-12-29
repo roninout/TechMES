@@ -44,10 +44,12 @@ public partial class DashboardChartDialog : IDisposable
     private bool IsArea => DashboardPlotTypes.IsArea(_kind);
     private bool IsTimeSeries => DashboardPlotTypes.IsTimeSeries(_kind);
     private bool IsStep => DashboardPlotTypes.IsStep(_kind);
+    /// <summary>Использует общий макет настроек обоих направлений Waterfall.</summary>
+    private bool IsWaterfall => DashboardSpecialOptions.IsWaterfall(_kind);
     private bool IsBand => DashboardPlotTypes.IsBand(_kind);
     private bool IsColumn => DashboardPlotTypes.IsColumn(_kind);
     /// <summary>Подписывает числовую ось в соответствии с физической ориентацией графика.</summary>
-    private string PlotScaleLabel => $"{(_autoTimeScale ? "Auto" : "Manual")} {(DashboardPlotTypes.IsBar(_kind) ? "X" : "Y")} axis";
+    private string PlotScaleLabel => $"{(_autoTimeScale ? "Auto" : "Manual")} {(DashboardPlotTypes.IsBar(_kind) || _kind == DashboardChartKind.HorizontalWaterfall ? "X" : "Y")} axis";
     private string MaxBandSizeLabel => IsColumn ? "Max Width" : "Max Height";
     private bool IsSpecial => DashboardSpecialOptions.IsSpecial(_kind);
     private bool HasAutoScale => IsTimeSeries || IsBand || IsSpecial && PlotType.HasScale && !PlotType.IsGauge;
@@ -56,7 +58,8 @@ public partial class DashboardChartDialog : IDisposable
     private readonly Dictionary<string, string> _specialValues = new();
 
     /// <summary>Получает значение настройки текущего стиля с учётом сохранённого черновика.</summary>
-    private string SpecialValue(DashboardSpecialOption option) => _specialValues.GetValueOrDefault(option.Key, option.Default);
+    private string SpecialValue(DashboardSpecialOption option) =>
+        IsWaterfall && option.Key == "Grid" ? bool.TrueString : _specialValues.GetValueOrDefault(option.Key, option.Default);
 
     /// <summary>Запоминает изменённый параметр в черновике до сохранения страницы.</summary>
     private void SetSpecial(DashboardSpecialOption option, string value) => _specialValues[option.Key] = value;
@@ -162,7 +165,9 @@ public partial class DashboardChartDialog : IDisposable
             _autoTimeScale = true;
         }
 
-        if (_kind != kind) _specialValues.Clear();
+        // Вертикальный и горизонтальный Waterfall используют одинаковые настройки.
+        if (_kind != kind && !(IsWaterfall && DashboardSpecialOptions.IsWaterfall(kind)))
+            _specialValues.Clear();
         _kind = kind;
         ChangeKind();
     }

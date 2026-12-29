@@ -224,7 +224,9 @@ internal static partial class DashboardPlotSeries
                 _ => true
             };
             b.OpenElement(3, "div");
-            b.AddContent(4, $"{fields[i]}: {ScadaTrendChart.FormatPenValue(point.Values[i], useUnit ? point.Row.Unit : "", options.NumberPattern)}");
+            // Отличаем накопленный итог Waterfall от изменения обычной строки.
+            var label = DashboardSpecialOptions.IsWaterfall(kind) && point.Summary ? "Total" : fields[i];
+            b.AddContent(4, $"{label}: {ScadaTrendChart.FormatPenValue(point.Values[i], useUnit ? point.Row.Unit : "", options.NumberPattern)}");
             b.CloseElement();
         }
     };

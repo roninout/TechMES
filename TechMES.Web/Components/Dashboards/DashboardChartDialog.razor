@@ -2,7 +2,7 @@
 @using System.Globalization
 @inject Microsoft.Extensions.Options.IOptions<DashboardChartOptions> ChartOptions
 
-<div class="dashboard-chart-settings @(IsTimeSeries ? "dashboard-time-series-settings" : IsBand ? "dashboard-band-settings" : null)">
+<div class="dashboard-chart-settings @(IsTimeSeries ? "dashboard-time-series-settings" : IsBand ? "dashboard-band-settings" : IsWaterfall ? "dashboard-waterfall-settings" : null)">
     <fieldset disabled="@_checking">
         @if (_kind == DashboardChartKind.Trend)
         {
@@ -11,7 +11,7 @@
                 @ChartTypeField
             </div>
         }
-        else if (IsTimeSeries || IsBand)
+        else if (IsTimeSeries || IsBand || IsWaterfall)
         {
             <div class="dashboard-time-series-heading">
                 @ChartTitleField
@@ -26,7 +26,7 @@
 
         <div class="dashboard-settings-overview">
             <div class="dashboard-settings-options">
-                @if (_kind != DashboardChartKind.Trend && !IsTimeSeries && !IsBand)
+                @if (_kind != DashboardChartKind.Trend && !IsTimeSeries && !IsBand && !IsWaterfall)
                 {
                     <div class="dashboard-settings-row">
                         @ChartTypeField
@@ -52,6 +52,10 @@
                     {
                         @BandOptions
                     }
+                    else if (IsWaterfall)
+                    {
+                        @WaterfallOptions
+                    }
                 }
             </div>
 
@@ -61,7 +65,7 @@
             </svg>
         </div>
 
-        @if (IsSpecial)
+        @if (IsSpecial && !IsWaterfall)
         {
             @SpecialOptions
         }
@@ -247,21 +251,21 @@
             <div class="dashboard-settings-check">
                 <RadzenCheckBox TValue="bool" @bind-Value="_autoTimeScale" @bind-Value:after="SetTimeScale"
                                 Name="DashboardAutoTimeScale" Disabled="@_checking" />
-                <RadzenLabel Text="@(IsBand ? PlotScaleLabel : "Auto Y axis")" Component="DashboardAutoTimeScale" />
+                <RadzenLabel Text="@(IsBand || IsWaterfall ? PlotScaleLabel : "Auto Y axis")" Component="DashboardAutoTimeScale" />
             </div>
         }
         @if (PlotType.HasScale && (!HasAutoScale || !_autoTimeScale))
         {
-            <RadzenFormField Text="@(IsBand ? "Min" : "Scale min")" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-scale-field">
+            <RadzenFormField Text="@(IsBand || IsWaterfall ? "Min" : "Scale min")" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-scale-field">
                 <RadzenNumeric TValue="double?" @bind-Value="_plotMinimum" ShowUpDown="false" TextAlign="TextAlign.Right"
                                Disabled="@_checking" aria-label="Scale minimum" />
             </RadzenFormField>
-            <RadzenFormField Text="@(IsBand ? "Max" : "Scale max")" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-scale-field">
+            <RadzenFormField Text="@(IsBand || IsWaterfall ? "Max" : "Scale max")" Variant="Variant.Outlined" AllowFloatingLabel="false" class="dashboard-scale-field">
                 <RadzenNumeric TValue="double?" @bind-Value="_plotMaximum" ShowUpDown="false" TextAlign="TextAlign.Right"
                                Disabled="@_checking" aria-label="Scale maximum" />
             </RadzenFormField>
         }
-        @if (ShowPlotLegend && !IsTimeSeries && !IsBand)
+        @if (ShowPlotLegend && !IsTimeSeries && !IsBand && !IsWaterfall)
         {
             @PlotLegendOption
         }
@@ -350,6 +354,57 @@
             @PlotLegendOption
         </div>
     </div>;
+
+    /// <summary>Располагает настройки Waterfall в отдельных строках слева от миниатюры.</summary>
+    private RenderFragment WaterfallOptions => @<div class="dashboard-waterfall-options">
+        <div class="dashboard-settings-row">
+            @WaterfallField("Fill", "dashboard-waterfall-fill")
+            @WaterfallField("StrokeWidth", "dashboard-waterfall-stroke")
+            @WaterfallField("PositiveColor", "dashboard-waterfall-color")
+            @WaterfallField("NegativeColor", "dashboard-waterfall-color")
+            @WaterfallField("SummaryColor", "dashboard-waterfall-color")
+        </div>
+        <div class="dashboard-settings-row">
+            @WaterfallField("Width")
+            @WaterfallField("CategoryGap")
+            @PlotLegendOption
+        </div>
+        <div class="dashboard-settings-row">
+            @WaterfallField("Legend", disabled: !_showLegend)
+            @WaterfallField("LabelPosition", disabled: !_showDataLabels)
+            <div class="dashboard-settings-check">
+                <RadzenCheckBox TValue="bool" @bind-Value="_showDataLabels" Name="DashboardWaterfallLabels" Disabled="@_checking" />
+                <RadzenLabel Text="Show Data Labels" Component="DashboardWaterfallLabels" />
+            </div>
+        </div>
+    </div>;
+
+    /// <summary>Переиспользует сохранённые параметры Waterfall, не меняя их ключи и допустимые значения.</summary>
+    private RenderFragment WaterfallField(string key, string cssClass = "", bool disabled = false)
+    {
+        var option = DashboardSpecialOptions.For(_kind).First(item => item.Key == key);
+        return @<RadzenFormField Text="@option.Label" Variant="Variant.Outlined" AllowFloatingLabel="false"
+                                class="@($"dashboard-waterfall-field {cssClass}")">
+            @if (option.Color)
+            {
+                <DashboardColorPicker Value="@SpecialValue(option)" ValueChanged="@(value => SetSpecial(option, value))"
+                                      Label="@option.Label" Disabled="@_checking" />
+            }
+            else if (option.IsNumber)
+            {
+                <RadzenNumeric TValue="double" Value="@double.Parse(SpecialValue(option), CultureInfo.InvariantCulture)"
+                               ValueChanged="@(value => SetSpecial(option, value.ToString(CultureInfo.InvariantCulture)))"
+                               Min="@((decimal?)option.Min)" Max="@((decimal?)option.Max)" ShowUpDown="false"
+                               Disabled="@_checking" aria-label="@option.Label" />
+            }
+            else
+            {
+                <RadzenDropDown TValue="string" Data="@option.Choices" Value="@SpecialValue(option)"
+                                ValueChanged="@(value => SetSpecial(option, value))"
+                                Disabled="@(_checking || disabled)" aria-label="@option.Label" />
+            }
+        </RadzenFormField>;
+    }
 
     /// <summary>Использует общую разметку для перьев Area, Line, Bar и Column.</summary>
     private RenderFragment PlotPens => @<div class="dashboard-settings-fragment">
@@ -518,7 +573,7 @@
                 }
                 @if (PlotType.HasSummary)
                 {
-                    <div class="dashboard-settings-check">
+                    <div class="dashboard-settings-check" title="Shows the cumulative total of preceding non-total rows; this tag is not added.">
                         <RadzenCheckBox TValue="bool" @bind-Value="row.Summary" Name="@totalName" Disabled="@_checking" />
                         <RadzenLabel Text="Total" Component="@totalName" />
                     </div>
@@ -534,7 +589,7 @@
 
         @if (!PlotType.IsGauge)
         {
-            <RadzenButton Text="Add pen" Icon="add" Variant="Variant.Text"
+            <RadzenButton Text="Add pen" Icon="add" Variant="Variant.Text" class="@(IsWaterfall ? "dashboard-waterfall-add-pen" : null)"
                           Disabled="@(_checking || _rows.Count >= DashboardPlot.MaxRows)" Click="@AddRow" />
         }
     </div>;

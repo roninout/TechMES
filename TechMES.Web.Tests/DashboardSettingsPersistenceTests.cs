@@ -153,6 +153,75 @@ public sealed class DashboardSettingsPersistenceTests
         Assert.NotNull(DashboardSpecialOptions.Validate(kind, new(new() { ["Unknown"] = "1" })));
     }
 
+    /// <summary>Открывает старые настройки Waterfall и сохраняет сетку включённой без потери остальных полей.</summary>
+    [Theory]
+    [InlineData(DashboardChartKind.Waterfall)]
+    [InlineData(DashboardChartKind.HorizontalWaterfall)]
+    public void WaterfallGridAlwaysEnabled(DashboardChartKind kind)
+    {
+        var page = CreatePage(kind);
+        var tile = page.Tiles[0];
+        var special = new DashboardSpecialSettings(new()
+        {
+            ["Grid"] = "False",
+            ["Fill"] = "Gradient",
+            ["StrokeWidth"] = "0",
+            ["Width"] = "25",
+            ["CategoryGap"] = "0.2",
+            ["PositiveColor"] = "#16a34a",
+            ["NegativeColor"] = "#dc3545",
+            ["SummaryColor"] = "#4076ed",
+            ["Legend"] = "Bottom",
+            ["LabelPosition"] = "Inside"
+        });
+        var plot = tile.Plot! with
+        {
+            Special = special,
+            Rows = [tile.Plot!.Rows[0] with { Summary = true }],
+            ShowDataLabels = true
+        };
+        tile = tile with { Plot = plot };
+        Assert.Null(DashboardPageValidation.Validate(page with { Tiles = [tile] }));
+        Assert.Equal("True", DashboardSpecialOptions.Read(kind, special, "Grid"));
+        using var dialog = new TestDialog(tile);
+        var draft = dialog.GetDraft();
+        var saved = JsonSerializer.Deserialize<DashboardTile>(JsonSerializer.Serialize(draft, Json), Json)!;
+        Assert.Equal("True", saved.Plot!.Special!.Values["Grid"]);
+        foreach (var (key, value) in special.Values.Where(pair => pair.Key != "Grid"))
+            Assert.Equal(value, saved.Plot!.Special!.Values[key]);
+        Assert.True(saved.Plot.ShowLegend);
+        Assert.True(saved.Plot.ShowDataLabels);
+        Assert.True(saved.Plot.Rows[0].Summary);
+        Assert.Equal("kg/m³", saved.Plot.Rows[0].Unit);
+        Assert.Equal("False", DashboardSpecialOptions.Read(DashboardChartKind.Scatter, special, "Grid"));
+    }
+
+    /// <summary>Итоговые строки не меняют накопление и не используют значение собственного тега.</summary>
+    [Fact]
+    public void WaterfallTotalsUseOnlyPrecedingChanges()
+    {
+        var row = new DashboardPlotRow("Category", "", "#4076ed", ["TAG"], false) { Unit = "kg" };
+        var input = new DashboardPlotPoint[]
+        {
+            new(row with { Summary = true }, [900d]),
+            new(row, [30d]),
+            new(row, [-10d]),
+            new(row, [15d]),
+            new(row with { Summary = true }, [999d]),
+            new(row, [-50d]),
+            new(row with { Summary = true }, [123d]),
+            new(row, [5d]),
+            new(row with { Summary = true }, [456d])
+        };
+
+        var display = DashboardPlotPoint.WithWaterfallTotals(input);
+        Assert.Equal(new[] { 0d, 30d, -10d, 15d, 35d, -50d, -15d, 5d, -10d },
+            display.Select(point => point.Value).ToArray());
+        Assert.Equal(999d, input[4].Value);
+        Assert.Equal("kg", display[4].Row.Unit);
+        Assert.Same(input[3], display[3]);
+    }
+
     // Проверяем ограничение значений и запрет снимка RunTime для исторического Sparkline.
     [Fact]
     public void SpecialSettingsRejectInvalidRanges()

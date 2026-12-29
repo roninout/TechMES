@@ -245,3 +245,47 @@
 .dashboard-band-settings ::deep .dashboard-time-series-add-pen {
     justify-self: center;
 }
+
+/* Waterfall: отдельные строки внешнего вида, размеров и подписей, как на макете. */
+.dashboard-waterfall-options {
+    display: grid;
+    gap: .75rem;
+}
+
+.dashboard-waterfall-options ::deep .dashboard-waterfall-field {
+    width: min(100%, 8rem);
+    min-width: 0;
+}
+
+.dashboard-waterfall-options ::deep .dashboard-waterfall-fill {
+    width: min(100%, 9rem);
+}
+
+.dashboard-waterfall-options ::deep .dashboard-waterfall-stroke {
+    width: min(100%, 6.25rem);
+}
+
+.dashboard-waterfall-options ::deep .dashboard-waterfall-color {
+    width: min(100%, 7.75rem);
+}
+
+/* Общие цвета серии показываем широкой плашкой; маленькие цвета перьев не меняем. */
+.dashboard-waterfall-options ::deep .dashboard-waterfall-color .rz-colorpicker {
+    width: 100%;
+    min-width: 0;
+    min-height: var(--rz-input-height);
+}
+
+.dashboard-waterfall-options ::deep .dashboard-waterfall-color .rz-colorpicker-value {
+    width: 100%;
+    flex: 1;
+    border-radius: 1rem;
+}
+
+.dashboard-waterfall-settings ::deep .dashboard-waterfall-add-pen {
+    justify-self: center;
+}
+
+.dashboard-waterfall-settings .dashboard-trend-pen {
+    align-items: end;
+}
