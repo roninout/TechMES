@@ -37,7 +37,7 @@ public partial class DashboardChartDialog : IDisposable
     private bool _showDataLabels;
     private DashboardBandSettings _band = new();
     private double? _maxBandSize;
-    private double? _columnGapPixels;
+    private double? _bandGapPixels;
     private DashboardAreaFill SelectedAreaFill => _areaFill ?? DashboardPlot.DefaultAreaFill(_kind);
     private DashboardChartFamily SelectedFamily => DashboardChartCatalog.GetFamily(_kind);
     private DashboardPlotType PlotType => DashboardPlotTypes.Get(_kind);
@@ -46,9 +46,11 @@ public partial class DashboardChartDialog : IDisposable
     private bool IsStep => DashboardPlotTypes.IsStep(_kind);
     private bool IsBand => DashboardPlotTypes.IsBand(_kind);
     private bool IsColumn => DashboardPlotTypes.IsColumn(_kind);
+    /// <summary>Подписывает числовую ось в соответствии с физической ориентацией графика.</summary>
+    private string PlotScaleLabel => $"{(_autoTimeScale ? "Auto" : "Manual")} {(DashboardPlotTypes.IsBar(_kind) ? "X" : "Y")} axis";
     private string MaxBandSizeLabel => IsColumn ? "Max Width" : "Max Height";
     private bool IsSpecial => DashboardSpecialOptions.IsSpecial(_kind);
-    private bool HasAutoScale => IsTimeSeries || IsColumn || IsSpecial && PlotType.HasScale && !PlotType.IsGauge;
+    private bool HasAutoScale => IsTimeSeries || IsBand || IsSpecial && PlotType.HasScale && !PlotType.IsGauge;
     private bool UsesHistory => DashboardSpecialOptions.UsesHistory(_kind);
     private bool SupportsRuntime => DashboardSpecialOptions.SupportsRuntime(_kind);
     private readonly Dictionary<string, string> _specialValues = new();
@@ -106,7 +108,7 @@ public partial class DashboardChartDialog : IDisposable
             _showDataLabels = plot.ShowDataLabels;
             _band = plot.GetBandSettings(_kind) ?? new();
             _maxBandSize = IsColumn ? plot.Column?.MaxWidth : plot.Bar?.MaxHeight;
-            _columnGapPixels = plot.Column?.CategoryGapPixels;
+            _bandGapPixels = _band.CategoryGapPixels;
             foreach (var row in plot.Rows)
             {
                 var input = new PlotRowInput(row.Color)
@@ -134,14 +136,14 @@ public partial class DashboardChartDialog : IDisposable
         if (_autoTimeScale)
             return;
 
-        _plotMinimum ??= 0;
+        _plotMinimum ??= _kind == DashboardChartKind.NegativeStackedBar ? -100 : 0;
         _plotMaximum ??= 100;
     }
 
-    /// <summary>Запоминает пиксельный отступ Column и отменяет прежнюю настройку в долях.</summary>
-    private void SetColumnGap(double? pixels)
+    /// <summary>Запоминает пиксельный отступ Bar/Column и отменяет прежнюю настройку в долях.</summary>
+    private void SetBandGap(double? pixels)
     {
-        _columnGapPixels = pixels;
+        _bandGapPixels = pixels;
         _band = _band with { CategoryGap = null };
     }
 
@@ -155,7 +157,10 @@ public partial class DashboardChartDialog : IDisposable
         // При выборе двустороннего стиля не переносим положительную ручную шкалу,
         // которая скрыла бы отрицательные значения.
         if (kind == DashboardChartKind.NegativeStackedBar && _plotMinimum >= 0)
+        {
             _plotMinimum = _plotMaximum = null;
+            _autoTimeScale = true;
+        }
 
         if (_kind != kind) _specialValues.Clear();
         _kind = kind;
@@ -200,7 +205,7 @@ public partial class DashboardChartDialog : IDisposable
     }
 
     /// <summary>Собирает плитку из полей диалога, включая видимость элементов тренда.</summary>
-    private DashboardTile GetDraft() => Tile with
+    internal DashboardTile GetDraft() => Tile with
     {
         Title = _title.Trim(),
         Kind = _kind,
@@ -238,12 +243,12 @@ public partial class DashboardChartDialog : IDisposable
         Bar = DashboardPlotTypes.IsBar(_kind) ? new DashboardBarSettings
         {
             Legend = _band.Legend.Trim(), Fill = _band.Fill, LabelPosition = _band.LabelPosition,
-            CategoryGap = _band.CategoryGap, MaxHeight = _maxBandSize
+            CategoryGap = _bandGapPixels is null ? _band.CategoryGap : null, CategoryGapPixels = _bandGapPixels, MaxHeight = _maxBandSize
         } : null,
         Column = IsColumn ? new DashboardColumnSettings
         {
             Legend = _band.Legend.Trim(), Fill = _band.Fill, LabelPosition = _band.LabelPosition,
-            CategoryGap = _columnGapPixels is null ? _band.CategoryGap : null, CategoryGapPixels = _columnGapPixels, MaxWidth = _maxBandSize
+            CategoryGap = _bandGapPixels is null ? _band.CategoryGap : null, CategoryGapPixels = _bandGapPixels, MaxWidth = _maxBandSize
         } : null
     };
 

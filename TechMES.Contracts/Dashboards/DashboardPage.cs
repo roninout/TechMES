@@ -46,5 +46,13 @@ public sealed record DashboardPen(string Tag, string Label, string Color, bool A
     public bool Smooth { get; init; }
 }
 
+/// <summary>Версия API Pages, защищающая новые настройки от чтения и перезаписи старой сборкой.</summary>
+public static class DashboardApiContract
+{
+    public const string Root = "api/dashboards";
+    public const string Version = "/v3";
+    public const string CurrentPath = Root + Version;
+}
+
 /// <summary>Windows identity заполняет сервер Web по текущей сессии.</summary>
 public sealed record DashboardSaveRequest(DashboardPage Page, string? Actor, string[]? ActorGroups);

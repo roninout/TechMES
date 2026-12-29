@@ -4,8 +4,10 @@ using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
 using TechMES.Contracts.Dashboards;
 using TechMES.Web.Clients;
+using TechMES.Web.Components.Dashboards;
 
 namespace TechMES.Web.Tests;
 
@@ -38,13 +40,16 @@ public sealed class DashboardSettingsPersistenceTests
     public async Task SettingsSurviveSaveAndReopen(DashboardChartKind kind)
     {
         var page = CreatePage(kind);
+        // Имитируем повторное открытие и Save диалога без Check: проверяем не только DTO, но и преобразование полей редактора.
+        using (var dialog = new TestDialog(page.Tiles[0]))
+            page = page with { Tiles = [dialog.GetDraft()] };
         Assert.Null(DashboardPageValidation.Validate(page));
         string? storedJson = null;
         var api = CreateClient(async (request, ct) =>
         {
             if (request.Method == HttpMethod.Post)
             {
-                Assert.Equal("/api/dashboards/v2", request.RequestUri!.AbsolutePath);
+                Assert.Equal("/api/dashboards/v3", request.RequestUri!.AbsolutePath);
                 var save = (await request.Content!.ReadFromJsonAsync<DashboardSaveRequest>(cancellationToken: ct))!;
                 Assert.Equal("tester", save.Actor);
                 Assert.Null(DashboardPageValidation.Validate(save.Page));
@@ -69,8 +74,15 @@ public sealed class DashboardSettingsPersistenceTests
 
         Assert.Equal("kg/m³", reloaded.Tiles[0].Plot!.Rows[0].Unit);
         Assert.True(reloaded.Tiles[0].Plot!.ShowDataLabels);
-        if (DashboardPlotTypes.IsColumn(kind))
-            Assert.Equal(18d, reloaded.Tiles[0].Plot!.Column!.CategoryGapPixels);
+        if (DashboardPlotTypes.IsBand(kind))
+        {
+            var band = reloaded.Tiles[0].Plot!.GetBandSettings(kind)!;
+            Assert.Equal(18d, band.CategoryGapPixels);
+            Assert.Equal(DashboardBarFill.None, band.Fill);
+            Assert.Equal(DashboardBarLabelPosition.Inside, band.LabelPosition);
+        }
+        if (DashboardPlotTypes.IsArea(kind))
+            Assert.Equal(DashboardAreaFill.None, reloaded.Tiles[0].Plot!.AreaFill);
 
         var disabled = reloaded with
         {
@@ -80,6 +92,10 @@ public sealed class DashboardSettingsPersistenceTests
         reloaded = await api.GetAsync(page.Id, TestContext.Current.CancellationToken);
         Assert.False(reloaded.Tiles[0].Plot!.ShowDataLabels);
         Assert.Equal("kg/m³", reloaded.Tiles[0].Plot!.Rows[0].Unit);
+        if (DashboardPlotTypes.IsBand(kind))
+            Assert.Equal(DashboardBarFill.None, reloaded.Tiles[0].Plot!.GetBandSettings(kind)!.Fill);
+        if (DashboardPlotTypes.IsArea(kind))
+            Assert.Equal(DashboardAreaFill.None, reloaded.Tiles[0].Plot!.AreaFill);
     }
 
     // Все новые типы сохраняют параметры, Unit, подписи и выбранный источник в JSONB.
@@ -154,7 +170,7 @@ public sealed class DashboardSettingsPersistenceTests
     {
         var api = CreateClient((request, _) =>
         {
-            Assert.Equal("/api/dashboards/v2", request.RequestUri!.AbsolutePath);
+            Assert.Equal("/api/dashboards/v3", request.RequestUri!.AbsolutePath);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
         });
         var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
@@ -164,21 +180,94 @@ public sealed class DashboardSettingsPersistenceTests
 
     // Потерю любого поля в ответе MainDB нельзя считать успешным сохранением.
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task RejectsMissingSettingsInSavedResponse(bool dropUnit)
+    [InlineData("Unit")]
+    [InlineData("ShowDataLabels")]
+    [InlineData("Fill")]
+    [InlineData("CategoryGapPixels")]
+    public async Task RejectsMissingSettingsInSavedResponse(string field)
     {
         var page = CreatePage(DashboardChartKind.Bar);
         var tile = page.Tiles[0];
         var plot = tile.Plot!;
-        var changed = dropUnit
-            ? plot with { Rows = [plot.Rows[0] with { Unit = "" }] }
-            : plot with { ShowDataLabels = false };
+        var changed = field switch
+        {
+            "Unit" => plot with { Rows = [plot.Rows[0] with { Unit = "" }] },
+            "ShowDataLabels" => plot with { ShowDataLabels = false },
+            "Fill" => plot with { Bar = plot.Bar! with { Fill = DashboardBarFill.Solid } },
+            "CategoryGapPixels" => plot with { Bar = plot.Bar! with { CategoryGapPixels = null } },
+            _ => throw new ArgumentOutOfRangeException(nameof(field))
+        };
         var api = CreateClient((_, _) => Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
         {
             Content = JsonContent.Create(page with { Revision = 1, Tiles = [tile with { Plot = changed }] })
         }));
         await Assert.ThrowsAsync<InvalidDataException>(() => api.SaveAsync(page, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Старый Runtime не должен возвращать графики с полями, отброшенными старым DTO.</summary>
+    [Fact]
+    public async Task RejectsOutdatedRuntimeOnRead()
+    {
+        var api = CreateClient((request, _) =>
+        {
+            Assert.Equal("/api/dashboards/v3", request.RequestUri!.AbsolutePath);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NotFound));
+        });
+        var error = await Assert.ThrowsAsync<InvalidDataException>(() =>
+            api.ListAsync(TestContext.Current.CancellationToken));
+        Assert.Contains("older Pages contract", error.Message);
+    }
+
+    /// <summary>GridStack не имеет права изменять настройки перьев, даже если вернул другую геометрию.</summary>
+    [Fact]
+    public void LayoutMergeKeepsLatestPenSettings()
+    {
+        var original = CreatePage(DashboardChartKind.Bar).Tiles[0];
+        var plot = original.Plot!;
+        var draft = original with
+        {
+            Plot = plot with
+            {
+                Bar = plot.Bar! with { Fill = DashboardBarFill.Gradient },
+                Rows = [plot.Rows[0] with { Unit = "%" }]
+            }
+        };
+        var merged = Assert.Single(DashboardGrid.MergeLayout([draft], [new(original.Id, 2, 3, 7, 6)]));
+        Assert.Equal((2, 3, 7, 6), (merged.X, merged.Y, merged.Width, merged.Height));
+        Assert.Same(draft.Plot, merged.Plot);
+        Assert.Equal("%", merged.Plot!.Rows[0].Unit);
+        Assert.Equal(DashboardBarFill.Gradient, merged.Plot.Bar!.Fill);
+    }
+
+    /// <summary>Старый зазор Bar в долях и новый пиксельный зазор имеют независимую JSON-совместимость.</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BarScaleAndGapRoundTrip(bool autoScale)
+    {
+        var page = CreatePage(DashboardChartKind.Bar);
+        var tile = page.Tiles[0];
+        var plot = tile.Plot! with
+        {
+            Minimum = autoScale ? null : -20d,
+            Maximum = autoScale ? null : 120d,
+            Bar = new() { MaxHeight = 24, CategoryGap = .2, Fill = DashboardBarFill.Gradient }
+        };
+        var legacy = JsonSerializer.Deserialize<DashboardPlot>(JsonSerializer.Serialize(plot, Json), Json)!;
+        Assert.Equal(.2, legacy.Bar!.CategoryGap);
+        Assert.Null(legacy.Bar.CategoryGapPixels);
+        var changed = plot with { Bar = plot.Bar! with { CategoryGap = null, CategoryGapPixels = 18 } };
+        var saved = JsonSerializer.Deserialize<DashboardPlot>(JsonSerializer.Serialize(changed, Json), Json)!;
+        Assert.Equal(plot.Minimum, saved.Minimum);
+        Assert.Equal(plot.Maximum, saved.Maximum);
+        Assert.Equal(18d, saved.Bar!.CategoryGapPixels);
+        Assert.Equal(DashboardBarFill.Gradient, saved.Bar.Fill);
+        Assert.Null(saved.Bar.CategoryGap);
+        Assert.Null(DashboardPageValidation.Validate(page with { Tiles = [tile with { Plot = saved }] }));
+        Assert.NotNull(DashboardPageValidation.Validate(page with
+        {
+            Tiles = [tile with { Plot = saved with { Bar = saved.Bar! with { CategoryGapPixels = -1 } } }]
+        }));
     }
 
     /// <summary>Старые настройки остаются действительными, а новая шкала и пиксели переживают JSON MainDB.</summary>
@@ -233,9 +322,9 @@ public sealed class DashboardSettingsPersistenceTests
                     [new("Pen", "Series", "#4076ed", tags, false) { Unit = "kg/m³", LineStyle = DashboardPenLineStyle.Dashed }])
                 {
                     ShowDataLabels = true,
-                    AreaFill = DashboardPlotTypes.IsArea(kind) ? DashboardAreaFill.Gradient : null,
-                    Bar = DashboardPlotTypes.IsBar(kind) ? new() { MaxHeight = 24, CategoryGap = .2 } : null,
-                    Column = DashboardPlotTypes.IsColumn(kind) ? new() { MaxWidth = 24, CategoryGapPixels = 18 } : null
+                    AreaFill = DashboardPlotTypes.IsArea(kind) ? DashboardAreaFill.None : null,
+                    Bar = DashboardPlotTypes.IsBar(kind) ? new() { MaxHeight = 24, CategoryGapPixels = 18, Fill = DashboardBarFill.None, LabelPosition = DashboardBarLabelPosition.Inside } : null,
+                    Column = DashboardPlotTypes.IsColumn(kind) ? new() { MaxWidth = 24, CategoryGapPixels = 18, Fill = DashboardBarFill.None, LabelPosition = DashboardBarLabelPosition.Inside } : null
                 }
             };
         }
@@ -246,7 +335,18 @@ public sealed class DashboardSettingsPersistenceTests
     private static DashboardApiClient CreateClient(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send)
     {
         var factory = new TestFactory(send);
-        return new DashboardApiClient(factory, new ParamApiClient(factory, new TestAuthentication(), new HttpContextAccessor()));
+        return new DashboardApiClient(factory, new ParamApiClient(factory, new TestAuthentication(), new HttpContextAccessor()), NullLogger<DashboardApiClient>.Instance);
+    }
+
+    /// <summary>Запускает преобразование полей редактора без Blazor-renderer и проверки тегов Runtime.</summary>
+    private sealed class TestDialog : DashboardChartDialog
+    {
+        /// <summary>Открывает диалог с сохранённой плиткой так же, как Pages.</summary>
+        public TestDialog(DashboardTile tile)
+        {
+            Tile = tile;
+            OnInitialized();
+        }
     }
 
     private sealed class TestFactory(Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> send) : IHttpClientFactory

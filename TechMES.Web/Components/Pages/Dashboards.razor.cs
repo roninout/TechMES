@@ -234,7 +234,7 @@ public partial class Dashboards : IDisposable
         try
         {
             if (_grid is not null)
-                draft = draft with { Tiles = await _grid.ReadLayoutAsync() };
+                draft = draft with { Tiles = await _grid.ReadLayoutAsync(draft.Tiles) };
 
             var updated = await edit(draft);
             if (!_lifetime.IsCancellationRequested && _draft?.Id == draft.Id)

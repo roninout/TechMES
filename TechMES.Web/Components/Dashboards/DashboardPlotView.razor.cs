@@ -20,6 +20,7 @@ public partial class DashboardPlotView : IAsyncDisposable
     private readonly CancellationTokenSource _lifetime = new();
     private DashboardPlotPoint[] _points = [];
     private DashboardColumnOptions? _columnOptions;
+    private DashboardBarOptions? _barOptions;
     private readonly Dictionary<string, string> _runtimeAliases = new(StringComparer.OrdinalIgnoreCase);
     private string? _status;
     private Task? _polling;
@@ -194,6 +195,18 @@ public partial class DashboardPlotView : IAsyncDisposable
         _columnOptions.ApplyPixelGap(scale, pixels, slots);
     }
 
+    /// <summary>Пересчитывает зазор горизонтальных баров по вертикальной шкале категорий, а не по числовой оси X.</summary>
+    private void ApplyBarGap(ScaleBase scale, RadzenChart? chart)
+    {
+        if (Settings.Bar?.CategoryGapPixels is not double pixels || _barOptions is null)
+            return;
+
+        // В Bar и Range Bar каждая видимая серия занимает собственный слот; накопительные серии делят один.
+        var slots = Kind is DashboardChartKind.Bar or DashboardChartKind.RangeBar
+            ? chart?.GetSeries().Count(series => series.Visible) ?? 1 : 1;
+        _barOptions.ApplyPixelGap(scale, pixels, slots);
+    }
+
     /// <summary>Рисует отдельную серию для каждой группы строк, если график поддерживает группировку.</summary>
     private RenderFragment RenderGroups() => builder =>
     {
@@ -219,7 +232,7 @@ public partial class DashboardPlotView : IAsyncDisposable
             foreach (var (legend, points) in DashboardBandGroups.Build(_points, Settings.GetBandSettings(Kind)?.Legend ?? ""))
             {
                 builder.AddContent(1, DashboardPlotSeries.Render(Kind, points, legend, Settings, ChartOptions.Value,
-                    configureColumnGap: IsColumn ? ApplyColumnGap : null));
+                    configureBandGap: IsColumn ? ApplyColumnGap : ApplyBarGap));
             }
 
             return;

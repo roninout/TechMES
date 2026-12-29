@@ -6,13 +6,15 @@ using TechMES.Contracts.Param;
 namespace TechMES.Web.Clients;
 
 /// <summary>Читает и сохраняет Pages через текущий Active Runtime.</summary>
-public sealed class DashboardApiClient(IHttpClientFactory clients, ParamApiClient paramApi)
+public sealed class DashboardApiClient(IHttpClientFactory clients, ParamApiClient paramApi, ILogger<DashboardApiClient> logger)
 {
     /// <summary>Получает каталог Pages через активный Runtime.</summary>
     public async Task<DashboardPageSummary[]> ListAsync(CancellationToken ct)
     {
         using var client = clients.CreateClient("RuntimeService");
-        using var response = await client.GetAsync("api/dashboards", ct);
+        using var response = await client.GetAsync(DashboardApiContract.CurrentPath, ct);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            throw OutdatedRuntime();
         return await ReadAsync<DashboardPageSummary[]>(response, ct);
     }
 
@@ -20,8 +22,12 @@ public sealed class DashboardApiClient(IHttpClientFactory clients, ParamApiClien
     public async Task<DashboardPage> GetAsync(Guid id, CancellationToken ct)
     {
         using var client = clients.CreateClient("RuntimeService");
-        using var response = await client.GetAsync($"api/dashboards/{id:D}", ct);
-        return await ReadAsync<DashboardPage>(response, ct);
+        using var response = await client.GetAsync($"{DashboardApiContract.CurrentPath}/{id:D}", ct);
+        if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            throw new InvalidDataException("The page was not found, or the active Runtime uses an older Pages contract. Check the page and both Runtime versions.");
+        var page = await ReadAsync<DashboardPage>(response, ct);
+        LogPage("Read", page, response);
+        return page;
     }
 
     /// <summary>Передаёт текущую ревизию страницы и Windows-учётную запись редактора.</summary>
@@ -32,14 +38,26 @@ public sealed class DashboardApiClient(IHttpClientFactory clients, ParamApiClien
 
         using var client = clients.CreateClient("RuntimeService");
         var request = new DashboardSaveRequest(page, actor.Actor, actor.ActorGroups?.ToArray());
-        // Отдельный маршрут защищает от записи в Runtime со старым контрактом, включая резервный узел.
-        using var response = await client.PostAsJsonAsync("api/dashboards/v2", request, ct);
+        // Новая версия маршрута защищает от записи в Runtime со старым контрактом, включая резервный узел.
+        using var response = await client.PostAsJsonAsync(DashboardApiContract.CurrentPath, request, ct);
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-            throw new InvalidDataException("Runtime Service uses an older Pages contract. Update Web and both Runtime nodes before saving.");
+            throw OutdatedRuntime();
 
         var saved = await ReadAsync<DashboardPage>(response, ct);
         VerifySavedPage(page, saved);
+        LogPage("Write", saved, response);
         return saved;
+    }
+
+    /// <summary>Явно сообщает о несовместимой версии раньше, чем старый Runtime сможет отбросить новые поля.</summary>
+    private static InvalidDataException OutdatedRuntime() =>
+        new("Runtime Service uses an older Pages contract. Update Web and both Runtime nodes before opening or saving Pages.");
+
+    /// <summary>Позволяет сравнить ID, ревизию и фактический адрес Runtime до и после обновления Web.</summary>
+    private void LogPage(string operation, DashboardPage page, HttpResponseMessage response)
+    {
+        logger.LogInformation("Pages {Operation}: PageId={PageId}, Revision={Revision}, Runtime={Runtime}.",
+            operation, page.Id, page.Revision, response.RequestMessage?.RequestUri?.GetLeftPart(UriPartial.Authority));
     }
 
     /// <summary>Проверяет всю конфигурацию плиток и сетки, возвращённую из MainDB, исключая новую ревизию.</summary>

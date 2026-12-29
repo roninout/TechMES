@@ -59,6 +59,10 @@ public record DashboardBandSettings
     public DashboardBarFill Fill { get; init; } = DashboardBarFill.Solid;
     public DashboardBarLabelPosition LabelPosition { get; init; }
     public double? CategoryGap { get; init; }
+
+    /// <summary>Отступ полосы категории в пикселях; null сохраняет прежний CategoryGap в долях или Auto.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public double? CategoryGapPixels { get; init; }
 }
 
 /// <summary>Настройки горизонтальных баров с ограничением высоты.</summary>
@@ -71,10 +75,6 @@ public sealed record DashboardBarSettings : DashboardBandSettings
 public sealed record DashboardColumnSettings : DashboardBandSettings
 {
     public double? MaxWidth { get; init; }
-
-    /// <summary>Отступ полосы категории в пикселях; null сохраняет прежний CategoryGap в долях или Auto.</summary>
-    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
-    public double? CategoryGapPixels { get; init; }
 }
 
 public sealed record DashboardPlot(

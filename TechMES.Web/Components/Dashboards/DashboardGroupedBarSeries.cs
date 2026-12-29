@@ -23,6 +23,15 @@ internal sealed class DashboardBarSeries : RadzenBarSeries<DashboardPlotPoint>, 
 
     [Parameter] public string NumberPattern { get; set; } = "0.##";
 
+    [Parameter] public Action<ScaleBase, RadzenChart?>? ConfigureGap { get; set; }
+
+    /// <summary>Применяет пиксельный отступ до расчёта высоты бара, используя вертикальную шкалу категорий.</summary>
+    public override RenderFragment Render(ScaleBase categoryScale, ScaleBase valueScale)
+    {
+        ConfigureGap?.Invoke(valueScale, Chart);
+        return base.Render(categoryScale, valueScale);
+    }
+
     /// <summary>Дополняет подписи Radzen единицами соответствующих строк, не изменяя координаты.</summary>
     public override IEnumerable<ChartDataLabel> GetDataLabels(double offsetX, double offsetY, DataLabelPosition position) =>
         DashboardBarLabelText.Apply(base.GetDataLabels(offsetX, offsetY, position), Data ?? [], NumberPattern);
@@ -35,6 +44,21 @@ internal sealed class DashboardBarSeries : RadzenBarSeries<DashboardPlotPoint>, 
 internal sealed class DashboardRangeBarSeries : RadzenRangeBarSeries<DashboardPlotPoint>, IDashboardGroupedBarSeries
 {
     [Parameter, EditorRequired] public DashboardPlot Plot { get; set; } = default!;
+
+    [Parameter] public string NumberPattern { get; set; } = "0.##";
+
+    [Parameter] public Action<ScaleBase, RadzenChart?>? ConfigureGap { get; set; }
+
+    /// <summary>Применяет пиксельный отступ до расчёта высоты бара, используя вертикальную шкалу категорий.</summary>
+    public override RenderFragment Render(ScaleBase categoryScale, ScaleBase valueScale)
+    {
+        ConfigureGap?.Invoke(valueScale, Chart);
+        return base.Render(categoryScale, valueScale);
+    }
+
+    /// <summary>Добавляет обе границы интервала и Unit, не заменяя координаты штатной подписи Radzen.</summary>
+    public override IEnumerable<ChartDataLabel> GetDataLabels(double offsetX, double offsetY, DataLabelPosition position) =>
+        DashboardBarLabelText.Apply(base.GetDataLabels(offsetX, offsetY, position), Items, NumberPattern, range: true);
 
     /// <summary>Применяет коррекцию позиций только при разном числе видимых серий в категориях.</summary>
     public override ScaleBase TransformValueScale(ScaleBase scale) =>
@@ -71,6 +95,15 @@ internal class DashboardStackedBarSeries : RadzenStackedBarSeries<DashboardPlotP
 {
     [Parameter] public string NumberPattern { get; set; } = "0.##";
 
+    [Parameter] public Action<ScaleBase, RadzenChart?>? ConfigureGap { get; set; }
+
+    /// <summary>Применяет пиксельный отступ до расчёта высоты бара, используя вертикальную шкалу категорий.</summary>
+    public override RenderFragment Render(ScaleBase categoryScale, ScaleBase valueScale)
+    {
+        ConfigureGap?.Invoke(valueScale, Chart);
+        return base.Render(categoryScale, valueScale);
+    }
+
     /// <summary>Согласует границы порядковой шкалы с реальными категориями накопительного бара.</summary>
     public override ScaleBase TransformValueScale(ScaleBase scale) =>
         DashboardStackedBarCategoryScale.FitBandDomain(base.TransformValueScale(scale));
@@ -84,6 +117,15 @@ internal class DashboardStackedBarSeries : RadzenStackedBarSeries<DashboardPlotP
 internal sealed class DashboardFullStackedBarSeries : RadzenFullStackedBarSeries<DashboardPlotPoint>
 {
     [Parameter] public string NumberPattern { get; set; } = "0.##";
+
+    [Parameter] public Action<ScaleBase, RadzenChart?>? ConfigureGap { get; set; }
+
+    /// <summary>Применяет пиксельный отступ до расчёта высоты бара, используя вертикальную шкалу категорий.</summary>
+    public override RenderFragment Render(ScaleBase categoryScale, ScaleBase valueScale)
+    {
+        ConfigureGap?.Invoke(valueScale, Chart);
+        return base.Render(categoryScale, valueScale);
+    }
 
     /// <summary>Согласует границы порядковой шкалы с реальными категориями накопительного бара.</summary>
     public override ScaleBase TransformValueScale(ScaleBase scale) =>
@@ -212,9 +254,9 @@ internal sealed class DashboardBarCategoryScale : ScaleBase
         var band = _settings?.CategoryGap is double gap ? OutputSize / _categories.Length * (1 - gap)
             : OutputSize / (_maxSeriesItems + 2);
         var margin = (double)BarMargin;
-        if (_settings is DashboardColumnSettings { CategoryGapPixels: double pixels })
+        if (_settings?.CategoryGapPixels is double pixels)
         {
-            // Используем ту же ширину полосы и межсерийный отступ, что и RadzenColumnOptions.
+            // Используем те же размер полосы и межсерийный отступ, что и штатные Options.
             var step = OutputSize / _categories.Length;
             var layout = DashboardColumnOptions.ResolvePixelGap(step, pixels, _seriesCount);
             band = step * (1 - layout.Gap);

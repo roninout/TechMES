@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
 using Npgsql;
 using NpgsqlTypes;
 using TechMES.Application.Dashboards;
@@ -8,7 +9,7 @@ using TechMES.Infrastructure.PostgreSql.Connections;
 namespace TechMES.Infrastructure.PostgreSql.Dashboards;
 
 /// <summary>Сохраняет макет и настройки графиков целиком в MainDB.</summary>
-public sealed class PostgreSqlDashboardPageStore(MainDatabaseFailover database) : IDashboardPageStore
+public sealed class PostgreSqlDashboardPageStore(MainDatabaseFailover database, ILogger<PostgreSqlDashboardPageStore> logger) : IDashboardPageStore
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -45,7 +46,9 @@ public sealed class PostgreSqlDashboardPageStore(MainDatabaseFailover database) 
         if (!await reader.ReadAsync(ct))
             return null;
 
-        return ReadPage(id, reader);
+        var page = ReadPage(id, reader);
+        LogPage("Read", page, connection);
+        return page;
     }
 
     /// <inheritdoc />
@@ -79,7 +82,19 @@ public sealed class PostgreSqlDashboardPageStore(MainDatabaseFailover database) 
 
         // RETURNING читает сохранённый JSONB, а не возвращает исходный объект запроса.
         await using var reader = await command.ExecuteReaderAsync(ct);
-        return await reader.ReadAsync(ct) ? ReadPage(page.Id, reader) : null;
+        if (!await reader.ReadAsync(ct))
+            return null;
+
+        var saved = ReadPage(page.Id, reader);
+        LogPage("Write", saved, connection);
+        return saved;
+    }
+
+    /// <summary>Фиксирует источник MainDB и ревизию страницы без строки подключения или содержимого тегов.</summary>
+    private void LogPage(string operation, DashboardPage page, NpgsqlConnection connection)
+    {
+        logger.LogInformation("Pages MainDB {Operation}: PageId={PageId}, Revision={Revision}, Server={Server}, Database={Database}.",
+            operation, page.Id, page.Revision, connection.DataSource, connection.Database);
     }
 
     /// <summary>Восстанавливает страницу из полей PostgreSQL одинаково при GET и после записи.</summary>

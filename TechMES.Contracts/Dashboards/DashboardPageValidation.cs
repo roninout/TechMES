@@ -123,7 +123,7 @@ public static class DashboardPageValidation
                 return "Enter a nonnegative maximum size and a category gap from 0 to 1.";
             }
 
-            if (DashboardPlotTypes.IsColumn(kind) && plot.Column?.CategoryGapPixels is double pixels &&
+            if (bars.CategoryGapPixels is double pixels &&
                 (!double.IsFinite(pixels) || pixels < 0))
             {
                 return "Enter a nonnegative category gap in pixels.";

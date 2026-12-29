@@ -224,24 +224,24 @@
     }
 }
 
-/* Column: источник/шкала, внешний вид и размеры расположены слева от миниатюры. */
-.dashboard-column-options {
+/* Bar и Column: источник/шкала, внешний вид и размеры расположены слева от миниатюры. */
+.dashboard-band-options {
     display: grid;
     gap: .75rem;
 }
 
-.dashboard-column-appearance {
+.dashboard-band-appearance {
     align-items: center;
 }
 
-.dashboard-column-sizes {
+.dashboard-band-sizes {
     align-items: end;
 }
 
-.dashboard-column-sizes ::deep .dashboard-bar-size {
+.dashboard-band-sizes ::deep .dashboard-bar-size {
     width: 8rem;
 }
 
-.dashboard-column-settings ::deep .dashboard-time-series-add-pen {
+.dashboard-band-settings ::deep .dashboard-time-series-add-pen {
     justify-self: center;
 }

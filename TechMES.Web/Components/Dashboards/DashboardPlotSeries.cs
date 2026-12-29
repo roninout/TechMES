@@ -14,7 +14,7 @@ internal static partial class DashboardPlotSeries
     /// <summary>Создаёт серию Radzen и передаёт ей данные и общие поля.</summary>
     public static RenderFragment Render(DashboardChartKind kind, DashboardPlotPoint[] points, string group,
         DashboardPlot plot, DashboardChartOptions options, DashboardPlotPoint? lastVisible = null,
-        Action<ScaleBase, RadzenChart?>? configureColumnGap = null) => builder =>
+        Action<ScaleBase, RadzenChart?>? configureBandGap = null) => builder =>
     {
         var component = Component(kind);
         var category = DashboardPlotTypes.IsTimeSeries(kind)
@@ -33,8 +33,7 @@ internal static partial class DashboardPlotSeries
         else if (DashboardPlotTypes.IsBand(kind))
         {
             AddBarParameters(builder, kind, points, group, plot, options);
-            if (DashboardPlotTypes.IsColumn(kind))
-                builder.AddComponentParameter(60, nameof(DashboardColumnSeries.ConfigureGap), configureColumnGap);
+            builder.AddComponentParameter(60, nameof(DashboardColumnSeries.ConfigureGap), configureBandGap);
         }
         else if (kind is DashboardChartKind.Radar or DashboardChartKind.RadarColumn)
             builder.AddComponentParameter(48, "ValueFormatter", (Func<double, string>)options.FormatValue);
@@ -177,11 +176,10 @@ internal static partial class DashboardPlotSeries
                 DashboardBarLabelPosition.Center => DataLabelPosition.Center,
                 _ => DataLabelPosition.Auto
             };
-            builder.AddComponentParameter(57, "ChildContent", BarLabels(position, options, kind == DashboardChartKind.RangeBar));
+            builder.AddComponentParameter(57, "ChildContent", BarLabels(position));
         }
 
-        if (kind != DashboardChartKind.RangeBar)
-            builder.AddComponentParameter(59, "NumberPattern", options.NumberPattern);
+        builder.AddComponentParameter(59, "NumberPattern", options.NumberPattern);
 
         if (kind is DashboardChartKind.Bar or DashboardChartKind.RangeBar or DashboardChartKind.Column or DashboardChartKind.RangeColumn)
             builder.AddComponentParameter(58, nameof(DashboardBarSeries.Plot), plot);
@@ -208,13 +206,11 @@ internal static partial class DashboardPlotSeries
             builder.CloseElement();
         };
 
-    /// <summary>Использует положение и точность подписей из настроек графика.</summary>
-    private static RenderFragment BarLabels(DataLabelPosition position, DashboardChartOptions options, bool useFormatString) => builder =>
+    /// <summary>Использует заданное положение, сохраняя текст с Unit, уже подготовленный серией.</summary>
+    private static RenderFragment BarLabels(DataLabelPosition position) => builder =>
     {
         builder.OpenComponent<RadzenSeriesDataLabels>(0);
         builder.AddComponentParameter(1, nameof(RadzenSeriesDataLabels.Position), position);
-        if (useFormatString)
-            builder.AddComponentParameter(2, nameof(RadzenSeriesDataLabels.FormatString), options.CompositeFormat);
         builder.CloseComponent();
     };
 

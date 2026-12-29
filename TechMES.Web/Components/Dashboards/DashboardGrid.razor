@@ -81,16 +81,22 @@
     }
 
     /// <summary>Дополняет настройки плиток актуальными координатами и размерами из браузера.</summary>
-    public async Task<DashboardTile[]> ReadLayoutAsync()
+    public async Task<DashboardTile[]> ReadLayoutAsync(DashboardTile[] draftTiles)
     {
         if (_module is null)
-            return Tiles;
+            return draftTiles;
 
         var layout = await _module.InvokeAsync<TilePlacement[]>("readLayout", _element);
+        return MergeLayout(draftTiles, layout);
+    }
+
+    /// <summary>Переносит из браузера только геометрию; источником настроек остаётся текущий черновик страницы.</summary>
+    internal static DashboardTile[] MergeLayout(DashboardTile[] draftTiles, IEnumerable<TilePlacement> layout)
+    {
         var byId = layout.ToDictionary(item => item.Id);
 
         // Добавление или удаление плитки завершает Blazor-рендер до синхронизации с GridStack.
-        return Tiles.Select(tile => byId.TryGetValue(tile.Id, out var position)
+        return draftTiles.Select(tile => byId.TryGetValue(tile.Id, out var position)
             ? tile with { X = position.X, Y = position.Y, Width = position.Width, Height = position.Height }
             : tile).ToArray();
     }
@@ -112,5 +118,5 @@
         }
     }
 
-    private sealed record TilePlacement(Guid Id, int X, int Y, int Width, int Height);
+    internal sealed record TilePlacement(Guid Id, int X, int Y, int Width, int Height);
 }

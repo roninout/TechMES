@@ -12,12 +12,16 @@ public static class DashboardEndpoints
     /// <summary>Регистрирует маршруты чтения и сохранения Pages.</summary>
     public static void MapDashboardEndpoints(this IEndpointRouteBuilder app)
     {
-        var group = app.MapGroup("/api/dashboards");
+        var group = app.MapGroup("/" + DashboardApiContract.Root);
+        // Старые маршруты чтения можно оставить для диагностики и просмотра.
         group.MapGet("", ListAsync);
         group.MapGet("/{id:guid}", GetAsync);
         // Старый Web не должен перезаписывать новые поля конфигурацией устаревшего контракта.
         group.MapPost("", RejectLegacySave);
-        group.MapPost("/v2", SaveAsync);
+        group.MapPost("/v2", RejectLegacySave);
+        group.MapGet(DashboardApiContract.Version, ListAsync);
+        group.MapGet(DashboardApiContract.Version + "/{id:guid}", GetAsync);
+        group.MapPost(DashboardApiContract.Version, SaveAsync);
     }
 
     /// <summary>Отклоняет сохранение из старого Web, чтобы не потерять настройки новых графиков.</summary>

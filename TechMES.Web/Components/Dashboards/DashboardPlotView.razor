@@ -42,7 +42,8 @@ else
                     }
                     else if (IsBar)
                     {
-                        <RadzenBarOptions Margin="@DashboardBarCategoryScale.BarMargin" MaxHeight="@(Settings.Bar?.MaxHeight > 0 ? Settings.Bar.MaxHeight : null)" CategoryGap="@Settings.Bar?.CategoryGap" />
+                        <DashboardBarOptions @ref="_barOptions" MaxHeight="@(Settings.Bar?.MaxHeight > 0 ? Settings.Bar.MaxHeight : null)"
+                                             LegacyCategoryGap="@Settings.Bar?.CategoryGap" PixelGap="@Settings.Bar?.CategoryGapPixels" />
                     }
                     else if (IsColumn)
                     {
