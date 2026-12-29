@@ -127,3 +127,43 @@
         justify-self: center;
     }
 }
+
+/* Trend: заголовок и выбор типа в одной строке, как на макете. */
+.dashboard-trend-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 13rem);
+    align-items: end;
+    gap: 1rem;
+}
+
+.dashboard-trend-heading ::deep .rz-form-field {
+    min-width: 0;
+    width: 100%;
+}
+
+/* Две независимые строки: период/шкала и параметры видимости. */
+.dashboard-trend-options {
+    display: grid;
+    gap: .75rem;
+}
+
+.dashboard-trend-options .dashboard-settings-row {
+    align-items: center;
+}
+
+/* Равные гибкие поля Tag/Legend, выравнивание остальных элементов по центру строки. */
+.dashboard-trend-pens .dashboard-trend-pen {
+    align-items: center;
+    padding-top: 1.25rem;
+}
+
+.dashboard-trend-pens ::deep .dashboard-trend-add-pen {
+    justify-self: center;
+}
+
+@media (max-width: 640px) {
+    .dashboard-trend-heading {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .75rem;
+    }
+}
