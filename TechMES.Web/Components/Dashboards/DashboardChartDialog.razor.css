@@ -151,9 +151,10 @@
     align-items: center;
 }
 
-/* Равные гибкие поля Tag/Legend, выравнивание остальных элементов по центру строки. */
+/* У Outlined FormField есть верхний отступ под заголовок.
+   Выравниваем по нижней границе поля, чтобы центры рамок, цвета, номера и кнопок совпадали. */
 .dashboard-trend-pens .dashboard-trend-pen {
-    align-items: center;
+    align-items: end;
     padding-top: 1.25rem;
 }
 
@@ -181,13 +182,16 @@
     width: 100%;
 }
 
-.dashboard-time-series-settings .dashboard-settings-overview .dashboard-settings-row {
+/* Строка периода/шкалы использует общее align-items: end, чтобы Auto Y axis
+   совпадал с центром рамок Archive period и Value per interval.
+   Центрируем только отдельную строку без Outlined FormField. */
+.dashboard-time-series-settings .dashboard-settings-overview .dashboard-area-options {
     align-items: center;
 }
 
-/* Используем те же отступы и вертикальное выравнивание перьев, что и у Trend. */
+/* Используем те же отступы и выравнивание по нижней границе полей, что и у Trend. */
 .dashboard-time-series-settings .dashboard-trend-pen {
-    align-items: center;
+    align-items: end;
     padding-top: 1.25rem;
 }
 

@@ -276,10 +276,6 @@
 
     /// <summary>Управляет подписями и легендой временного ряда, а также заливкой только для Area.</summary>
     private RenderFragment TimeSeriesOptions => @<div class="dashboard-settings-row dashboard-area-options">
-        <div class="dashboard-settings-check">
-            <RadzenCheckBox TValue="bool" @bind-Value="_showDataLabels" Name="DashboardTimeSeriesLabels" Disabled="@_checking" />
-            <RadzenLabel Text="Show Data Labels" Component="DashboardTimeSeriesLabels" />
-        </div>
         @if (IsArea)
         {
             <div class="dashboard-settings-check">
@@ -289,6 +285,10 @@
                                  Disabled="@_checking" aria-label="Area fill" />
             </div>
         }
+        <div class="dashboard-settings-check">
+            <RadzenCheckBox TValue="bool" @bind-Value="_showDataLabels" Name="DashboardTimeSeriesLabels" Disabled="@_checking" />
+            <RadzenLabel Text="Show Data Labels" Component="DashboardTimeSeriesLabels" />
+        </div>
         @if (ShowPlotLegend)
         {
             @PlotLegendOption
